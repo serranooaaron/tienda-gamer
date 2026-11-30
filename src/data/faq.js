@@ -1,0 +1,154 @@
+// Preguntas frecuentes de la tienda. Las cifras (plazos, intentos, duración de la sesión)
+// salen de las mismas constantes que usa el sistema: si una regla cambia, la respuesta
+// cambia con ella y nunca lo contradice. La usa la página /ayuda.
+import { ORDER_TTL_MINUTES } from "../services/payments.service.js";
+import { RESET_MINUTES } from "../utils/passwordReset.js";
+import { LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MINUTES } from "../utils/loginLimiter.js";
+import { SESSION_HOURS } from "../utils/auth.js";
+import { INTERESTS_DAYS } from "../utils/interests.js";
+import { passwordChecks } from "../../public/js/passwordPolicy.js";
+
+const hours = (minutes) => `${minutes / 60} ${minutes / 60 === 1 ? "hora" : "horas"}`;
+
+// Cada pregunta: id estable (para enlazar #id), pregunta, respuesta en párrafos y palabras clave
+// que no están en el texto pero alguien podría buscar.
+export const buildFaq = () => [
+  {
+    id: "compras",
+    title: "Comprar",
+    items: [
+      {
+        id: "como-comprar",
+        q: "¿Cómo hago una compra?",
+        a: [
+          "Agrega productos al carrito desde su página, entra al carrito y toca \"Finalizar compra\". Revisa el resumen y toca \"Pagar con Mercado Pago\".",
+          "Necesitas una cuenta: así tu carrito y tus compras quedan guardados.",
+        ],
+        keywords: "carrito agregar comprar pedido checkout",
+      },
+      {
+        id: "stock-reservado",
+        q: "¿Mis productos quedan reservados mientras pago?",
+        a: [
+          `Sí. Al confirmar la compra reservamos los productos por ${hours(ORDER_TTL_MINUTES)}. Si no se paga en ese plazo, la compra vence y los productos vuelven a estar disponibles para todos.`,
+          "Si el pago queda \"en proceso\" (por ejemplo, en efectivo), la reserva espera a que Mercado Pago confirme el resultado.",
+        ],
+        keywords: "reserva vence vencida plazo tiempo stock",
+      },
+      {
+        id: "sin-stock",
+        q: "¿Qué pasa si un producto se queda sin stock?",
+        a: [
+          "No se puede comprar más de lo que hay: el carrito te avisa y el stock se descuenta en el momento de confirmar, así dos personas no pueden llevarse la última unidad.",
+        ],
+        keywords: "agotado ultima unidad disponible",
+      },
+      {
+        id: "elegir-producto",
+        q: "¿Cómo encuentro el producto que necesito?",
+        a: [
+          "En Productos puedes filtrar por categoría, marca, tipo y características de la ficha técnica (por ejemplo, conexión, socket o tipo de panel), y cada opción te muestra cuántos productos quedan.",
+        ],
+        keywords: "buscar filtro ficha tecnica marca categoria recomendacion",
+      },
+    ],
+  },
+  {
+    id: "pagos",
+    title: "Pagos",
+    items: [
+      {
+        id: "medios-de-pago",
+        q: "¿Cómo se paga?",
+        a: [
+          "Con Mercado Pago: tarjeta de crédito o débito, dinero en cuenta o efectivo, según lo que ofrezca Mercado Pago al pagar. El precio siempre es el de la compra guardada.",
+          "Esta tienda es una demostración y usa Mercado Pago en modo de prueba: no se cobra dinero real.",
+        ],
+        keywords: "mercado pago tarjeta credito debito efectivo cuotas",
+      },
+      {
+        id: "pago-rechazado",
+        q: "Me rechazaron el pago, ¿qué hago?",
+        a: [
+          "La compra sigue pendiente mientras dure la reserva: entra a Mis compras, abre la compra y toca \"Pagar con Mercado Pago\" para intentar con otro medio.",
+        ],
+        keywords: "rechazado error fallo reintentar",
+      },
+      {
+        id: "estado-del-pago",
+        q: "¿Cómo sé si mi pago se acreditó?",
+        a: [
+          "En Mis compras cada compra muestra su estado: pendiente de pago, pago en proceso, pagada o cancelada. Mercado Pago nos avisa el resultado aunque cierres la página después de pagar.",
+        ],
+        keywords: "acreditado confirmado estado mis compras",
+      },
+    ],
+  },
+  {
+    id: "envios-garantia",
+    title: "Envíos, garantía y devoluciones",
+    items: [
+      {
+        id: "envios",
+        q: "¿Hacen envíos?",
+        a: ["El envío se coordina después de la compra. Como es una tienda de demostración, no se realizan envíos reales."],
+        keywords: "envio entrega domicilio retiro",
+      },
+      {
+        id: "garantia",
+        q: "¿Los productos tienen garantía?",
+        a: ["Sí: la garantía de cada producto figura en su página, junto al precio (por ejemplo, \"Garantía de 12 meses\")."],
+        keywords: "garantia falla roto",
+      },
+      {
+        id: "cancelaciones",
+        q: "¿Qué pasa si se cancela o se reintegra un pago?",
+        a: ["La compra pasa a \"cancelada\" y los productos vuelven al stock. En el detalle de la compra se explica el motivo."],
+        keywords: "devolucion reintegro reembolso cancelar",
+      },
+    ],
+  },
+  {
+    id: "cuenta",
+    title: "Cuenta y seguridad",
+    items: [
+      {
+        id: "contrasena-olvidada",
+        q: "Olvidé mi contraseña",
+        a: [
+          `En Ingresar toca "¿Olvidaste tu contraseña?" y escribe tu email: te enviamos un link para crear una nueva. El link sirve una sola vez y vence en ${RESET_MINUTES} minutos.`,
+          "Al crear la contraseña nueva se cierran todas las sesiones abiertas de tu cuenta.",
+        ],
+        keywords: "recuperar olvide clave restablecer email link",
+      },
+      {
+        id: "reglas-contrasena",
+        q: "¿Qué tiene que tener la contraseña?",
+        a: [`${passwordChecks("").map((rule, i) => (i ? rule.label[0].toLowerCase() + rule.label.slice(1) : rule.label)).join(", ")}.`],
+        keywords: "clave requisitos segura mayuscula simbolo",
+      },
+      {
+        id: "cuenta-bloqueada",
+        q: "No puedo ingresar: dice que hay demasiados intentos",
+        a: [
+          `Después de ${LOGIN_MAX_ATTEMPTS} intentos fallidos con la misma cuenta hay que esperar ${LOGIN_WINDOW_MINUTES} minutos. Si no recuerdas la contraseña, recupérala con el link del email: al cambiarla puedes volver a ingresar enseguida.`,
+        ],
+        keywords: "bloqueado intentos esperar login",
+      },
+      {
+        id: "sesion",
+        q: "¿Cuánto dura la sesión?",
+        a: [`${SESSION_HOURS} horas. Al tocar "Cerrar sesión" la sesión deja de valer en ese momento, aunque alguien hubiera copiado la cookie.`],
+        keywords: "sesion cerrar salir logout",
+      },
+      {
+        id: "recomendaciones",
+        q: "¿Qué guarda la sección \"Porque viste…\"?",
+        a: [
+          `Solo las categorías y marcas que miraste, en una cookie de la tienda que dura ${INTERESTS_DAYS} días: ningún dato personal. Puedes borrarla cuando quieras con "Olvidar lo que miré".`,
+        ],
+        keywords: "cookie privacidad datos recomendaciones porque viste",
+      },
+    ],
+  },
+];

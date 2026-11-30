@@ -13,6 +13,7 @@ import { CATEGORY_LABELS } from "../utils/handlebars.js";
 import { listUploadedImages } from "../utils/uploader.js";
 import { passwordChecks } from "../../public/js/passwordPolicy.js";
 import { findValidReset } from "../utils/passwordReset.js";
+import { buildFaq } from "../data/faq.js";
 import User from "../models/user.model.js";
 import { specSheet } from "../../public/js/catalogSchema.js";
 import { ORDER_TTL_MINUTES, confirmPayment } from "../services/payments.service.js";
@@ -424,6 +425,16 @@ const authPage = (view, title) => (req, res) => {
 
 viewsRouter.get("/login", authPage("login", "Ingresar"));
 viewsRouter.get("/register", authPage("register", "Crear cuenta"));
+
+// Preguntas frecuentes. El texto para el buscador se arma acá, sin tildes ni mayúsculas.
+const searchable = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+viewsRouter.get("/ayuda", (_req, res) => {
+  const sections = buildFaq().map((section) => ({
+    ...section,
+    items: section.items.map((item) => ({ ...item, searchText: searchable(`${section.title} ${item.q} ${item.a.join(" ")} ${item.keywords ?? ""}`) })),
+  }));
+  return res.render("help", { title: "Preguntas frecuentes", sections });
+});
 
 // Olvidé mi contraseña: pedir el link por email.
 viewsRouter.get("/recuperar", (req, res) => res.render("forgot", { title: "Recuperar contraseña" }));

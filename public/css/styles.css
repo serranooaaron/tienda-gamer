@@ -206,6 +206,39 @@ main { flex: 1; padding-bottom: 64px; }
   font-size: 0.9rem;
 }
 .site-footer__inner { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+.site-footer a { color: var(--accent-2); font-weight: 600; text-underline-offset: 3px; }
+.site-footer a:hover { text-decoration: underline; }
+
+/* ===================== Ayuda: preguntas frecuentes ===================== */
+.help { max-width: 860px; padding-bottom: 48px; }
+.help__search { display: grid; gap: 6px; margin-bottom: 14px; }
+.help__search label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.help__count { min-height: 1.2em; color: var(--muted); font-size: 0.85rem; margin: 0; }
+.help__topics { margin-bottom: 8px; }
+.help__section { margin-top: 28px; scroll-margin-top: 90px; }
+.help__section h2 { font-size: 1.25rem; margin-bottom: 12px; }
+.help__item { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); margin-bottom: 10px; scroll-margin-top: 90px; }
+.help__item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.help__item summary::-webkit-details-marker { display: none; }
+.help__item summary::after { content: "+"; flex-shrink: 0; color: var(--accent-2); font-size: 1.3rem; line-height: 1; transition: transform 0.15s; }
+.help__item[open] summary::after { transform: rotate(45deg); }
+.help__item summary:hover { color: var(--accent-2); }
+.help__item summary:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.help__answer { padding: 0 16px 14px; color: var(--muted); display: grid; gap: 8px; }
+.help__answer p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.help__item[hidden], .help__section[hidden], .help [data-faq-empty][hidden] { display: none; }
 
 /* ===================== Toasts ===================== */
 .toasts {
