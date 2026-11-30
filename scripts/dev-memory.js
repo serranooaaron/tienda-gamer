@@ -18,6 +18,9 @@ const DEV_ACCOUNTS = [
 const mongod = await MongoMemoryServer.create();
 process.env.URI_MONGODB = mongod.getUri();
 process.env.JWT_SECRET ||= crypto.randomBytes(32).toString("hex");
+// Con la base en memoria los emails salen por consola: una prueba local nunca le escribe a
+// nadie, aunque el .env tenga la clave de Brevo (dotenv no pisa una variable ya definida).
+process.env.BREVO_API_KEY = "";
 
 await mongoose.connect(process.env.URI_MONGODB, dbOptions());
 await seedProducts();

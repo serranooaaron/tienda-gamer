@@ -37,7 +37,7 @@ export const cancelOrder = async (orderId, fromStatuses = [PAYABLE], reason = "v
   const cancelled = await Order.findOneAndUpdate(
     { _id: orderId, status: mongoose.trusted({ $in: fromStatuses }) },
     { $set: { status: "cancelada", cancelReason: reason, cancelledAt: new Date() } },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
   if (!cancelled) return null;
   await Promise.all(cancelled.items.map((item) => Product.updateOne({ _id: item.product }, { $inc: { stock: item.quantity } })));

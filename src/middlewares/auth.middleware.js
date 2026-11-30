@@ -15,14 +15,15 @@ const readToken = (token) => {
 // (la contraseña se recuperó después de firmar el token).
 const currentAccount = async (payload) => {
   if (!payload || !mongoose.Types.ObjectId.isValid(payload.id)) return null;
-  const user = await User.findById(payload.id).select("role sessionVersion").lean();
+  const user = await User.findById(payload.id).select("first_name last_name email role sessionVersion").lean();
   if (!user || (user.sessionVersion ?? 0) !== (payload.sv ?? 0)) return null;
   return user;
 };
 
 // Lee la cookie en cada request y deja el usuario disponible para rutas y vistas.
 // Un token vencido, alterado, de una sesión ya cerrada o anterior a recuperar la contraseña
-// no cuenta como sesión. El rol sale de la base: quitar el rol de administrador corta el acceso al instante.
+// no cuenta como sesión. Rol, nombre y email salen de la base: quitar el rol de administrador corta el
+// acceso al instante, y un cambio de nombre en "Mi perfil" se ve enseguida en todas las sesiones.
 export const attachUser = async (req, res, next) => {
   try {
     const token = req.cookies?.[COOKIE_NAME];
@@ -30,7 +31,7 @@ export const attachUser = async (req, res, next) => {
       const payload = readToken(token);
       const revoked = payload?.jti ? await RevokedToken.exists({ jti: payload.jti }) : false;
       const account = revoked ? null : await currentAccount(payload);
-      if (account) req.user = { ...payload, role: account.role };
+      if (account) req.user = { ...payload, role: account.role, name: `${account.first_name} ${account.last_name}`, email: account.email };
       else res.clearCookie(COOKIE_NAME);
     }
     res.locals.user = req.user || null;

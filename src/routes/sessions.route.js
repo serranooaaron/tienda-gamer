@@ -10,6 +10,70 @@ import { RESET_MINUTES, clearResets, consumeReset, findValidReset, sendResetEmai
 
 const sessionsRouter = express.Router();
 
+// Mi perfil: cambiar la contraseña pide la actual. Con una sesión abierta ajena alguien podría
+// probar contraseñas, así que tiene su propio límite: 5 intentos por cuenta cada 15 minutos.
+export const passwordChangeLimiter = createLoginLimiter();
+const NAME_MAX = 50;
+const cleanName = (value) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "");
+
+// Mi perfil: nombre y apellido. El email no se cambia acá: identifica la cuenta.
+sessionsRouter.put("/profile", requireAuth, async (req, res) => {
+  try {
+    const first_name = cleanName(req.body?.first_name);
+    const last_name = cleanName(req.body?.last_name);
+    if (!first_name || !last_name) return res.status(400).json({ status: "error", message: "Completa nombre y apellido" });
+    if (first_name.length > NAME_MAX || last_name.length > NAME_MAX) {
+      return res.status(400).json({ status: "error", message: `Nombre y apellido pueden tener hasta ${NAME_MAX} caracteres` });
+    }
+    const updated = await User.findByIdAndUpdate(req.user.id, { $set: { first_name, last_name } }, { returnDocument: "after", runValidators: true }).lean();
+    if (!updated) return res.status(401).json({ status: "error", message: "Debes iniciar sesion" });
+    return res.json({ status: "success", message: "Datos guardados", payload: { first_name, last_name } });
+  } catch (error) {
+    return res.status(500).json({ status: "error", message: "No fue posible guardar los datos" });
+  }
+});
+
+// Mi perfil: contraseña nueva. Pide la actual, aplica la regla del registro y cierra las demás
+// sesiones (sube la versión de sesión). Esta sesión sigue abierta con un token nuevo.
+sessionsRouter.put("/password", requireAuth, async (req, res) => {
+  try {
+    // El límite se cuenta por cuenta y conexión, como el login.
+    const attempt = { ip: req.ip, body: { email: req.user.email } };
+    const wait = passwordChangeLimiter.retryAfter(attempt);
+    if (wait) return res.status(429).set("Retry-After", String(wait)).json({ status: "error", message: waitMessage(wait) });
+
+    const currentPassword = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+    const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+    if (!currentPassword || !newPassword) return res.status(400).json({ status: "error", message: "Completa la contraseña actual y la nueva" });
+
+    const user = await User.findById(req.user.id).select("+password");
+    if (!user) return res.status(401).json({ status: "error", message: "Debes iniciar sesion" });
+    if (!(await isValidPassword(currentPassword, user.password))) {
+      passwordChangeLimiter.fail(attempt);
+      return res.status(400).json({ status: "error", message: "La contraseña actual no es correcta" });
+    }
+    passwordChangeLimiter.succeed(attempt);
+
+    const problem = passwordProblem(newPassword, { email: user.email, first_name: user.first_name, last_name: user.last_name });
+    if (problem) return res.status(400).json({ status: "error", message: problem });
+    if (await isValidPassword(newPassword, user.password)) {
+      return res.status(400).json({ status: "error", message: "La contraseña nueva tiene que ser distinta de la actual" });
+    }
+
+    const updated = await User.findByIdAndUpdate(
+      user._id,
+      { $set: { password: await createHash(newPassword) }, $inc: { sessionVersion: 1 } },
+      { returnDocument: "after" },
+    ).lean();
+    // Un link de "olvidé mi contraseña" pendiente ya no hace falta: se invalida.
+    await clearResets(user._id);
+    res.cookie(COOKIE_NAME, signToken(updated), cookieOptions());
+    return res.json({ status: "success", message: "Contraseña cambiada. Cerramos tus sesiones en otros dispositivos." });
+  } catch (error) {
+    return res.status(500).json({ status: "error", message: "No fue posible cambiar la contraseña" });
+  }
+});
+
 // "Olvidé mi contraseña": cada pedido cuenta, haya cuenta o no. 3 por email y conexión y
 // 10 por conexión cada hora: nadie puede llenar de emails una casilla ni probar direcciones.
 export const forgotLimiter = createLoginLimiter({ windowMs: 60 * 60 * 1000, maxPerAccount: 3, maxPerIp: 10 });
