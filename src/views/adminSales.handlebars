@@ -1,0 +1,99 @@
+<main class="container">
+  {{> adminNav current="ventas"}}
+  <header class="page-head admin-head">
+    <div>
+      <p class="eyebrow">Administración</p>
+      <h1>Ventas</h1>
+    </div>
+  </header>
+
+  <form class="toolbar sales-filters" method="GET" action="/admin/ventas" role="search" aria-label="Filtrar ventas">
+    <div class="field">
+      <label for="sales-period">Período</label>
+      <select class="input" id="sales-period" name="periodo">
+        {{#each periods}}<option value="{{value}}" {{#if (eq value @root.filters.period)}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </div>
+    <div class="field">
+      <label for="sales-status">Estado</label>
+      <select class="input" id="sales-status" name="estado">
+        {{#each statuses}}<option value="{{value}}" {{#if (eq value @root.filters.status)}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </div>
+    <div class="field toolbar__search">
+      <label for="sales-q">Buscar</label>
+      <input class="input" id="sales-q" name="q" type="search" value="{{filters.q}}" placeholder="Número de compra, email o nombre…" maxlength="60" />
+    </div>
+    <button class="btn btn--primary" type="submit">Filtrar</button>
+    {{#if hasFilters}}<a class="btn btn--ghost" href="/admin/ventas">Limpiar</a>{{/if}}
+  </form>
+
+  <section class="stats" aria-label="Resumen de {{periodLabel}}">
+    <div class="stat"><span>Ingresos ({{periodLabel}})</span><strong>{{money summary.revenue}}</strong></div>
+    <div class="stat"><span>Ventas pagadas</span><strong>{{summary.paid}}</strong></div>
+    <div class="stat"><span>Ticket promedio</span><strong>{{money summary.averageTicket}}</strong></div>
+    <div class="stat"><span>Unidades vendidas</span><strong>{{summary.units}}</strong></div>
+    <div class="stat"><span>Pendientes de pago</span><strong>{{summary.pending}}</strong></div>
+    <div class="stat"><span>Canceladas</span><strong>{{summary.cancelled}}</strong></div>
+  </section>
+
+  <section class="most-viewed sales-top" aria-labelledby="sales-top-title">
+    <div class="most-viewed__card">
+      <h2 id="sales-top-title">Más vendidos ({{periodLabel}})</h2>
+      {{#if summary.topProducts.length}}
+        <ol>{{#each summary.topProducts}}<li>{{title}} <span>· {{units}} {{#if (eq units 1)}}unidad{{else}}unidades{{/if}} · {{money revenue}}</span></li>{{/each}}</ol>
+      {{else}}<p class="field__hint">Todavía no hay ventas pagadas en este período.</p>{{/if}}
+    </div>
+  </section>
+
+  <section aria-labelledby="sales-list-title">
+    <div class="sales-list-head">
+      <h2 id="sales-list-title">Compras</h2>
+      <p class="field__hint" aria-live="polite">{{total}} {{#if (eq total 1)}}compra{{else}}compras{{/if}}{{#if (gt totalPages 1)}} · página {{page}} de {{totalPages}}{{/if}}</p>
+    </div>
+    {{#if orders.length}}
+      <div class="table-wrap">
+        <table class="table sales-table">
+          <thead>
+            <tr>
+              <th scope="col">Compra</th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Cliente</th>
+              <th scope="col" class="num">Unidades</th>
+              <th scope="col" class="num">Total</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Pago</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each orders}}
+              <tr>
+                <td><a class="sales-table__code" href="/orders/{{_id}}">{{code}}</a></td>
+                <td><time datetime="{{isoDate createdAt}}">{{dateTime createdAt}}</time></td>
+                <td class="sales-table__customer">
+                  {{#if customer}}<strong>{{customer.name}}</strong><small>{{customer.email}}</small>{{else}}<span class="field__hint">Cuenta borrada</span>{{/if}}
+                </td>
+                <td class="num">{{units}}</td>
+                <td class="num"><strong>{{money total}}</strong></td>
+                <td><span class="badge {{state.badge}}">{{state.label}}</span></td>
+                <td>{{#if method}}{{method}}<small>N.º {{payment.id}}</small>{{else}}<span class="field__hint">—</span>{{/if}}</td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+      {{#if (gt totalPages 1)}}
+        <nav class="pagination" aria-label="Páginas de compras">
+          {{#if prevLink}}<a class="pagination__link" href="{{prevLink}}">← Anterior</a>{{/if}}
+          {{#if nextLink}}<a class="pagination__link" href="{{nextLink}}">Siguiente →</a>{{/if}}
+        </nav>
+      {{/if}}
+    {{else}}
+      <div class="empty-state">
+        <h3>No hay compras con estos filtros</h3>
+        <p>Prueba con otro período o estado.</p>
+        {{#if hasFilters}}<a class="btn" href="/admin/ventas">Ver todas las compras de los últimos 30 días</a>{{/if}}
+      </div>
+    {{/if}}
+  </section>
+</main>

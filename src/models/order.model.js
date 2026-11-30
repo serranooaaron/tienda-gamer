@@ -38,8 +38,11 @@ const orderSchema = new mongoose.Schema({
 
 // "Mis compras": las órdenes de un usuario, de la más nueva a la más vieja.
 orderSchema.index({ user: 1, createdAt: -1 });
-// Vencimiento: las órdenes pendientes más viejas que el plazo de reserva.
+// Vencimiento: las órdenes pendientes más viejas que el plazo de reserva. También sirve al
+// panel de ventas cuando filtra por estado y período.
 orderSchema.index({ status: 1, createdAt: 1 });
+// Panel de ventas sin filtro de estado: compras de un período, de la más nueva a la más vieja.
+orderSchema.index({ createdAt: -1 });
 
 const Order = mongoose.model("Order", orderSchema);
 
