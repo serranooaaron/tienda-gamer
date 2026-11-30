@@ -1,13 +1,29 @@
 // Pago de una orden con Mercado Pago Checkout Pro.
 // 1. startPayment: arma la preferencia con los productos y precios de la orden guardada
 //    (nunca con datos del navegador) y devuelve la dirección de pago de Mercado Pago.
-// 2. confirmPayment: con el id de pago que trae la vuelta, consulta el pago real a la API y
-//    solo entonces cambia el estado de la orden. Lo que dice la URL de vuelta no se usa.
+// 2. confirmPayment (vuelta del comprador) y handleNotification (webhook): con el id del pago,
+//    consultan el pago real a la API y aplican el mismo cambio de estado. Lo que digan la URL
+//    de vuelta o el cuerpo del aviso no se usa.
+// 3. expireStaleOrders: las órdenes que nadie pagó vencen y devuelven el stock.
 import mongoose from "mongoose";
 import Order from "../models/order.model.js";
+import Product from "../models/product.model.js";
 import { PaymentError, mercadoPago } from "./mercadoPago.js";
+import { appUrl } from "../utils/mailer.js";
 
 const PAYABLE = "pendiente";
+// Una orden reserva su stock por 2 horas. La preferencia de Mercado Pago vence al mismo tiempo,
+// así nadie puede pagar una orden que ya se canceló.
+export const ORDER_TTL_MINUTES = 120;
+// Un pago "en proceso" (por ejemplo, efectivo en Rapipago) puede tardar: esas órdenes esperan
+// hasta 3 días a que Mercado Pago avise el resultado.
+const IN_PROCESS_TTL_MINUTES = 3 * 24 * 60;
+const IN_PROCESS = ["pending", "in_process", "authorized"];
+// Estados de Mercado Pago que deshacen la compra: la orden se cancela y el stock vuelve.
+const UNDO = ["cancelled", "refunded", "charged_back"];
+
+const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60 * 1000);
+const isExpired = (order) => order.status === PAYABLE && !IN_PROCESS.includes(order.payment?.status) && order.createdAt < minutesAgo(ORDER_TTL_MINUTES);
 
 const findOwnOrder = async (orderId, userId) => {
   const order = mongoose.Types.ObjectId.isValid(orderId) ? await Order.findById(orderId).lean() : null;
@@ -15,11 +31,32 @@ const findOwnOrder = async (orderId, userId) => {
   return order;
 };
 
+// Cancela una orden y devuelve su stock. La transición es condicional: si dos procesos
+// cancelan a la vez (un aviso y el vencimiento), solo uno la encuentra y el stock vuelve una vez.
+export const cancelOrder = async (orderId, fromStatuses = [PAYABLE], reason = "vencida") => {
+  const cancelled = await Order.findOneAndUpdate(
+    { _id: orderId, status: mongoose.trusted({ $in: fromStatuses }) },
+    { $set: { status: "cancelada", cancelReason: reason, cancelledAt: new Date() } },
+    { new: true },
+  ).lean();
+  if (!cancelled) return null;
+  await Promise.all(cancelled.items.map((item) => Product.updateOne({ _id: item.product }, { $inc: { stock: item.quantity } })));
+  return cancelled;
+};
+
 export const startPayment = async ({ orderId, userId, baseUrl }) => {
   const order = await findOwnOrder(orderId, userId);
+  if (isExpired(order)) {
+    await cancelOrder(order._id);
+    throw new PaymentError(409, "La compra venció y los productos volvieron al stock. Puedes armar el carrito de nuevo");
+  }
   if (order.status !== PAYABLE) throw new PaymentError(409, "Esta compra no está pendiente de pago");
 
-  const returnUrl = `${baseUrl}/orders/${order._id}/pago`;
+  // La dirección pública sale de APP_URL; sin ella (desarrollo) se usa la del pedido.
+  const site = appUrl() && process.env.APP_URL ? appUrl() : baseUrl;
+  const returnUrl = `${site}/orders/${order._id}/pago`;
+  const secure = site.startsWith("https://");
+  const expiresAt = new Date(new Date(order.createdAt).getTime() + ORDER_TTL_MINUTES * 60 * 1000);
   const preference = await mercadoPago.createPreference({
     items: order.items.map((item) => ({
       id: item.product.toString(),
@@ -31,24 +68,20 @@ export const startPayment = async ({ orderId, userId, baseUrl }) => {
     external_reference: order._id.toString(),
     statement_descriptor: "TIENDA GAMER",
     back_urls: { success: returnUrl, pending: returnUrl, failure: returnUrl },
-    // Mercado Pago solo vuelve solo al sitio con https; en desarrollo se usa el botón "Volver".
-    ...(baseUrl.startsWith("https://") ? { auto_return: "approved" } : {}),
+    expires: true,
+    expiration_date_from: new Date(order.createdAt).toISOString(),
+    expiration_date_to: expiresAt.toISOString(),
+    // Mercado Pago solo vuelve solo al sitio y solo avisa por webhook con https.
+    ...(secure ? { auto_return: "approved", notification_url: `${site}/api/payments/webhook` } : {}),
   });
 
   await Order.updateOne({ _id: order._id }, { $set: { "payment.preferenceId": preference.id } });
   return { url: preference.init_point };
 };
 
-// Estados de Mercado Pago que cierran la orden. Los demás (pending, in_process,
-// rejected...) la dejan pendiente: con un rechazo se puede volver a intentar.
-const FINAL_STATUS = { approved: "pagada" };
-
-export const confirmPayment = async ({ orderId, userId, paymentId }) => {
-  const order = await findOwnOrder(orderId, userId);
-  if (!/^\d{1,20}$/.test(String(paymentId ?? ""))) return order;
-
-  const payment = await mercadoPago.getPayment(paymentId);
-  // El pago tiene que ser de esta orden y por el total de la orden.
+// Aplica a la orden lo que informa la API sobre un pago. Lo usan la vuelta y el webhook.
+const applyPayment = async (order, payment) => {
+  // El pago tiene que ser de esta orden y, si se aprobó, por el total de la orden.
   if (payment.external_reference !== order._id.toString()) throw new PaymentError(400, "Ese pago no corresponde a esta compra");
   if (payment.status === "approved" && Number(payment.transaction_amount) !== order.total) {
     console.error(`Pago ${payment.id} aprobado por ${payment.transaction_amount} para la orden ${order.code} de ${order.total}`);
@@ -62,9 +95,55 @@ export const confirmPayment = async ({ orderId, userId, paymentId }) => {
     "payment.method": payment.payment_method_id ?? null,
     "payment.updatedAt": new Date(),
   };
-  const nextStatus = FINAL_STATUS[payment.status];
+
+  if (UNDO.includes(payment.status)) {
+    // Cancelado o reintegrado: la orden se cancela (aunque estuviera pagada) y el stock vuelve una vez.
+    const cancelled = await cancelOrder(order._id, [PAYABLE, "pagada"], `pago ${payment.status}`);
+    if (cancelled) await Order.updateOne({ _id: order._id }, { $set: paymentInfo });
+    return;
+  }
+  if (payment.status === "approved" && order.status === "cancelada") {
+    // Pagó una orden que ya había vencido: no se revive (el stock pudo venderse a otro).
+    console.error(`Pago ${payment.id} aprobado para la orden cancelada ${order.code}: requiere reintegro manual`);
+  }
   // Transición condicional: si la orden ya no está pendiente (otro aviso llegó antes),
-  // no se toca. Así recargar la página de vuelta no cambia nada dos veces.
-  await Order.updateOne({ _id: order._id, status: PAYABLE }, { $set: { ...paymentInfo, ...(nextStatus ? { status: nextStatus } : {}) } });
+  // no se toca. Un aviso repetido o tardío no cambia nada dos veces.
+  const nextStatus = payment.status === "approved" ? { status: "pagada" } : {};
+  await Order.updateOne({ _id: order._id, status: PAYABLE }, { $set: { ...paymentInfo, ...nextStatus } });
+};
+
+// Vuelta del comprador desde Mercado Pago: solo el dueño de la orden.
+export const confirmPayment = async ({ orderId, userId, paymentId }) => {
+  const order = await findOwnOrder(orderId, userId);
+  if (/^\d{1,20}$/.test(String(paymentId ?? ""))) await applyPayment(order, await mercadoPago.getPayment(paymentId));
   return Order.findById(order._id).lean();
+};
+
+// Aviso de Mercado Pago (webhook), ya con la firma verificada. Solo importan los pagos:
+// el aviso dice qué pago cambió y el estado real se consulta a la API.
+export const handleNotification = async ({ type, paymentId }) => {
+  if (type !== "payment" || !/^\d{1,20}$/.test(String(paymentId ?? ""))) return "ignorado";
+  const payment = await mercadoPago.getPayment(paymentId);
+  const orderId = payment.external_reference;
+  const order = mongoose.Types.ObjectId.isValid(orderId) ? await Order.findById(orderId).lean() : null;
+  if (!order) {
+    console.error(`Aviso del pago ${payment.id} sin una orden de la tienda (${orderId ?? "sin referencia"})`);
+    return "sin orden";
+  }
+  await applyPayment(order, payment);
+  return "aplicado";
+};
+
+// Cancela las órdenes pendientes que vencieron y devuelve su stock. Corre al iniciar el
+// servidor y cada 10 minutos (mientras el servicio está despierto).
+export const expireStaleOrders = async () => {
+  const stale = await Order.find({
+    status: PAYABLE,
+    $or: [
+      { "payment.status": mongoose.trusted({ $nin: IN_PROCESS }), createdAt: mongoose.trusted({ $lt: minutesAgo(ORDER_TTL_MINUTES) }) },
+      { createdAt: mongoose.trusted({ $lt: minutesAgo(IN_PROCESS_TTL_MINUTES) }) },
+    ],
+  }, { _id: 1 }).lean();
+  const results = await Promise.all(stale.map((order) => cancelOrder(order._id)));
+  return results.filter(Boolean).length;
 };
