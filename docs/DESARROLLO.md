@@ -26,6 +26,75 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Pago con Mercado Pago, parte 2: avisos firmados y vencimiento de órdenes (30/11/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| `POST /api/payments/webhook` | `src/routes/payments.route.js` | Recibe los avisos de Mercado Pago; sin firma válida responde 401 y no toca nada |
+| `isValidSignature`, `manifestFor` | `src/utils/webhookSignature.js` | HMAC-SHA256 del manifiesto `id:…;request-id:…;ts:…;` con `MP_WEBHOOK_SECRET`, comparado en tiempo constante |
+| `handleNotification` | `src/services/payments.service.js` | Consulta el pago real a la API y lo aplica a su orden |
+| `applyPayment` | mismo archivo | La misma lógica para la vuelta del comprador y para el webhook |
+| `cancelOrder` | mismo archivo | Cancela una orden y devuelve el stock, con una transición condicional |
+| `expireStaleOrders`, `ORDER_TTL_MINUTES` | mismo archivo y `src/server.js` | Las órdenes sin pagar vencen a las 2 horas (las de pago en proceso, a los 3 días) y devuelven el stock |
+| `cancelReason`, `cancelledAt` e índice `{ status, createdAt }` | `src/models/order.model.js` | Por qué se canceló una orden; búsqueda rápida de las vencidas |
+
+### Cómo funciona
+
+1. **La preferencia** ahora vence junto con la orden: `expires`, `expiration_date_from` y `expiration_date_to` (2 horas). Así Mercado Pago no acepta pagos de una orden ya cancelada. Con https, además lleva `notification_url = ${APP_URL}/api/payments/webhook`. Las direcciones salen de `APP_URL` y no del `Host` del pedido.
+2. **El aviso.** Mercado Pago manda `?data.id=<pago>&type=payment` con los encabezados `x-signature` (`ts=…,v1=…`) y `x-request-id`. El servidor:
+   - arma el manifiesto;
+   - calcula el HMAC con la clave secreta del panel de Webhooks;
+   - lo compara con `v1` usando `crypto.timingSafeEqual`.
+   Si la firma no coincide, o no hay clave configurada, responde 401.
+3. **Con firma válida**, `handleNotification` consulta `GET /v1/payments/:id`, busca la orden por `external_reference` y llama a `applyPayment`:
+   - **`approved`**, por el total de la orden → "pagada", solo si estaba pendiente.
+   - **`cancelled`, `refunded` o `charged_back`** → "cancelada", aunque estuviera pagada, y el stock vuelve.
+   - **`rejected`** → sigue pendiente, para reintentar con otro medio.
+   - **`pending` / `in_process`** → sigue pendiente, como "Pago en proceso".
+4. **Si algo falla** (la API no responde, el monto no coincide), responde 500 para que Mercado Pago reintente. Los avisos de otros tipos o de pagos sin una orden de la tienda responden 200 y se ignoran.
+5. **Vencimiento.** `expireStaleOrders` corre al iniciar el servidor y cada 10 minutos. Cancela las órdenes pendientes con más de 2 horas, o más de 3 días si el pago está en proceso, y devuelve su stock. Pagar una orden vencida responde 409 y la cancela en ese momento.
+
+### Por qué
+
+- **Webhook además de la vuelta:** si el comprador paga y cierra la pestaña, la orden quedaba pendiente para siempre. El aviso de Mercado Pago llega igual.
+- **Firma y consulta a la API:** la firma prueba que el aviso viene de Mercado Pago. Además, el estado nunca se toma del cuerpo del aviso: se consulta a la API con el token de la tienda.
+- **Transiciones condicionales:** `cancelOrder` usa `findOneAndUpdate({ _id, status: { $in: … } })`. De dos procesos que cancelan a la vez (un aviso repetido y el vencimiento), solo uno encuentra la orden y el stock vuelve una vez. Hay tests con avisos simultáneos.
+- **Responder 500 cuando falla:** Mercado Pago reintenta los avisos que no recibieron 200. Como todo es condicional, reintentar no aplica nada dos veces.
+- **Un pago aprobado para una orden ya cancelada no la revive:** el stock pudo venderse a otra persona. Queda en el log para un reintegro manual. Es un caso muy raro, porque la preferencia vence con la orden.
+- **2 horas de reserva:** alcanza para pagar con tarjeta o con dinero en cuenta, sin dejar el stock trabado un día entero. Los pagos en efectivo, que quedan "en proceso", tienen 3 días.
+
+### Límites conocidos
+
+- El vencimiento corre mientras el servicio está despierto. En el plan gratuito de Render el servicio se duerme, y las órdenes vencidas se cancelan al despertar (al iniciar corre una vez).
+- El webhook necesita https: en desarrollo los avisos no llegan a `localhost`.
+- No hay reintegro automático de un pago aprobado sobre una orden cancelada.
+
+### Tests
+
+En `test/webhook.test.js` (14 tests):
+
+- Firma:
+  - sin firma, con otra clave, con la firma de otro pago o con un formato inválido → 401;
+  - sin clave configurada se rechaza todo.
+- Avisos:
+  - un pago aprobado marca la orden como pagada sin que el comprador vuelva;
+  - tres avisos iguales a la vez aplican el cambio una vez;
+  - un reintegro cancela una orden pagada y devuelve el stock;
+  - un rechazo deja la orden pendiente;
+  - un aviso tardío no deshace un pago;
+  - los avisos de otros tipos u otras tiendas se ignoran;
+  - si la API falla o el monto no coincide → 500.
+- Vencimiento:
+  - dos procesos a la vez devuelven el stock una vez;
+  - un pago en proceso espera más y una orden pagada no vence;
+  - no se puede pagar una orden vencida;
+  - la preferencia vence con la orden y lleva `notification_url` y `back_urls` de `APP_URL`;
+  - el detalle explica la reserva y por qué se canceló la compra.
+
+---
+
 ## Recuperar la contraseña por email y versión de sesión (25/11/2026)
 
 ### Qué se agregó
