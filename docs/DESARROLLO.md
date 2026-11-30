@@ -26,6 +26,62 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Asistente de compra (30/11/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| `GET /api/assistant/help` | `src/routes/assistant.route.js` | Las preguntas frecuentes en el formato del asistente: la misma fuente que `/ayuda` (`buildFaq`) |
+| `GET /api/assistant/categories` | mismo archivo | Categorías con productos publicados y con stock |
+| `GET /api/assistant/options?category=` | mismo archivo | Presupuestos y marcas de una categoría, armados con los productos reales |
+| `GET /api/assistant/products?category=&maxPrice=&brand=` | mismo archivo | Hasta 3 productos (los más vistos) y el link al catálogo con los mismos filtros |
+| Burbuja y panel | `src/views/layouts/main.handlebars`, `public/js/assistant.js`, `public/css/styles.css` | Conversación guiada en todas las páginas salvo el panel de administración |
+
+### Cómo funciona
+
+1. La burbuja empieza oculta y `assistant.js` la muestra: sin JavaScript no aparece, así nunca queda un botón que no hace nada.
+2. Al abrir, el foco va al título del panel y aparecen las respuestas rápidas:
+   - Ayudame a elegir un producto;
+   - ¿Cómo pago?;
+   - Envíos;
+   - Garantía;
+   - Mis compras (link a la página, o a ingresar si no hay sesión).
+3. **"Ayudame a elegir"** tiene tres pasos:
+   - **categoría:** solo las que tienen stock, con su cantidad;
+   - **presupuesto:** con cortes en el tercio y los dos tercios de los precios reales, más "Sin límite";
+   - **marca:** solo si hay más de una.
+   El resultado son hasta 3 productos, primero los más vistos y a igualdad el más barato, con el link "Ver todos en el catálogo".
+4. **Texto libre:** busca en las preguntas frecuentes por la raíz de cada palabra (las primeras 5 letras, sin tildes), así "rechazaron" encuentra "rechazado".
+   - Descarta palabras vacías ("cuando", "puedo"…).
+   - Coincidir con la pregunta vale el doble que con la respuesta.
+   - Solo ofrece las que se acercan a la mejor coincidencia.
+   - Si no hay ninguna, ofrece ver todas las preguntas.
+5. Cada opción elegida se muestra como mensaje del usuario y el foco pasa a la primera opción nueva. La conversación es un `role="log"` con `aria-live`, para que el lector de pantalla anuncie lo nuevo. Escape cierra el panel y devuelve el foco a la burbuja.
+
+### Por qué
+
+- **Sin IA:** no cuesta, responde al instante, no puede inventar precios ni condiciones y no se lo puede manipular con instrucciones escritas en el chat. Las respuestas son las mismas de `/ayuda`, que salen de las reglas del sistema.
+- **La API valida todo contra el catálogo:**
+  - una categoría inventada (o un objeto como `{ "$ne": … }`) responde 400;
+  - una marca de otra categoría o un presupuesto que no es un número se ignoran.
+  Solo se devuelven los datos que se muestran: nada de vistas ni stock exacto, salvo "últimas unidades".
+- **Presupuestos con los precios reales:** con montos fijos ("hasta $50.000"), una categoría barata tendría opciones vacías y una cara, una sola opción útil.
+- **Panel no modal:** el comprador puede seguir mirando la página con el asistente abierto. Por eso no atrapa el foco. Escape y el botón ✕ lo cierran.
+- **En celular:** la burbuja es solo el ícono (56 × 56 px) y conserva el nombre accesible. El panel ocupa el ancho de la pantalla, y los avisos (toasts) suben para no quedar debajo de la burbuja.
+
+### Tests
+
+En `test/assistant.test.js` (6 tests):
+- la ayuda del asistente es la misma que la de `/ayuda`;
+- solo categorías con productos a la venta;
+- presupuestos y marcas reales (sin marcas que solo tienen productos agotados o pausados);
+- hasta 3 productos, ordenados y con el link al catálogo;
+- validación de la URL;
+- la burbuja no aparece en el panel de administración.
+
+---
+
 ## Preguntas frecuentes (30/11/2026)
 
 ### Qué se agregó

@@ -6,6 +6,7 @@ import cartRouter from "./routes/carts.route.js";
 import ordersRouter from "./routes/orders.route.js";
 import sessionsRouter from "./routes/sessions.route.js";
 import paymentsRouter from "./routes/payments.route.js";
+import assistantRouter from "./routes/assistant.route.js";
 import { engine } from "express-handlebars";
 import viewsRouter from "./routes/views.route.js";
 import { attachUser } from "./middlewares/auth.middleware.js";
@@ -51,6 +52,8 @@ app.use("/api/carts", cartRouter);
 app.use("/api/orders", ordersRouter);
 // Avisos de Mercado Pago: sin sesión, autenticados por la firma de cada aviso.
 app.use("/api/payments", paymentsRouter);
+// Asistente de compra: respuestas de la ayuda y búsqueda guiada de productos.
+app.use("/api/assistant", assistantRouter);
 app.use("/", viewsRouter);
 
 app.use((req, res) => {

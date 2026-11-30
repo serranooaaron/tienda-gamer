@@ -251,6 +251,8 @@ main { flex: 1; padding-bottom: 64px; }
   gap: 10px;
   max-width: min(360px, calc(100vw - 40px));
 }
+/* Con la burbuja del asistente, los avisos aparecen arriba de ella para no taparla. */
+.assistant:not([hidden]) ~ .toasts { bottom: 92px; }
 .toast {
   display: flex;
   align-items: center;
@@ -936,4 +938,88 @@ h1, h2 { text-wrap: balance; }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* ===================== Asistente de compra (burbuja) ===================== */
+.assistant[hidden], .assistant__panel[hidden] { display: none; }
+.assistant__bubble {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 18px 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent-strong), var(--accent-strong-2));
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.assistant__bubble-icon { font-size: 1.35rem; line-height: 1; }
+.assistant__bubble:active { transform: translateY(1px) scale(0.98); }
+.assistant__bubble:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .assistant__bubble:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgb(0 0 0 / 0.5); }
+}
+.assistant.is-open .assistant__bubble { display: none; }
+
+.assistant__panel {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 40px));
+  height: min(560px, calc(100vh - 120px));
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.55);
+  overflow: hidden;
+}
+.assistant__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--border); background: var(--bg-2); }
+.assistant__head h2 { font-size: 1rem; margin: 0; }
+.assistant__head h2:focus { outline: none; }
+.assistant__head h2:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.assistant__log { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
+.assistant__msg { max-width: 88%; padding: 10px 12px; border-radius: 14px; font-size: 0.92rem; line-height: 1.5; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.assistant__msg p { margin: 0; }
+.assistant__msg--bot { align-self: flex-start; background: var(--bg-2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.assistant__msg--user { align-self: flex-end; background: var(--accent-strong); color: #fff; border-bottom-right-radius: 4px; }
+.assistant__link { color: var(--accent-2); font-weight: 700; }
+.assistant__products { display: grid; gap: 8px; }
+.assistant__product { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.assistant__product img { width: 52px; height: 52px; object-fit: contain; border-radius: 8px; background: #eef0f4; }
+.assistant__product-info { display: grid; gap: 2px; min-width: 0; font-size: 0.85rem; color: var(--muted); }
+.assistant__product-info strong { color: var(--text); font-size: 0.88rem; }
+.assistant__product-flag { color: var(--warn); font-weight: 700; }
+.assistant__product:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .assistant__product:hover { border-color: var(--accent-2); } }
+.assistant__choices { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); max-height: 40%; overflow-y: auto; }
+.assistant__choices:empty { display: none; }
+.assistant__choice { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--bg-2); color: var(--text); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.assistant__choice:hover:not(:disabled) { border-color: var(--accent-2); color: var(--accent-2); }
+.assistant__choice:active:not(:disabled) { transform: translateY(1px); }
+.assistant__choice:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.assistant__choice:disabled { opacity: 0.5; cursor: progress; }
+.assistant__ask { display: flex; gap: 8px; padding: 10px 14px 14px; border-top: 1px solid var(--border); }
+.assistant__ask .input { flex: 1; min-width: 0; padding: 10px 12px; }
+
+/* Celular: la burbuja solo con el ícono y el panel ocupa el ancho de la pantalla. */
+@media (max-width: 520px) {
+  .assistant__bubble { right: 14px; bottom: 14px; width: 56px; height: 56px; padding: 0; justify-content: center; }
+  .assistant__bubble-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .assistant__panel { right: 8px; left: 8px; bottom: 8px; width: auto; height: min(560px, calc(100dvh - 80px)); }
+  .assistant:not([hidden]) ~ .toasts { bottom: 82px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant__bubble, .assistant__choice { transition: none; }
 }
