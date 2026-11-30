@@ -6,6 +6,7 @@ import { RESET_MINUTES } from "../utils/passwordReset.js";
 import { LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MINUTES } from "../utils/loginLimiter.js";
 import { SESSION_HOURS } from "../utils/auth.js";
 import { INTERESTS_DAYS } from "../utils/interests.js";
+import { VERIFY_HOURS } from "../utils/emailVerification.js";
 import { passwordChecks } from "../../public/js/passwordPolicy.js";
 
 const hours = (minutes) => `${minutes / 60} ${minutes / 60 === 1 ? "hora" : "horas"}`;
@@ -120,6 +121,15 @@ export const buildFaq = () => [
           "Al crear la contraseña nueva se cierran todas las sesiones abiertas de tu cuenta.",
         ],
         keywords: "recuperar olvide clave restablecer email link",
+      },
+      {
+        id: "confirmar-email",
+        q: "¿Por qué tengo que confirmar mi email?",
+        a: [
+          "Al crear la cuenta te enviamos un link: ábrelo y toca \"Confirmar mi email\". Hasta entonces puedes mirar productos y armar el carrito, pero no pagar. Así sabemos que la casilla es tuya y podemos escribirte sobre tus compras.",
+          `El link vence en ${VERIFY_HOURS} horas. Si no te llegó o venció, toca "Reenviar email" en el aviso de arriba de la página.`,
+        ],
+        keywords: "confirmar verificar email correo link registro no llego pagar",
       },
       {
         id: "cambiar-datos",

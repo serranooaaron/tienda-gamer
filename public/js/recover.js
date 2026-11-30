@@ -43,6 +43,12 @@ const wire = (form, { url, done }) => {
 
 wire(document.querySelector("[data-forgot-form]"), { url: "/api/sessions/forgot" });
 
+// Confirmar el email: un solo botón; al terminar, el link al carrito.
+wire(document.querySelector("[data-verify-form]"), {
+  url: "/api/sessions/verify",
+  done: () => { document.querySelector("[data-catalog-link]").hidden = false; },
+});
+
 const resetForm = document.querySelector("[data-reset-form]");
 if (resetForm) {
   // Misma lista de requisitos que el registro, marcada mientras se escribe.

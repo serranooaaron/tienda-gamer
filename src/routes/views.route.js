@@ -13,6 +13,7 @@ import { CATEGORY_LABELS } from "../utils/handlebars.js";
 import { listUploadedImages } from "../utils/uploader.js";
 import { passwordChecks } from "../../public/js/passwordPolicy.js";
 import { findValidReset } from "../utils/passwordReset.js";
+import { VERIFY_HOURS, findValidVerification } from "../utils/emailVerification.js";
 import { buildFaq } from "../data/faq.js";
 import User from "../models/user.model.js";
 import { specSheet } from "../../public/js/catalogSchema.js";
@@ -448,6 +449,21 @@ viewsRouter.get("/perfil", requireAuth, async (req, res) => {
     });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar tu perfil");
+  }
+});
+
+// Link del email de confirmación. La página muestra el botón que confirma (un POST): abrir el
+// link no alcanza, así un programa de correo que lo revisa no lo consume por su cuenta.
+// no-referrer: el token está en la URL y no tiene que viajar a ningún otro sitio.
+viewsRouter.get("/verificar", async (req, res) => {
+  try {
+    res.set("Referrer-Policy", "no-referrer");
+    const token = typeof req.query.token === "string" ? req.query.token : "";
+    const pending = await findValidVerification(token);
+    const owner = pending ? await User.findById(pending.user).select("email").lean() : null;
+    return res.render("verify", { title: "Confirmar email", valid: Boolean(owner), token, email: owner?.email, verifyHours: VERIFY_HOURS });
+  } catch (error) {
+    return renderError(res, 500, "No es posible mostrar esta página");
   }
 });
 

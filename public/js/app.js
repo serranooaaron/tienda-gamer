@@ -128,6 +128,19 @@ document.addEventListener("click", async (event) => {
   button.disabled = false;
 });
 
+// Aviso "confirma tu email": reenvía el link. El botón queda deshabilitado mientras envía.
+document.querySelectorAll("[data-verify-resend]").forEach((button) => button.addEventListener("click", async () => {
+  button.disabled = true;
+  try {
+    const data = await api("/api/sessions/verify/resend", { method: "POST" });
+    toast(data.message);
+  } catch (error) {
+    toast(error.message, { type: "error" });
+  } finally {
+    button.disabled = false;
+  }
+}));
+
 document.querySelector("[data-logout]")?.addEventListener("click", async () => {
   await api("/api/sessions/logout", { method: "POST" }).catch(() => {});
   window.location.href = "/";

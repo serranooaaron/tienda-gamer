@@ -26,7 +26,10 @@
         <div><dt>Envío</dt><dd>A coordinar</dd></div>
         <div class="cart__total"><dt>Total</dt><dd>{{money totalAmount}}</dd></div>
       </dl>
-      {{#if canConfirm}}
+      {{#if needsVerification}}
+        <p class="notice" role="alert">Confirma tu email para pagar: te enviamos un link a <strong class="verify__email">{{user.email}}</strong>. Tu carrito queda guardado.</p>
+        <button class="btn btn--primary btn--block" type="button" data-verify-resend>Reenviar email</button>
+      {{else if canConfirm}}
         <button class="btn btn--primary btn--block" type="button" data-confirm-order>Pagar con Mercado Pago</button>
       {{else}}
         <p class="notice" role="alert">Hay productos sin stock suficiente. Ajusta tu carrito para continuar.</p>

@@ -26,6 +26,67 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Confirmar el email al registrarse (30/11/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Campo `emailVerified` | `src/models/user.model.js` | `false` en las cuentas nuevas hasta abrir el link; las anteriores no lo tienen y cuentan como confirmadas |
+| Colección `EmailVerification` | `src/models/emailVerification.model.js` | Links pendientes: usuario, **hash** del token y vencimiento (MongoDB borra los vencidos) |
+| `sendVerificationEmail`, `findValidVerification`, `confirmEmail`, `markEmailVerified`, `isEmailVerified` | `src/utils/emailVerification.js` | Link de un solo uso que vence a las 48 horas |
+| `POST /api/sessions/verify` y `POST /api/sessions/verify/resend` | `src/routes/sessions.route.js` | Confirmar con el token del link, y pedir otro con la sesión iniciada (`verifyResendLimiter`: 3 por hora) |
+| `requireVerifiedEmail` | `src/middlewares/auth.middleware.js` | Frena `POST /api/orders` (comprar, que reserva el stock) y `POST /api/orders/:oid/pay` con 403 y `code: "EMAIL_NOT_VERIFIED"` |
+| Página `/verificar` | `src/views/verify.handlebars`, `public/js/recover.js` | El botón "Confirmar mi email" |
+| Aviso en todas las páginas | `src/views/layouts/main.handlebars`, `public/js/app.js` | "Confirma tu email…" con el botón "Reenviar email" |
+| Checkout y Mi perfil | `checkout.handlebars`, `profile.handlebars` | En lugar de "Pagar con Mercado Pago", el aviso y "Reenviar email"; "Sin confirmar" o "Email confirmado" en Mi perfil |
+| Pregunta frecuente | `src/data/faq.js` | "¿Por qué tengo que confirmar mi email?" |
+
+### Cómo funciona
+
+1. **Registro.** La cuenta nace con `emailVerified: false`, la sesión iniciada y su carrito. Después de responder, `sendVerificationEmail`:
+   - borra los links anteriores;
+   - guarda el SHA-256 de 32 bytes aleatorios con vencimiento a las 48 horas;
+   - envía el link `APP_URL/verificar?token=…`.
+2. **Mientras falta.**
+   - `attachUser` ya leía la cuenta de la base en cada pedido; ahora también trae `emailVerified` y deja `needsVerification` para las vistas.
+   - Se puede mirar productos, usar el asistente y armar el carrito: el carrito queda guardado.
+   - Comprar y pagar responden 403. Como no se crea la orden, **no se reserva stock** de una cuenta que no confirmó.
+3. **El link.**
+   - `GET /verificar` no confirma nada: muestra el email de la cuenta y el botón.
+   - El botón hace `POST /api/sessions/verify`. `confirmEmail` consume el token con `findOneAndDelete` y marca la cuenta.
+   - No hace falta tener la sesión iniciada.
+   - Un link usado, vencido o inventado muestra el error y, con sesión, el botón para pedir otro.
+4. **Reenviar.** Con sesión y el email sin confirmar, manda un link nuevo y el anterior deja de servir. Con el email confirmado no envía nada.
+5. **Recuperar la contraseña también confirma:** el link de "olvidé mi contraseña" llega al mismo email.
+
+### Por qué
+
+- **Frenar solo el pago:** quien recién se registra puede mirar y armar el carrito enseguida. Comprar reserva stock que deja de estar disponible para los demás, y ahí sí hace falta saber que el email es real para escribirle sobre su compra.
+- **Las cuentas viejas no se tocan:** el campo no tiene valor por defecto y solo `false` cuenta como "sin confirmar". Nadie que ya compraba queda bloqueado y no hace falta migrar datos.
+- **Un botón y no confirmar al abrir el link:** algunos programas de correo y antivirus abren los links para revisarlos, y ninguna ruta `GET` cambia datos, que es lo que hace seguro a `SameSite=Lax`.
+- **Mismo diseño que "olvidé mi contraseña":**
+  - token aleatorio, solo el hash y TTL;
+  - el link se arma con `APP_URL`, nunca con el encabezado `Host`;
+  - `Referrer-Policy: no-referrer` en la página del link.
+- **Los tests nunca envían emails:** `mailer.send` no hace nada en los tests, aunque el entorno tenga la clave de Brevo; los que necesitan ver el email lo reemplazan.
+
+### Tests
+
+`test/emailVerification.test.js` (17 tests):
+- **Registro:** cuenta sin confirmar con link y solo el hash; si el email falla, la cuenta se crea igual; `emailVerified` desde el formulario se ignora.
+- **Qué frena:** sin confirmar arma el carrito pero no compra ni paga, y el stock no se reserva; las cuentas viejas compran; el aviso, el checkout y Mi perfil.
+- **El link:**
+  - abrirlo no confirma y la página va con `no-referrer`;
+  - confirmar sin sesión deja comprar y el link no sirve dos veces;
+  - de dos confirmaciones simultáneas sirve una;
+  - se rechazan links vencidos, inventados o con operadores `$`;
+  - el reset de contraseña también confirma.
+- **Reenviar:** pide sesión; el link nuevo invalida el anterior; con el email confirmado no envía; límite de 3.
+- **Ayuda y Mi perfil:** la pregunta frecuente existe; Mi perfil no deja marcarse como confirmado.
+
+---
+
 ## Mi perfil (30/11/2026)
 
 ### Qué se agregó

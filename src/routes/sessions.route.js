@@ -7,12 +7,15 @@ import { COOKIE_NAME, cookieOptions, createHash, isValidPassword, signToken } fr
 import { createLoginLimiter, loginLimiter, registerLimiter, waitMessage } from "../utils/loginLimiter.js";
 import { passwordProblem } from "../../public/js/passwordPolicy.js";
 import { RESET_MINUTES, clearResets, consumeReset, findValidReset, sendResetEmail } from "../utils/passwordReset.js";
+import { VERIFY_HOURS, confirmEmail, isEmailVerified, markEmailVerified, sendVerificationEmail } from "../utils/emailVerification.js";
 
 const sessionsRouter = express.Router();
 
 // Mi perfil: cambiar la contraseña pide la actual. Con una sesión abierta ajena alguien podría
 // probar contraseñas, así que tiene su propio límite: 5 intentos por cuenta cada 15 minutos.
 export const passwordChangeLimiter = createLoginLimiter();
+// Reenviar el email de confirmación: 3 por cuenta y conexión cada hora.
+export const verifyResendLimiter = createLoginLimiter({ windowMs: 60 * 60 * 1000, maxPerAccount: 3, maxPerIp: 10 });
 const NAME_MAX = 50;
 const cleanName = (value) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "");
 
@@ -118,12 +121,44 @@ sessionsRouter.post("/reset", async (req, res) => {
     if (!(await consumeReset(token))) return res.status(400).json({ status: "error", message: EXPIRED_LINK });
     await User.updateOne({ _id: user._id }, { $set: { password: await createHash(newPassword) }, $inc: { sessionVersion: 1 } });
     await clearResets(user._id);
+    // El link llegó a ese email: abrirlo prueba que la casilla es de quien tiene la cuenta.
+    if (!isEmailVerified(user)) await markEmailVerified(user._id);
     // Quien recuperó su cuenta puede volver a intentar el login sin esperar el bloqueo.
     loginLimiter.succeed({ ip: req.ip, body: { email: user.email } });
     res.clearCookie(COOKIE_NAME, { ...cookieOptions(), maxAge: undefined });
     return res.json({ status: "success", message: "Listo: ya puedes ingresar con tu contraseña nueva." });
   } catch (error) {
     return res.status(500).json({ status: "error", message: "No fue posible cambiar la contraseña" });
+  }
+});
+
+// Link del email de confirmación: marca la cuenta como confirmada. No pide sesión: el link
+// puede abrirse en otro dispositivo. Es un POST desde la página /verificar y no un GET, así
+// los programas de correo que abren los links para revisarlos no lo consumen solos.
+sessionsRouter.post("/verify", async (req, res) => {
+  try {
+    const user = await confirmEmail(req.body?.token);
+    if (!user) return res.status(400).json({ status: "error", message: "El link venció o ya se usó. Ingresa y pide uno nuevo." });
+    return res.json({ status: "success", message: "¡Listo! Tu email quedó confirmado: ya puedes pagar tus compras." });
+  } catch (error) {
+    return res.status(500).json({ status: "error", message: "No fue posible confirmar el email" });
+  }
+});
+
+// Pedir otro link de confirmación, con la sesión iniciada.
+sessionsRouter.post("/verify/resend", requireAuth, async (req, res) => {
+  try {
+    const attempt = { ip: req.ip, body: { email: req.user.email } };
+    const wait = verifyResendLimiter.retryAfter(attempt);
+    if (wait) return res.status(429).set("Retry-After", String(wait)).json({ status: "error", message: waitMessage(wait, "Ya te enviamos varios emails") });
+    const user = await User.findById(req.user.id).lean();
+    if (!user) return res.status(401).json({ status: "error", message: "Debes iniciar sesion" });
+    if (isEmailVerified(user)) return res.json({ status: "success", message: "Tu email ya está confirmado." });
+    verifyResendLimiter.fail(attempt);
+    await sendVerificationEmail(user);
+    return res.json({ status: "success", message: `Te enviamos un link nuevo a ${user.email}. Vence en ${VERIFY_HOURS} horas.` });
+  } catch (error) {
+    return res.status(500).json({ status: "error", message: "No fue posible enviar el email" });
   }
 });
 
@@ -161,11 +196,16 @@ sessionsRouter.post("/register", async (req, res) => {
       last_name,
       email,
       password: await createHash(String(password)),
-      cart: cart._id
+      cart: cart._id,
+      // Hasta abrir el link del email puede navegar y armar el carrito, pero no pagar.
+      emailVerified: false
     });
 
     res.cookie(COOKIE_NAME, signToken(user), cookieOptions());
-    return res.status(201).json({ status: "success", message: "Cuenta creada" });
+    res.status(201).json({ status: "success", message: "Cuenta creada" });
+    // El email sale después de responder: si Brevo tarda, el registro no espera.
+    sendVerificationEmail(user).catch((error) => console.error(`No se pudo enviar el email de confirmación: ${error.message}`));
+    return undefined;
   } catch (error) {
     if (error.name === "ValidationError") {
       return res.status(400).json({ status: "error", message: "Revisa los datos ingresados" });

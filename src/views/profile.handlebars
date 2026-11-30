@@ -2,7 +2,9 @@
   <header class="page-head">
     <p class="eyebrow">Tu cuenta</p>
     <h1>Mi perfil</h1>
-    <p class="profile__email">{{profile.email}}</p>
+    <p class="profile__email">{{profile.email}}
+      {{#if needsVerification}}<span class="badge badge--warn">Sin confirmar</span>{{else}}<span class="badge badge--ok">Email confirmado</span>{{/if}}
+    </p>
   </header>
 
   <div class="profile__grid">

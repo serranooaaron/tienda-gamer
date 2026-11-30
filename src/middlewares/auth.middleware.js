@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { COOKIE_NAME, verifyToken } from "../utils/auth.js";
 import RevokedToken from "../models/revokedToken.model.js";
 import User from "../models/user.model.js";
+import { isEmailVerified } from "../utils/emailVerification.js";
 
 const readToken = (token) => {
   try {
@@ -15,7 +16,7 @@ const readToken = (token) => {
 // (la contraseña se recuperó después de firmar el token).
 const currentAccount = async (payload) => {
   if (!payload || !mongoose.Types.ObjectId.isValid(payload.id)) return null;
-  const user = await User.findById(payload.id).select("first_name last_name email role sessionVersion").lean();
+  const user = await User.findById(payload.id).select("first_name last_name email role sessionVersion emailVerified").lean();
   if (!user || (user.sessionVersion ?? 0) !== (payload.sv ?? 0)) return null;
   return user;
 };
@@ -31,11 +32,15 @@ export const attachUser = async (req, res, next) => {
       const payload = readToken(token);
       const revoked = payload?.jti ? await RevokedToken.exists({ jti: payload.jti }) : false;
       const account = revoked ? null : await currentAccount(payload);
-      if (account) req.user = { ...payload, role: account.role, name: `${account.first_name} ${account.last_name}`, email: account.email };
+      if (account) {
+        req.user = { ...payload, role: account.role, name: `${account.first_name} ${account.last_name}`, email: account.email, emailVerified: isEmailVerified(account) };
+      }
       else res.clearCookie(COOKIE_NAME);
     }
     res.locals.user = req.user || null;
     res.locals.isAdmin = req.user?.role === "admin";
+    // Aviso "confirma tu email" en todas las páginas mientras falte.
+    res.locals.needsVerification = Boolean(req.user && !req.user.emailVerified);
     next();
   } catch (error) {
     next(error);
@@ -60,3 +65,14 @@ export const requireRole = (role) => (req, res, next) => {
 };
 
 export const requireAdmin = requireRole("admin");
+
+// Comprar y pagar necesitan el email confirmado (las cuentas anteriores a la verificación
+// cuentan como confirmadas). Va después de requireAuth.
+export const requireVerifiedEmail = (req, res, next) => {
+  if (req.user?.emailVerified) return next();
+  return res.status(403).json({
+    status: "error",
+    code: "EMAIL_NOT_VERIFIED",
+    message: `Confirma tu email para pagar: te enviamos un link a ${req.user?.email}.`
+  });
+};
