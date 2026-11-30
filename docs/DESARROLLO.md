@@ -26,6 +26,38 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Preguntas frecuentes (30/11/2026)
+
+### Qué se agregó
+
+- Página **`/ayuda`** con las preguntas agrupadas por tema (comprar, pagos, envíos y garantía, cuenta y seguridad), un buscador y enlaces directos a cada pregunta (`/ayuda#id`). Se llega desde "Ayuda" en el menú y desde el pie de página.
+- Archivos: `src/data/faq.js`, `src/views/help.handlebars`, `public/js/faq.js`, ruta `/ayuda` en `src/routes/views.route.js`, estilos en `public/css/styles.css`.
+
+### Cómo funciona
+
+1. `buildFaq()` devuelve los temas con sus preguntas. Cada pregunta tiene un `id` estable, la pregunta, la respuesta en párrafos y palabras clave para el buscador. **Las cifras de las respuestas salen de las constantes del sistema**: `ORDER_TTL_MINUTES` (reserva), `RESET_MINUTES` (link de recuperación), `LOGIN_MAX_ATTEMPTS` y `LOGIN_WINDOW_MINUTES` (bloqueo del login), `SESSION_HOURS` (sesión), `INTERESTS_DAYS` (cookie de recomendaciones) y las reglas de `passwordPolicy.js`.
+2. La ruta arma, para cada pregunta, el texto que usa el buscador (tema, pregunta, respuesta y palabras clave), en minúsculas y sin tildes.
+3. Cada pregunta es un `<details>`: se abre y se cierra con teclado y con el lector de pantalla, sin JavaScript. El resumen mide 48 px de alto.
+4. `faq.js` filtra mientras se escribe:
+   - normaliza tildes y mayúsculas, así "contrasena" encuentra "contraseña";
+   - exige todas las palabras;
+   - abre las coincidencias;
+   - oculta los temas vacíos y anuncia la cantidad de resultados.
+   Si la dirección trae `#id`, abre esa pregunta y le pasa el foco. Sin JavaScript se ven todas las preguntas.
+
+### Por qué
+
+- **Las respuestas no pueden contradecir al sistema:** si mañana el plazo cambia, una ayuda escrita a mano quedaría vieja sin que nadie lo note. Leyendo las constantes, la respuesta cambia con la regla. Hay un test que lo comprueba.
+- Para leerlas desde la ayuda, `loginLimiter.js`, `auth.js` e `interests.js` ahora exportan esas cifras como constantes (antes estaban escritas dentro de cada función).
+- **`<details>` y no un acordeón propio:** es nativo, accesible y funciona sin JavaScript.
+- **Una sola fuente:** el mismo `buildFaq()` servirá para el asistente y para el contacto.
+
+### Tests
+
+`test/faq.test.js` (3 tests): ids únicos y respuestas completas; las cifras de las respuestas son las de las constantes; la página muestra todas las preguntas y está enlazada en el menú y en el pie.
+
+---
+
 ## Pago con Mercado Pago, parte 2: avisos firmados y vencimiento de órdenes (30/11/2026)
 
 ### Qué se agregó
