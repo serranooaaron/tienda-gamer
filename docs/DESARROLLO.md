@@ -11,7 +11,7 @@ src/
   server.js                 Conecta la base, abre el puerto y apaga de forma ordenada
   models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado)
   routes/                   API (/api/...) y vistas renderizadas en el servidor
-  middlewares/              Sesión, permisos y cabeceras de seguridad
+  middlewares/              Sesión (rol, nombre y email leídos de la base), permisos y cabeceras de seguridad
   services/orders.service.js  Checkout: convierte el carrito en una orden
   utils/                    Validación de entradas, límite de intentos, subida de imágenes
   data/                     Catálogo de ejemplo y funciones de seed
@@ -23,6 +23,68 @@ test/                       Tests de integración con Mocha, Chai y Supertest so
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Mi perfil (30/11/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Página `/perfil` | `src/views/profile.handlebars`, ruta en `src/routes/views.route.js` | Datos (nombre y apellido) y cambio de contraseña, lado a lado en pantallas anchas |
+| `PUT /api/sessions/profile` | `src/routes/sessions.route.js` | Cambiar nombre y apellido |
+| `PUT /api/sessions/password` y `passwordChangeLimiter` | mismo archivo | Cambiar la contraseña pidiendo la actual, con límite de intentos |
+| Nombre y email leídos de la base | `src/middlewares/auth.middleware.js` | El menú de la cuenta muestra el nombre nuevo en todas las sesiones |
+| Formularios del navegador | `public/js/profile.js` | Validación, requisitos de la contraseña en vivo y avisos sin recargar |
+| Accesos | menú de la cuenta (`main.handlebars`) y la pregunta "¿Cómo cambio mi nombre o mi contraseña?" en `src/data/faq.js` | Encontrar la página |
+
+### Cómo funciona
+
+1. **Datos.**
+   - `PUT /profile` toma solo `first_name` y `last_name`, recorta los espacios y junta los repetidos.
+   - Exige los dos y como mucho 50 caracteres cada uno. Un valor que no es texto (un objeto con `$ne`, un array) queda vacío y se rechaza.
+   - El email no se cambia: identifica la cuenta y sus compras.
+   - Guarda con `runValidators`.
+2. **Nombre al día en todas las sesiones.**
+   - El token guarda el nombre que había al iniciar sesión.
+   - `attachUser` ya leía de la base el rol y la versión de sesión; ahora también nombre, apellido y email, y con eso pisa los del token. Es la misma consulta, con dos campos más.
+   - En el navegador, `profile.js` actualiza el nombre del menú y las iniciales sin recargar.
+3. **Contraseña.**
+   1. Cuenta el intento en `passwordChangeLimiter`: 5 por cuenta y conexión cada 15 minutos, como el login. Al llegar al límite, responde 429 aunque la contraseña sea la correcta.
+   2. Compara la contraseña actual con bcrypt. Si falla, cuenta un intento.
+   3. Aplica a la nueva la misma `passwordProblem` del registro, contra el nombre y el email de la cuenta. Rechaza que sea igual a la actual.
+   4. Guarda el hash nuevo y sube `sessionVersion` en una sola operación, así todos los tokens anteriores dejan de valer.
+   5. Borra cualquier link de "olvidé mi contraseña" pendiente y le entrega a esta sesión un token nuevo: quien cambió la contraseña sigue adentro y los demás dispositivos quedan afuera.
+4. **El formulario.**
+   - Lista de requisitos marcada mientras se escribe, la misma del registro.
+   - Error junto al campo, con el foco ahí.
+   - El botón queda deshabilitado mientras envía.
+   - Tiene un campo `username` oculto con el email, para que el gestor de contraseñas guarde la nueva en la cuenta correcta.
+
+### Por qué
+
+- **Pedir la contraseña actual:** con una sesión abierta en una computadora ajena, cualquiera podría cambiarla y quedarse con la cuenta. Por la misma razón tiene su propio límite de intentos: sin él, esa sesión serviría para probar contraseñas sin el freno del login.
+- **Cerrar las otras sesiones:** si alguien cambia la contraseña porque sospecha de un acceso, ese acceso tiene que terminar en ese momento y no cuando venza el token (24 horas).
+- **Leer nombre y email de la base en lugar de firmar un token nuevo al cambiar el nombre:** un token nuevo solo actualizaría este dispositivo.
+- **De paso:**
+  - `npm run dev:memory` vacía `BREVO_API_KEY` antes de cargar la app: una prueba local muestra el email en la consola aunque el `.env` tenga la clave.
+  - El cancelado de órdenes usaba la opción `new` de Mongoose, que la versión 9 marca como deprecada: ahora usa `returnDocument: "after"`.
+
+### Tests
+
+`test/profile.test.js` (14 tests):
+- **Página:** login obligatorio con vuelta a `/perfil`; datos escapados; el enlace en el menú.
+- **Datos:** el cambio se ve en otra sesión; vacíos, largos, operadores `$`, arrays y 10.000 caracteres se rechazan; email, rol, `sessionVersion` y carrito se ignoran; 401 sin sesión.
+- **Contraseña:**
+  - esta sesión sigue y la otra recibe 401;
+  - la contraseña vieja deja de servir y la nueva entra;
+  - el link de recuperación pendiente se borra;
+  - una contraseña actual incorrecta se rechaza;
+  - la nueva cumple la regla del registro, sin el nombre y distinta de la actual;
+  - datos faltantes o que no son texto se rechazan;
+  - el límite de 5 intentos frena aunque después llegue la contraseña correcta;
+  - 401 sin sesión.
 
 ---
 
