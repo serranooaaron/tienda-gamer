@@ -71,6 +71,30 @@
       </div>
     </footer>
 
+    {{#unless (startsWith currentPath "/admin")}}
+      {{!-- Asistente de compra: empieza oculto y lo muestra assistant.js (sin JavaScript no aparece). --}}
+      <div class="assistant" data-assistant data-logged="{{#if user}}1{{/if}}" hidden>
+        <button class="assistant__bubble" type="button" aria-expanded="false" aria-controls="assistant-panel" data-assistant-toggle>
+          <span class="assistant__bubble-icon" aria-hidden="true">💬</span>
+          <span class="assistant__bubble-label">¿Te ayudo a elegir?</span>
+        </button>
+        <section class="assistant__panel" id="assistant-panel" role="dialog" aria-labelledby="assistant-title" hidden>
+          <header class="assistant__head">
+            <h2 id="assistant-title" tabindex="-1">Asistente de compra</h2>
+            <button class="btn btn--icon btn--ghost" type="button" data-assistant-close aria-label="Cerrar el asistente">✕</button>
+          </header>
+          <div class="assistant__log" role="log" aria-live="polite" data-assistant-log></div>
+          <div class="assistant__choices" data-assistant-choices></div>
+          <form class="assistant__ask" data-assistant-ask>
+            <label class="sr-only" for="assistant-q">Escribe tu pregunta</label>
+            <input class="input" id="assistant-q" name="q" maxlength="80" placeholder="Escribe una pregunta…" autocomplete="off" />
+            <button class="btn btn--primary btn--sm" type="submit">Buscar</button>
+          </form>
+        </section>
+      </div>
+      <script src="/js/assistant.js" type="module"></script>
+    {{/unless}}
+
     <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
     <script src="/js/app.js" type="module"></script>
   </body>

@@ -1,6 +1,6 @@
 // Preguntas frecuentes de la tienda. Las cifras (plazos, intentos, duración de la sesión)
 // salen de las mismas constantes que usa el sistema: si una regla cambia, la respuesta
-// cambia con ella y nunca lo contradice. La usa la página /ayuda.
+// cambia con ella y nunca lo contradice. La usan la página /ayuda y el asistente de compra.
 import { ORDER_TTL_MINUTES } from "../services/payments.service.js";
 import { RESET_MINUTES } from "../utils/passwordReset.js";
 import { LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MINUTES } from "../utils/loginLimiter.js";
@@ -47,7 +47,7 @@ export const buildFaq = () => [
         id: "elegir-producto",
         q: "¿Cómo encuentro el producto que necesito?",
         a: [
-          "En Productos puedes filtrar por categoría, marca, tipo y características de la ficha técnica (por ejemplo, conexión, socket o tipo de panel), y cada opción te muestra cuántos productos quedan.",
+          "En Productos puedes filtrar por categoría, marca, tipo y características de la ficha técnica (por ejemplo, conexión, socket o tipo de panel), y cada opción te muestra cuántos productos quedan. También puedes tocar la burbuja \"¿Te ayudo a elegir?\" y el asistente te guía paso a paso: categoría, presupuesto y marca.",
         ],
         keywords: "buscar filtro ficha tecnica marca categoria recomendacion",
       },
