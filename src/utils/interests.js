@@ -5,7 +5,8 @@
 import { CATEGORIES, CATEGORY_KEYS } from "../../public/js/catalogSchema.js";
 
 export const INTERESTS_COOKIE = "tg_intereses";
-const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+export const INTERESTS_DAYS = 30;
+const MAX_AGE_MS = INTERESTS_DAYS * 24 * 60 * 60 * 1000;
 const MAX_COOKIE_LENGTH = 600;
 const MAX_CATEGORIES = 5;
 const MAX_BRANDS = 10;

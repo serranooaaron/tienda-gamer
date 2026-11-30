@@ -29,6 +29,7 @@
         <nav class="main-nav" id="main-nav" aria-label="Principal">
           <a href="/" {{#if (eq currentPath "/")}}aria-current="page"{{/if}}>Inicio</a>
           <a href="/products" {{#if (startsWith currentPath "/products")}}aria-current="page"{{/if}}>Productos</a>
+          <a href="/ayuda" {{#if (eq currentPath "/ayuda")}}aria-current="page"{{/if}}>Ayuda</a>
           {{#if isAdmin}}
             <a href="/admin" {{#if (eq currentPath "/admin")}}aria-current="page"{{/if}}>Administrar</a>
           {{/if}}
@@ -65,6 +66,7 @@
     <footer class="site-footer">
       <div class="container site-footer__inner">
         <span>© Tienda Gamer · Proyecto de Aaron Serrano</span>
+        <a href="/ayuda">Ayuda y preguntas frecuentes</a>
         <span>Express · Handlebars · MongoDB</span>
       </div>
     </footer>

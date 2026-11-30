@@ -6,8 +6,12 @@
 // para que un tercero no pueda bloquearle el acceso al dueño de la cuenta desde otra conexión.
 
 const MINUTE = 60 * 1000;
+// Regla del login: intentos fallidos por cuenta antes de esperar, y cuánto hay que esperar.
+// Las preguntas frecuentes leen estos valores para no contradecir al sistema.
+export const LOGIN_MAX_ATTEMPTS = 5;
+export const LOGIN_WINDOW_MINUTES = 15;
 
-export const createLoginLimiter = ({ windowMs = 15 * MINUTE, maxPerAccount = 5, maxPerIp = 30, now = Date.now } = {}) => {
+export const createLoginLimiter = ({ windowMs = LOGIN_WINDOW_MINUTES * MINUTE, maxPerAccount = LOGIN_MAX_ATTEMPTS, maxPerIp = 30, now = Date.now } = {}) => {
   const hits = new Map();
 
   const keysOf = (req) => {

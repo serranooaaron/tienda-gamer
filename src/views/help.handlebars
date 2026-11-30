@@ -1,0 +1,39 @@
+<main class="container help">
+  <header class="page-head">
+    <p class="eyebrow">Ayuda</p>
+    <h1>Preguntas frecuentes</h1>
+    <p>Todo sobre comprar, pagar y tu cuenta. Toca una pregunta para ver la respuesta.</p>
+  </header>
+
+  <div class="help__search" role="search">
+    <label for="faq-search">Buscar una pregunta</label>
+    <input class="input" id="faq-search" type="search" placeholder="Por ejemplo: pago, garantía, contraseña…" maxlength="60" autocomplete="off" data-faq-search />
+    <p class="help__count" data-faq-count aria-live="polite"></p>
+  </div>
+
+  <nav class="chips help__topics" aria-label="Temas">
+    {{#each sections}}<a class="chip" href="#tema-{{id}}">{{title}}</a>{{/each}}
+  </nav>
+
+  {{#each sections}}
+    <section class="help__section" id="tema-{{id}}" aria-labelledby="tema-{{id}}-titulo" data-faq-section>
+      <h2 id="tema-{{id}}-titulo">{{title}}</h2>
+      {{#each items}}
+        <details class="help__item" id="{{id}}" data-faq-item data-faq-text="{{searchText}}">
+          <summary>{{q}}</summary>
+          <div class="help__answer">
+            {{#each a}}<p>{{this}}</p>{{/each}}
+          </div>
+        </details>
+      {{/each}}
+    </section>
+  {{/each}}
+
+  <div class="empty-state" data-faq-empty hidden>
+    <h3>No encontramos esa pregunta</h3>
+    <p>Prueba con otra palabra o mira todos los temas.</p>
+    <button class="btn" type="button" data-faq-clear>Ver todas las preguntas</button>
+  </div>
+</main>
+
+<script src="/js/faq.js" type="module"></script>
