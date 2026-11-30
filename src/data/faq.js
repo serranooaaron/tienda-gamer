@@ -122,6 +122,15 @@ export const buildFaq = () => [
         keywords: "recuperar olvide clave restablecer email link",
       },
       {
+        id: "cambiar-datos",
+        q: "¿Cómo cambio mi nombre o mi contraseña?",
+        a: [
+          "En el menú de tu cuenta entra a \"Mi perfil\". Para cambiar la contraseña te pedimos la actual; al cambiarla se cierran tus sesiones en otros dispositivos y esta sigue abierta.",
+          "El email no se puede cambiar: identifica tu cuenta y tus compras.",
+        ],
+        keywords: "perfil nombre apellido cambiar contrasena clave datos cuenta",
+      },
+      {
         id: "reglas-contrasena",
         q: "¿Qué tiene que tener la contraseña?",
         a: [`${passwordChecks("").map((rule, i) => (i ? rule.label[0].toLowerCase() + rule.label.slice(1) : rule.label)).join(", ")}.`],

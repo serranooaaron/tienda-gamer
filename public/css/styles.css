@@ -710,6 +710,14 @@ h1, h2 { text-wrap: balance; }
 .notice--error { color: #fca5a5; background: rgb(239 68 68 / 0.1); border-color: rgb(239 68 68 / 0.35); margin-bottom: 4px; }
 .field__hint { color: var(--muted); font-size: 0.8rem; }
 
+/* Mi perfil: datos y contraseña, lado a lado en pantallas anchas */
+.profile__email { overflow-wrap: anywhere; }
+.profile__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; padding-bottom: 48px; }
+.profile__card { max-width: none; min-width: 0; }
+.profile__card h2 { font-size: 1.3rem; margin-bottom: 12px; }
+.profile__lead { margin: -4px 0 14px; }
+.profile__card .auth__form .btn { align-self: flex-start; }
+
 /* ===================== Administracion ===================== */
 .admin-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .admin-head__actions { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -436,6 +436,21 @@ viewsRouter.get("/ayuda", (_req, res) => {
   return res.render("help", { title: "Preguntas frecuentes", sections });
 });
 
+// Mi perfil: nombre y contraseña. Los datos salen de la base, no del token.
+viewsRouter.get("/perfil", requireAuth, async (req, res) => {
+  try {
+    const profile = await User.findById(req.user.id).select("first_name last_name email").lean();
+    if (!profile) return res.redirect("/login?next=/perfil");
+    return res.render("profile", {
+      title: "Mi perfil",
+      profile,
+      passwordRules: passwordChecks("").map(({ id, label }) => ({ id, label })),
+    });
+  } catch (error) {
+    return renderError(res, 500, "No es posible mostrar tu perfil");
+  }
+});
+
 // Olvidé mi contraseña: pedir el link por email.
 viewsRouter.get("/recuperar", (req, res) => res.render("forgot", { title: "Recuperar contraseña" }));
 
