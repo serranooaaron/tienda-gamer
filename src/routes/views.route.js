@@ -15,7 +15,7 @@ import { passwordChecks } from "../../public/js/passwordPolicy.js";
 import { findValidReset } from "../utils/passwordReset.js";
 import User from "../models/user.model.js";
 import { specSheet } from "../../public/js/catalogSchema.js";
-import { confirmPayment } from "../services/payments.service.js";
+import { ORDER_TTL_MINUTES, confirmPayment } from "../services/payments.service.js";
 import { PaymentError, paymentsConfigured } from "../services/mercadoPago.js";
 import { clearInterests, readInterests, recordInterest, topInterest } from "../utils/interests.js";
 import { catalogFacets, filtersToMatch, readCatalogFilters } from "../utils/catalogFilters.js";
@@ -365,12 +365,15 @@ viewsRouter.get("/orders", requireAuth, async (req, res) => {
 const paymentState = (order) => {
   if (!order.status) return { label: "Demostración", badge: "", message: "Compra hecha antes de los pagos: no tuvo cobro." };
   if (order.status === "pagada") return { label: "Pagada", badge: "badge--ok", message: "Mercado Pago aprobó el pago." };
-  if (order.status === "cancelada") return { label: "Cancelada", badge: "badge--out", message: "La compra se canceló y los productos volvieron al stock." };
+  if (order.status === "cancelada") {
+    const why = order.cancelReason === "vencida" ? `Venció sin pagarse (la reserva dura ${ORDER_TTL_MINUTES / 60} horas)` : "Mercado Pago canceló o reintegró el pago";
+    return { label: "Cancelada", badge: "badge--out", message: `${why}: los productos volvieron al stock.` };
+  }
   if (order.payment?.status === "rejected") return { label: "Pago rechazado", badge: "badge--out", message: "Mercado Pago rechazó el pago. Puedes intentarlo de nuevo con otro medio." };
   if (["pending", "in_process", "authorized"].includes(order.payment?.status)) {
     return { label: "Pago en proceso", badge: "badge--warn", message: "Mercado Pago todavía está procesando el pago. Te avisamos acá cuando se acredite." };
   }
-  return { label: "Pendiente de pago", badge: "badge--warn", message: "Reservamos tus productos. Falta pagar la compra." };
+  return { label: "Pendiente de pago", badge: "badge--warn", message: `Reservamos tus productos por ${ORDER_TTL_MINUTES / 60} horas. Falta pagar la compra.` };
 };
 
 // Vuelta desde Mercado Pago. De la URL solo se toma el id del pago; el estado se consulta a

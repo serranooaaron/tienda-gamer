@@ -29,11 +29,17 @@ const orderSchema = new mongoose.Schema({
     statusDetail: { type: String, default: null },
     method: { type: String, default: null },
     updatedAt: { type: Date, default: null }
-  }
+  },
+  // Por qué y cuándo se canceló: "vencida" (nadie la pagó a tiempo) o el estado del pago
+  // que la deshizo ("pago refunded", "pago cancelled"...).
+  cancelReason: { type: String, default: null },
+  cancelledAt: { type: Date, default: null }
 }, { timestamps: true });
 
 // "Mis compras": las órdenes de un usuario, de la más nueva a la más vieja.
 orderSchema.index({ user: 1, createdAt: -1 });
+// Vencimiento: las órdenes pendientes más viejas que el plazo de reserva.
+orderSchema.index({ status: 1, createdAt: 1 });
 
 const Order = mongoose.model("Order", orderSchema);
 
