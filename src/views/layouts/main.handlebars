@@ -61,6 +61,17 @@
       </div>
     </header>
 
+    {{#if needsVerification}}
+      {{#unless (eq currentPath "/verificar")}}
+        <div class="verify-alert" data-verify-alert>
+          <div class="container verify-alert__inner">
+            <p>Confirma tu email para pagar tus compras: te enviamos un link a <strong>{{user.email}}</strong>.</p>
+            <button class="btn btn--sm" type="button" data-verify-resend>Reenviar email</button>
+          </div>
+        </div>
+      {{/unless}}
+    {{/if}}
+
     <div id="contenido" tabindex="-1"></div>
     {{{body}}}
 

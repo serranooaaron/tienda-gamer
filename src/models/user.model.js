@@ -17,6 +17,10 @@ const userSchema = new mongoose.Schema({
   // Versión de las sesiones: cada token guarda la que había al iniciar sesión.
   // Recuperar la contraseña la sube y los tokens anteriores dejan de valer.
   sessionVersion: { type: Number, default: 0, min: 0 },
+  // Email confirmado con el link del registro. Sin valor por defecto a propósito: las cuentas
+  // anteriores a la verificación no tienen el campo y cuentan como confirmadas; solo el
+  // registro crea cuentas con false (ver isEmailVerified en utils/emailVerification.js).
+  emailVerified: { type: Boolean },
   cart: { type: mongoose.Schema.Types.ObjectId, ref: "Cart" }
 }, { timestamps: true });
 

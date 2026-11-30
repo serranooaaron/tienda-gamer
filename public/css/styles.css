@@ -710,6 +710,14 @@ h1, h2 { text-wrap: balance; }
 .notice--error { color: #fca5a5; background: rgb(239 68 68 / 0.1); border-color: rgb(239 68 68 / 0.35); margin-bottom: 4px; }
 .field__hint { color: var(--muted); font-size: 0.8rem; }
 
+/* Aviso "confirma tu email": texto y botón para reenviar el link */
+.verify-alert { padding: 10px 0; background: rgb(245 158 11 / 0.12); border-bottom: 1px solid rgb(245 158 11 / 0.35); color: #fde68a; font-size: 0.92rem; }
+.verify-alert__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.verify-alert p { overflow-wrap: anywhere; min-width: 0; margin: 0; }
+.verify-alert strong { color: var(--text); }
+.verify-alert .btn { min-height: 40px; }
+.verify__email, .verify__hint { overflow-wrap: anywhere; }
+
 /* Mi perfil: datos y contraseña, lado a lado en pantallas anchas */
 .profile__email { overflow-wrap: anywhere; }
 .profile__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; padding-bottom: 48px; }

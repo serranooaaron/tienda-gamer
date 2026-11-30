@@ -1,0 +1,29 @@
+<main class="container auth">
+  <section class="auth__card">
+    <p class="eyebrow">Tu cuenta</p>
+    <h1>Confirmar email</h1>
+
+    {{#if valid}}
+      <p class="auth__lead">Confirma que <strong class="verify__email">{{email}}</strong> es tu email para poder pagar tus compras.</p>
+      <form class="auth__form" data-verify-form novalidate>
+        <input type="hidden" name="token" value="{{token}}" />
+        <p class="form-error" data-form-error role="alert"></p>
+        <button class="btn btn--primary btn--block" type="submit">Confirmar mi email</button>
+      </form>
+      <p class="notice notice--ok" data-form-done role="status" hidden></p>
+      <div class="auth__actions" data-catalog-link hidden><a class="btn btn--primary btn--block" href="/cart">Ir al carrito</a></div>
+    {{else}}
+      <p class="notice notice--error" role="alert">El link venció o ya se usó. Los links sirven una sola vez y duran {{verifyHours}} horas.</p>
+      {{#if needsVerification}}
+        <div class="auth__actions"><button class="btn btn--primary btn--block" type="button" data-verify-resend>Enviarme un link nuevo</button></div>
+      {{else if user}}
+        <div class="auth__actions"><a class="btn btn--primary btn--block" href="/products">Ver productos</a></div>
+      {{else}}
+        <p class="auth__lead verify__hint">Si tu email todavía no está confirmado, ingresa y toca "Reenviar email" en el aviso de arriba.</p>
+        <div class="auth__actions"><a class="btn btn--primary btn--block" href="/login?next=%2Fcart">Ingresar</a></div>
+      {{/if}}
+    {{/if}}
+  </section>
+</main>
+
+<script src="/js/recover.js" type="module"></script>

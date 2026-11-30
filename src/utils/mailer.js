@@ -15,8 +15,12 @@ export const appUrl = () => {
 };
 
 export const mailConfigured = () => Boolean(process.env.BREVO_API_KEY && process.env.MAIL_FROM);
+// Los tests nunca envían emails, aunque el entorno tenga la clave de Brevo: los que necesitan
+// ver un email reemplazan mailer.send.
+const isTest = () => process.env.NODE_ENV === "test" || process.env.npm_lifecycle_event === "test";
 
 const send = async ({ to, name, subject, text, html }) => {
+  if (isTest()) return { test: true };
   if (!mailConfigured()) {
     if (process.env.NODE_ENV === "production") throw new Error("Email no configurado (faltan BREVO_API_KEY o MAIL_FROM)");
     console.log(`\n[email de desarrollo] Para: ${to}\nAsunto: ${subject}\n${text}\n`);

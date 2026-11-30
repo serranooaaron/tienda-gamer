@@ -1,7 +1,7 @@
 import express from "express";
 import mongoose from "mongoose";
 import Order from "../models/order.model.js";
-import { requireAuth } from "../middlewares/auth.middleware.js";
+import { requireAuth, requireVerifiedEmail } from "../middlewares/auth.middleware.js";
 import { CheckoutError, createOrderFromCart } from "../services/orders.service.js";
 import { startPayment } from "../services/payments.service.js";
 import { PaymentError } from "../services/mercadoPago.js";
@@ -15,7 +15,7 @@ ordersRouter.use(requireAuth);
 
 // Compra el carrito del usuario logueado. No lee nada del body: el carrito sale de la
 // sesión y los precios de la base.
-ordersRouter.post("/", async (req, res) => {
+ordersRouter.post("/", requireVerifiedEmail, async (req, res) => {
   try {
     const order = await createOrderFromCart({ userId: req.user.id, cartId: req.user.cart });
     return res.status(201).json({ status: "success", payload: order });
@@ -29,7 +29,7 @@ ordersRouter.post("/", async (req, res) => {
 
 // Inicia el pago de una orden propia pendiente: devuelve la dirección de Checkout Pro.
 // Detrás del proxy de Render, req.protocol es https gracias a TRUST_PROXY.
-ordersRouter.post("/:oid/pay", async (req, res) => {
+ordersRouter.post("/:oid/pay", requireVerifiedEmail, async (req, res) => {
   try {
     const baseUrl = `${req.protocol}://${req.get("host")}`;
     const payload = await startPayment({ orderId: req.params.oid, userId: req.user.id, baseUrl });
