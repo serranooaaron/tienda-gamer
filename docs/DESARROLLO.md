@@ -27,6 +27,61 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Paleta nueva, modo claro y modo oscuro (01/12/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Paleta de la tienda | `:root` en `public/css/styles.css` | Ciruela `#1c0b19`, índigo `#140d4f`, teal `#4ea699`, verde `#2dd881` y menta `#6fedb7` ([coolors](https://coolors.co/1c0b19-140d4f-4ea699-2dd881-6fedb7)) |
+| Tema claro y tema oscuro | `:root`, `@media (prefers-color-scheme: dark)`, `:root[data-theme="dark"]` | Mismas variables con valores para cada tema |
+| `theme.js` | `public/js/theme.js`, cargado en el `<head>` | Aplica el tema guardado antes del primer pintado |
+| Botón de tema | `src/views/layouts/main.handlebars`, `public/js/app.js` | Alterna claro y oscuro, recuerda la elección (`tienda-tema`) y actualiza la barra del navegador |
+| Favicon | `public/favicon.svg` | Verde a menta con el control ciruela |
+| Pregunta frecuente | `src/data/faq.js` | "¿Puedo usar la tienda en modo claro?" |
+
+### Cómo se usa la paleta
+
+- **Rellenos** (botón principal, contador del carrito, chips y página activos, burbuja del asistente, mensajes propios del asistente): degradado verde → menta con texto ciruela. Es igual en los dos temas, para que la marca se reconozca en cualquiera.
+- **Oscuro:**
+  - fondo ciruela;
+  - superficies que suben hacia el violeta;
+  - campos y encabezados de tabla en un índigo apagado;
+  - menta para los hovers y la marca, y verde para precios y links.
+- **Claro:**
+  - blanco roto con un toque ciruela, sin blanco puro en grandes superficies;
+  - texto ciruela.
+  - El verde y la menta como texto no llegan al contraste sobre fondo claro (1,3 a 1,9 a 1), así que para hovers, precios y links se usan tonos oscuros derivados: `#1f6f63` (teal oscuro) y `#11703f` (verde oscuro).
+- **Índigo:** banda de beneficios del inicio, con texto claro en los dos temas.
+- **Fotos de producto:** centro blanco, como las fotos, con borde lila suave. Así una foto con fondo blanco no queda recortada en ninguno de los dos temas.
+- **Teal:** el halo del producto destacado y el resplandor del fondo de la página.
+
+### Cómo funciona
+
+Es el mismo mecanismo que en la biblioteca:
+- sin elección guardada manda el sistema;
+- el botón pone `data-theme` en `<html>` y lo guarda;
+- `theme.js` lo aplica antes de pintar;
+- las variantes suaves (badges, avisos, errores) se derivan con `color-mix` del color del tema activo.
+
+Los 70 colores que estaban escritos a mano pasaron a variables.
+
+### Por qué
+
+- **El oscuro sigue siendo la cara de la tienda:** quien tiene el dispositivo en oscuro la ve como siempre, con la paleta nueva. El claro existe para quien lo prefiere o lo elige con el botón.
+- **Medido, no estimado:** 26 combinaciones por tema pasan 4,5 a 1 para texto y 3 a 1 para bordes de campos y foco. El foco es menta en oscuro (13 a 1) e índigo en claro (15,6 a 1). Lo comprueba un test, y otro falla si alguien vuelve a escribir un color fuera de las variables.
+
+### Tests
+
+`test/theme.test.js` (6 tests):
+- el contraste de cada tema;
+- la paleta elegida;
+- los dos bloques del oscuro iguales;
+- ningún color escrito a mano;
+- `theme.js` antes del CSS en todas las páginas y el botón presente.
+
+---
+
 ## Versiones fijadas de glob y minimatch (01/12/2026)
 
 ### Qué cambió
