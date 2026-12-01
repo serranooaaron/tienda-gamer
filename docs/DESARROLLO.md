@@ -13,6 +13,7 @@ src/
   routes/                   API (/api/...) y vistas renderizadas en el servidor
   middlewares/              Sesión (rol, nombre y email leídos de la base), permisos y cabeceras de seguridad
   services/orders.service.js  Checkout: convierte el carrito en una orden
+  services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   utils/                    Validación de entradas, límite de intentos, subida de imágenes
   data/                     Catálogo de ejemplo y funciones de seed
   views/                    Plantillas Handlebars
@@ -23,6 +24,56 @@ test/                       Tests de integración con Mocha, Chai y Supertest so
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Panel de ventas (30/11/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Página `/admin/ventas` | `src/views/adminSales.handlebars`, ruta en `src/routes/views.route.js` | Resumen del período, lo más vendido y las compras de todos los clientes |
+| `readSalesFilters`, `salesReport`, `startOfTodayAR`, `methodLabel` | `src/services/sales.service.js` | Filtros validados, el resumen con una agregación y el listado paginado |
+| Navegación "Productos / Ventas" | `src/views/partials/adminNav.handlebars` | Arriba del panel y de Ventas |
+| Índice `{ createdAt: -1 }` | `src/models/order.model.js` | El listado de un período sin filtro de estado |
+
+### Cómo funciona
+
+1. **Filtros** (`readSalesFilters`):
+   - período `hoy`, `7d`, `30d` (por defecto) o `todo`;
+   - estado `pagada`, `pendiente`, `cancelada` o `demo` (las compras anteriores a los pagos, sin estado);
+   - búsqueda de hasta 60 caracteres y página.
+   Un valor que no está en la lista, o que no es texto, se ignora.
+2. **"Hoy"** empieza a las 00:00 de Argentina. Argentina no tiene horario de verano, así que es UTC-3 fijo, aunque el servidor de Render corra en UTC.
+3. **Resumen** (una sola agregación con `$facet` sobre las compras del período, sin el filtro de estado ni la búsqueda, para que sea la foto de la tienda):
+   - ingresos y cantidad de las compras **pagadas**, ticket promedio y unidades vendidas;
+   - pendientes y canceladas;
+   - los 5 productos más vendidos por unidades pagadas, con el título guardado en la compra.
+4. **Listado:** el período, el estado y la búsqueda se combinan.
+   - La búsqueda mira el número de compra y, en los usuarios, el email, el nombre y el apellido (hasta 200 cuentas), siempre con el texto escapado para la expresión regular.
+   - De a 25 compras, de la más nueva a la más vieja. Una página que no existe muestra la última.
+   - Cada compra muestra cliente, unidades, total, estado (las mismas etiquetas de "Mis compras") y el medio de pago con su número. Enlaza al detalle, que un administrador ya podía abrir.
+   - Una compra de una cuenta borrada se sigue viendo como "Cuenta borrada".
+
+### Por qué
+
+- **Solo lo pagado es ingreso:** una compra pendiente puede vencer y una cancelada devolvió el stock. Sumarlas inflaría la cifra.
+- **El resumen ignora el filtro de estado:** filtrar la tabla por "pendientes" no tiene que cambiar los ingresos del período.
+- **La fecha y los productos salen de la compra guardada:** si un producto cambia de nombre o se borra, la venta se sigue viendo como se hizo.
+- **Permisos y entradas:**
+  - la página usa `requireAdmin`;
+  - los operadores de Mongo los arma el servidor con `mongoose.trusted`;
+  - un `q[$ne]` en la URL llega como objeto y se descarta.
+- **Una página aparte con navegación, y no más bloques en la de productos:** el panel de productos ya es largo, y así cada sección tiene su URL para guardarla o compartirla con filtros.
+
+### Tests
+
+`test/sales.test.js` (12 tests):
+- **Permisos:** login para quien no tiene sesión, 403 para un cliente; la navegación en las dos páginas.
+- **Resumen:** solo lo pagado cuenta como ingreso; las compras fuera del período no entran; lo más vendido ignora lo no pagado; los bordes de "hoy" en Argentina.
+- **Filtros y búsqueda:** por estado (incluida la demostración); por número, email y nombre; filtros inválidos, operadores `$` y caracteres especiales.
+- **Listado:** datos escapados y medio de pago; cuenta borrada; paginación con los filtros en los links; el detalle de una compra ajena.
 
 ---
 

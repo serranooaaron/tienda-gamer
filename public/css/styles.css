@@ -729,6 +729,25 @@ h1, h2 { text-wrap: balance; }
 /* ===================== Administracion ===================== */
 .admin-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .admin-head__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Secciones del panel: Productos y Ventas */
+.admin-nav { position: relative; display: flex; gap: 4px; margin-top: 24px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.admin-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; white-space: nowrap; }
+.admin-nav a:hover { color: var(--text); }
+.admin-nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent-2); }
+.admin-nav + .page-head { padding-top: 24px; }
+/* Ventas: filtros, lo más vendido y la tabla de compras */
+.sales-filters { align-items: flex-end; margin-bottom: 16px; }
+.sales-filters .field { flex: 1 1 170px; min-width: 0; }
+.sales-filters select.input { width: 100%; }
+.sales-filters .toolbar__search { flex: 2 1 240px; }
+.sales-top { grid-template-columns: minmax(0, 1fr); margin-bottom: 24px; }
+.sales-top h2 { font-size: 1rem; margin-bottom: 8px; }
+.sales-list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 12px; }
+.sales-list-head h2 { font-size: 1.3rem; }
+.sales-table td small { display: block; color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+.sales-table__customer { max-width: 260px; overflow-wrap: anywhere; }
+.sales-table__code { color: var(--accent-2); font-weight: 700; white-space: nowrap; }
+.sales-table__code:hover { text-decoration: underline; }
 
 /* Importar JSON: pasos, vista previa con resumen y una fila por producto */
 .modal--wide { width: min(880px, calc(100vw - 32px)); }

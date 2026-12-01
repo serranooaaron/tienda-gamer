@@ -21,6 +21,7 @@ import { ORDER_TTL_MINUTES, confirmPayment } from "../services/payments.service.
 import { PaymentError, paymentsConfigured } from "../services/mercadoPago.js";
 import { clearInterests, readInterests, recordInterest, topInterest } from "../utils/interests.js";
 import { catalogFacets, filtersToMatch, readCatalogFilters } from "../utils/catalogFilters.js";
+import { SALES_PERIODS, SALES_STATUSES, methodLabel, readSalesFilters, salesReport } from "../services/sales.service.js";
 
 const categoryLabel = (value) => CATEGORY_LABELS[value] || value;
 
@@ -410,6 +411,45 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
     });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar esta compra");
+  }
+});
+
+// Panel de ventas: resumen del período, lo más vendido y las compras de todos los clientes.
+viewsRouter.get("/admin/ventas", requireAdmin, async (req, res) => {
+  try {
+    const filters = readSalesFilters(req.query);
+    const { summary, orders, total, page, totalPages } = await salesReport(filters);
+    // Los links de página conservan los filtros; los valores ya están validados.
+    const pageLink = (number) => {
+      const params = new URLSearchParams({ periodo: filters.period });
+      if (filters.status) params.set("estado", filters.status);
+      if (filters.q) params.set("q", filters.q);
+      if (number > 1) params.set("page", String(number));
+      return `/admin/ventas?${params}`;
+    };
+    return res.render("adminSales", {
+      title: "Ventas",
+      filters,
+      periods: SALES_PERIODS,
+      statuses: SALES_STATUSES,
+      periodLabel: SALES_PERIODS.find((period) => period.value === filters.period).label.toLowerCase(),
+      hasFilters: Boolean(filters.status || filters.q || filters.period !== "30d"),
+      summary,
+      total,
+      page,
+      totalPages,
+      prevLink: page > 1 ? pageLink(page - 1) : null,
+      nextLink: page < totalPages ? pageLink(page + 1) : null,
+      orders: orders.map((order) => ({
+        ...order,
+        customer: order.user ? { name: `${order.user.first_name} ${order.user.last_name}`, email: order.user.email } : null,
+        units: order.items.reduce((acc, item) => acc + item.quantity, 0),
+        state: paymentState(order),
+        method: methodLabel(order.payment?.method),
+      })),
+    });
+  } catch (error) {
+    return renderError(res, 500, "No es posible mostrar las ventas");
   }
 });
 
