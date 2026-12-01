@@ -27,6 +27,32 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Versiones fijadas de glob y minimatch (01/12/2026)
+
+### Qué cambió
+
+`package.json` suma un bloque `overrides` que fija las dependencias internas de `express-handlebars`:
+
+| Paquete | Antes | Ahora | Publicada |
+|---|---|---|---|
+| `glob` | 14.0.x | 14.0.6 | 12/11/2026 |
+| `minimatch` | 11.0.x | 11.0.9 | 16/11/2026 |
+| `brace-expansion` | 5.0.12 | 5.0.12 | 14/09/2026 |
+
+Las otras librerías que usan `glob` o `minimatch` (por ejemplo `mocha` o `swagger-jsdoc`) no cambian: el bloque solo aplica dentro de `express-handlebars`.
+
+### Por qué
+
+- **La alerta:** `npm audit` marcó una vulnerabilidad alta en `minimatch` (GHSA-cf2h-pxjq-68xw, compilación cuadrática con patrones largos, corregida en 11.0.7). También marcó dos medias de `minimatch` (GHSA-c859-jr93-m5j4 y GHSA-hqmv-qgp3-jx75, corregidas en 11.0.8) y una media de `glob` (GHSA-qxr8-q827-836c, corregida en 14.0.6).
+- **El riesgo real era bajo:** `express-handlebars` usa estas librerías con las rutas de las plantillas que configura el servidor, no con texto de los visitantes. Pero la CI corre `npm audit` y bloquea cualquier cambio con una vulnerabilidad alta en producción, y eso es lo correcto.
+- **Por qué fijar y no `npm audit fix`:** `npm audit fix` instalaba `minimatch` 11.0.10 y `glob` 14.0.7, publicadas uno y dos días antes. Las versiones fijadas corrigen las cuatro alertas y tienen más de dos semanas, lo que reduce el riesgo de instalar una versión comprometida recién publicada. `brace-expansion` queda en 5.0.12 por el mismo motivo: `minimatch` 11.0.9 acepta esa versión y la alternativa era de un día antes.
+
+### Cuándo quitarlo
+
+Cuando `express-handlebars` publique una versión que ya traiga `glob` 14.0.6 o más nuevo, se borra el bloque `overrides` y se vuelve a correr `npm install` y `npm audit`. Mientras esté, `npm` no sube esas tres versiones solo.
+
+---
+
 ## Email de compra confirmada (01/12/2026)
 
 ### Qué se agregó
