@@ -101,7 +101,7 @@ describe("Recuperar contraseña", () => {
     await ask(email);
     await waitForEmails(1);
     const token = tokenFrom(sent[0]);
-    await request.post("/api/sessions/reset").send({ token, newPassword: "corta" }).expect(400);
+    await request.post("/api/sessions/reset").send({ token, newPassword: randomPassword().slice(0, 5) }).expect(400);
     await request.post("/api/sessions/reset").send({ token, newPassword: randomPassword() }).expect(200);
   });
 
