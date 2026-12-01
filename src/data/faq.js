@@ -155,6 +155,14 @@ export const buildFaq = () => [
         keywords: "bloqueado intentos esperar login",
       },
       {
+        id: "tema",
+        q: "¿Puedo usar la tienda en modo claro?",
+        a: [
+          "Sí: toca el botón de la luna (o del sol) arriba a la derecha. La primera vez se usa el tema de tu dispositivo, y después recordamos lo que elegiste en este navegador.",
+        ],
+        keywords: "claro oscuro tema noche luz brillo pantalla accesibilidad",
+      },
+      {
         id: "sesion",
         q: "¿Cuánto dura la sesión?",
         a: [`${SESSION_HOURS} horas. Al tocar "Cerrar sesión" la sesión deja de valer en ese momento, aunque alguien hubiera copiado la cookie.`],
