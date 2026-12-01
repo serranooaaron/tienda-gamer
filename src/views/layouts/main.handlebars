@@ -13,7 +13,10 @@
       rel="stylesheet"
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="theme-color" content="#0b0c10" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f1f4" media="(prefers-color-scheme: light)" data-theme-color="light" />
+    <meta name="theme-color" content="#1c0b19" media="(prefers-color-scheme: dark)" data-theme-color="dark" />
+    <script src="/js/theme.js"></script>
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
 
@@ -36,6 +39,10 @@
         </nav>
 
         <div class="header-actions">
+          <button class="btn btn--icon theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a tema oscuro" title="Cambiar a tema oscuro">
+            <span class="theme-toggle__icon theme-toggle__icon--dark" aria-hidden="true">☾</span>
+            <span class="theme-toggle__icon theme-toggle__icon--light" aria-hidden="true">☀</span>
+          </button>
           <a class="btn btn--icon cart-link" href="/cart" aria-label="Carrito">
             🛒<span class="cart-badge" id="cart-badge" data-count="{{cartCount}}">{{cartCount}}</span>
           </a>

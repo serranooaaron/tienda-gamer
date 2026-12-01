@@ -146,6 +146,36 @@ document.querySelector("[data-logout]")?.addEventListener("click", async () => {
   window.location.href = "/";
 });
 
+// Botón de tema: alterna entre claro y oscuro y recuerda la elección. Sin elección guardada
+// manda la preferencia del sistema (y el botón muestra el tema que se ve en ese momento).
+const THEME_KEY = "tienda-tema";
+const themeToggle = document.querySelector("[data-theme-toggle]");
+const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+const currentTheme = () => document.documentElement.dataset.theme || (systemDark.matches ? "dark" : "light");
+const syncThemeColor = (theme) => {
+  document.querySelectorAll("[data-theme-color]").forEach((meta) => {
+    meta.media = meta.dataset.themeColor === theme ? "all" : "not all";
+  });
+};
+const paintThemeToggle = () => {
+  if (!themeToggle) return;
+  const label = currentTheme() === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro";
+  themeToggle.setAttribute("aria-label", label);
+  themeToggle.title = label;
+};
+themeToggle?.addEventListener("click", () => {
+  const next = currentTheme() === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem(THEME_KEY, next); } catch {}
+  // La barra del navegador del celular toma el color del tema elegido.
+  syncThemeColor(next);
+  paintThemeToggle();
+  toast(next === "dark" ? "Tema oscuro activado" : "Tema claro activado");
+});
+systemDark.addEventListener("change", paintThemeToggle);
+if (document.documentElement.dataset.theme) syncThemeColor(document.documentElement.dataset.theme);
+paintThemeToggle();
+
 const navToggle = document.querySelector("[data-nav-toggle]");
 navToggle?.addEventListener("click", () => {
   const nav = document.getElementById("main-nav");
