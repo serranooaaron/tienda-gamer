@@ -10,6 +10,7 @@ import Order from "../models/order.model.js";
 import Product from "../models/product.model.js";
 import { PaymentError, mercadoPago } from "./mercadoPago.js";
 import { appUrl } from "../utils/mailer.js";
+import { sendOrderPaidEmail } from "../utils/orderEmails.js";
 
 const PAYABLE = "pendiente";
 // Una orden reserva su stock por 2 horas. La preferencia de Mercado Pago vence al mismo tiempo,
@@ -109,7 +110,15 @@ const applyPayment = async (order, payment) => {
   // Transición condicional: si la orden ya no está pendiente (otro aviso llegó antes),
   // no se toca. Un aviso repetido o tardío no cambia nada dos veces.
   const nextStatus = payment.status === "approved" ? { status: "pagada" } : {};
-  await Order.updateOne({ _id: order._id, status: PAYABLE }, { $set: { ...paymentInfo, ...nextStatus } });
+  const result = await Order.updateOne({ _id: order._id, status: PAYABLE }, { $set: { ...paymentInfo, ...nextStatus } });
+  // El email sale solo con la transición a "pagada", que pasa una vez: un aviso repetido o la
+  // vuelta del comprador después del webhook no la repiten. Si el email falla, la compra
+  // queda pagada igual y el error queda en el log.
+  if (nextStatus.status && result.modifiedCount === 1) {
+    Order.findById(order._id).lean()
+      .then((paid) => sendOrderPaidEmail(paid))
+      .catch((error) => console.error(`No se pudo enviar el email de la compra ${order.code}: ${error.message}`));
+  }
 };
 
 // Vuelta del comprador desde Mercado Pago: solo el dueño de la orden.

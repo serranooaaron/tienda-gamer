@@ -27,6 +27,45 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Email de compra confirmada (01/12/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| `sendOrderPaidEmail` | `src/utils/orderEmails.js` | Email con el número de compra, los productos, el total, el medio de pago y el link a la compra |
+| Envío al pasar a "pagada" | `applyPayment` en `src/services/payments.service.js` | Dispara el email una sola vez |
+| `methodLabel` | `src/utils/paymentMethods.js` | Nombre del medio de pago, compartido con el panel de ventas |
+
+### Cómo funciona
+
+1. `applyPayment`, que usan la vuelta del comprador y el webhook, ya hacía la transición a "pagada" con un `updateOne` condicionado a `status: "pendiente"`.
+2. Si ese `updateOne` cambió la orden (`modifiedCount === 1`) y el pago se aprobó, se lee la orden actualizada y sale el email, sin esperar: la respuesta al comprador o a Mercado Pago no se demora.
+3. El email arma el detalle con la **orden guardada**:
+   - título, cantidad y precio de cada línea, y el total;
+   - la fecha en hora de Argentina y el medio de pago con su número;
+   - el link `APP_URL/orders/:id`.
+   Todo el texto que viene de la base va escapado en el HTML.
+
+### Por qué
+
+- **Atado a la transición y no a "se recibió un pago aprobado":** Mercado Pago puede avisar varias veces, y el comprador puede volver después del webhook. La transición condicional ocurre una sola vez, así que el email también, sin guardar un campo extra.
+- **Un pago aprobado para una compra vencida** no revive la compra (el stock pudo venderse) y por eso tampoco envía el email: queda en el log para el reintegro manual, como antes.
+- **Si el email falla, la compra queda pagada igual.** El email confirma; no es parte del pago.
+- **De paso:** el test de "olvidé mi contraseña" usaba la palabra `"corta"` como contraseña débil y ggshield la marcaba (ignorada en el panel de GitGuardian). Ahora es un texto generado.
+
+### Tests
+
+`test/orderEmail.test.js` (6 tests):
+- el detalle de la compra guardada y el link;
+- una sola vez con la vuelta, el webhook y avisos repetidos o simultáneos;
+- nada con un pago rechazado o en proceso, y sí con la aprobación posterior;
+- nada con una compra vencida que se paga tarde;
+- la compra queda pagada aunque falle el email;
+- el nombre del producto va escapado.
+
+---
+
 ## Panel de ventas (30/11/2026)
 
 ### Qué se agregó

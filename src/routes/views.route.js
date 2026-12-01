@@ -21,7 +21,8 @@ import { ORDER_TTL_MINUTES, confirmPayment } from "../services/payments.service.
 import { PaymentError, paymentsConfigured } from "../services/mercadoPago.js";
 import { clearInterests, readInterests, recordInterest, topInterest } from "../utils/interests.js";
 import { catalogFacets, filtersToMatch, readCatalogFilters } from "../utils/catalogFilters.js";
-import { SALES_PERIODS, SALES_STATUSES, methodLabel, readSalesFilters, salesReport } from "../services/sales.service.js";
+import { SALES_PERIODS, SALES_STATUSES, readSalesFilters, salesReport } from "../services/sales.service.js";
+import { methodLabel } from "../utils/paymentMethods.js";
 
 const categoryLabel = (value) => CATEGORY_LABELS[value] || value;
 
