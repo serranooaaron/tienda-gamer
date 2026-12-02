@@ -66,7 +66,7 @@ test("una persona nueva se registra, confirma el email, compra, paga y ve su com
   await test.step("agregar el producto al carrito", async () => {
     await page.goto(`/products/${product._id}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(product.title);
-    await page.getByRole("button", { name: "Agregar al carrito" }).click();
+    await page.getByRole("button", { name: "Agregar al carrito", exact: true }).click();
     await expect(page.locator("#cart-badge")).toHaveText("1");
   });
 
@@ -132,7 +132,7 @@ test("sin confirmar el email no se puede pagar, y el carrito queda guardado", as
   const product = await productWithStock(request);
   const stockBefore = product.stock;
   await page.goto(`/products/${product._id}`);
-  await page.getByRole("button", { name: "Agregar al carrito" }).click();
+  await page.getByRole("button", { name: "Agregar al carrito", exact: true }).click();
   await expect(page.locator("#cart-badge")).toHaveText("1");
 
   await page.goto("/checkout");
