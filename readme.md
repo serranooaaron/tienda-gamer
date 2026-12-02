@@ -81,6 +81,21 @@ npm test
 
 Cubren sesiones, permisos de administrador, carritos por usuario, compras, límites de stock, compras simultáneas, escapado de datos en las vistas y redirecciones.
 
+### Punta a punta (Playwright)
+
+El recorrido de compra completo en un navegador real, en escritorio y en celular:
+- registro y confirmación del email;
+- carrito, checkout y pago;
+- la compra pagada, el email de confirmación y "Mis compras";
+- la venta en el panel del administrador.
+
+Corre contra un servidor de prueba con la base en memoria, y Mercado Pago y los emails reemplazados por versiones locales: nunca toca Atlas, Mercado Pago ni Brevo.
+
+```bash
+npx playwright install chromium   # una sola vez: descarga el navegador
+npm run test:e2e
+```
+
 ## Variables de entorno
 
 | Variable | Descripción |

@@ -6,3 +6,8 @@
 
 # Added by ggshield
 .cache_ggshield
+
+# Resultados de Playwright
+/test-results/
+/playwright-report/
+/blob-report/

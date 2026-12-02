@@ -21,9 +21,61 @@ public/
   js/                       JavaScript del navegador y módulos compartidos con el servidor
   css/styles.css            Estilos con tokens de color en :root
 test/                       Tests de integración con Mocha, Chai y Supertest sobre MongoDB en memoria
+e2e/                        Tests de punta a punta con Playwright (scripts/e2e-server.js)
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Test de punta a punta del recorrido de compra (02/12/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| `@playwright/test` 1.65.1 (exacta, solo desarrollo) | `package.json` | Manejar un navegador real desde los tests |
+| Servidor de prueba | `scripts/e2e-server.js` | La tienda sobre MongoDB en memoria, con Mercado Pago y emails de prueba |
+| Configuración | `playwright.config.js` | Chromium de escritorio y de celular (Pixel 7), contraseña del administrador generada en cada corrida |
+| Tests | `e2e/checkout.spec.js` | El recorrido completo y el caso del email sin confirmar |
+| `npm run test:e2e` | `package.json` | Correrlos |
+| Job "Punta a punta" | `.github/workflows/tests.yml` | Correrlos en cada PR, con el navegador en caché y el reporte como artefacto si falla |
+
+### Cómo funciona
+
+1. **`playwright.config.js`** genera la contraseña del administrador de prueba y levanta `scripts/e2e-server.js` en el puerto 8099. Espera a que `/api/health` responda y corre los tests en dos proyectos: escritorio y celular.
+2. **`scripts/e2e-server.js`:**
+   - Crea la base en memoria, carga los productos de ejemplo y el administrador.
+   - Reemplaza `mailer.send` por una lista en memoria, que se lee en `GET /__e2e/emails?to=`.
+   - Reemplaza las dos funciones de `mercadoPago`: `createPreference` devuelve una página local de "pago", y `getPayment` responde aprobado por el total de la preferencia.
+   - Monta la app real detrás de esas rutas. Las rutas `/__e2e/*` existen solo en este archivo: `src/app.js`, que es lo que corre en producción, no las tiene.
+3. **El test principal**, paso por paso:
+   1. registro desde el formulario;
+   2. el aviso pide confirmar el email; el link se lee del email guardado y se confirma con el botón;
+   3. un producto con stock al carrito, y el contador del carrito en 1;
+   4. checkout, "Pagar con Mercado Pago" y "Pagar" en la página de prueba;
+   5. la vuelta a la tienda muestra la compra pagada, el stock bajó una unidad y el carrito quedó vacío;
+   6. llegó el email "Compra TG-… confirmada" con el producto y el medio de pago;
+   7. "Mis compras" la muestra pagada;
+   8. el administrador la encuentra en Ventas, con el cliente, el estado y el medio de pago.
+4. **El segundo test:** una cuenta sin confirmar llena el carrito y en el checkout ve el aviso en lugar del botón de pago. No se crea ninguna compra ni se reserva stock.
+
+### Por qué
+
+- **Un recorrido, no una pantalla:** los tests de Mocha ya prueban cada ruta por separado. Este prueba que las piezas encajan en un navegador real (formularios, redirecciones, cookies, el JavaScript de cada página). Son las fallas que los tests de la API no ven.
+- **Mercado Pago y Brevo de prueba, la tienda real:**
+  - el código que corre es el de producción, con los mismos controles: el monto del pago tiene que coincidir con la compra y la transición a "pagada" es condicional;
+  - solo se reemplaza lo que sale a internet, para que el test no dependa de la red ni gaste cuentas de prueba.
+- **Comprobado que falla:** con el pago de prueba devolviendo "rechazado", el test se frena en "Mercado Pago aprobó el pago.".
+- **Sin reintentos y con un solo worker:** si el test falla a veces hay que arreglarlo, no esconderlo. Todos comparten un servidor y una base; cada test usa su propia cuenta.
+- **Versión 1.65.1 y no la 1.65.2:** la 1.65.2 se publicó el día anterior.
+  - La 1.65.1 tiene casi tres semanas, sin vulnerabilidades conocidas en OSV y sin scripts de instalación.
+  - El navegador se descarga aparte con `npx playwright install chromium`.
+- **El job de CI no es obligatorio todavía:** primero hay que ver que sea estable en GitHub. Después se puede sumar al ruleset de `main`.
+
+### Tests
+
+`e2e/checkout.spec.js`: 2 tests × 2 proyectos (escritorio y celular), unos 21 segundos en total.
 
 ---
 
