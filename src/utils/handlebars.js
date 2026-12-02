@@ -17,6 +17,9 @@ export const CATEGORY_LABELS = Object.fromEntries(Object.entries(CATEGORIES).map
 
 export default {
   eq: (a, b) => String(a) === String(b),
+  // El último argumento es el objeto de opciones de Handlebars: no cuenta.
+  or: (...args) => args.slice(0, -1).some(Boolean),
+  and: (...args) => args.slice(0, -1).every(Boolean),
   gt: (a, b) => Number(a) > Number(b),
   lte: (a, b) => Number(a) <= Number(b),
   startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),

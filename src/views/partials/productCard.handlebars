@@ -1,3 +1,4 @@
+{{!-- Tarjeta de producto: la usan el catálogo (en grilla o en lista), el inicio y los relacionados. --}}
 <article class="product-card">
   <a class="product-card__media" href="/products/{{_id}}" tabindex="-1" aria-hidden="true">
     <img src="{{thumbnail}}" alt="" loading="lazy" />
@@ -8,13 +9,17 @@
     {{/if}}
   </a>
   <div class="product-card__body">
-    <span class="product-card__category">{{#if brand}}{{brand}} · {{/if}}{{categoryLabel category}}</span>
-    <h3 class="product-card__title"><a href="/products/{{_id}}">{{title}}</a></h3>
+    <span class="product-card__brand">{{#if brand}}{{brand}}{{else}}{{categoryLabel category}}{{/if}}</span>
+    <h3 class="product-card__title"><a href="/products/{{_id}}" title="{{title}}">{{title}}</a></h3>
+    {{#if (or subcategory warrantyMonths)}}
+      <p class="product-card__meta">{{#if subcategory}}{{subcategoryLabel category subcategory}}{{/if}}{{#if (and subcategory warrantyMonths)}} · {{/if}}{{#if warrantyMonths}}Garantía {{warrantyMonths}} meses{{/if}}</p>
+    {{/if}}
   </div>
   <div class="product-card__footer">
     <strong class="product-card__price">{{money price}}</strong>
-    <button class="btn btn--primary btn--sm" type="button" data-add-to-cart="{{_id}}" {{#if (eq stock 0)}}disabled{{/if}}>
-      {{#if (eq stock 0)}}Agotado{{else}}Agregar{{/if}}
+    <button class="btn btn--primary product-card__add" type="button" data-add-to-cart="{{_id}}" {{#if (eq stock 0)}}disabled{{/if}}
+      aria-label="{{#if (eq stock 0)}}Agotado: {{title}}{{else}}Agregar al carrito: {{title}}{{/if}}">
+      <span aria-hidden="true">🛒</span> {{#if (eq stock 0)}}Agotado{{else}}<span>Agregar<span class="product-card__add-extra"> al carrito</span></span>{{/if}}
     </button>
   </div>
 </article>

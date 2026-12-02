@@ -16,7 +16,7 @@ import { findValidReset } from "../utils/passwordReset.js";
 import { VERIFY_HOURS, findValidVerification } from "../utils/emailVerification.js";
 import { buildFaq } from "../data/faq.js";
 import User from "../models/user.model.js";
-import { specSheet } from "../../public/js/catalogSchema.js";
+import { CATEGORIES as CATALOG, specSheet } from "../../public/js/catalogSchema.js";
 import { ORDER_TTL_MINUTES, confirmPayment } from "../services/payments.service.js";
 import { PaymentError, paymentsConfigured } from "../services/mercadoPago.js";
 import { clearInterests, readInterests, recordInterest, topInterest } from "../utils/interests.js";
@@ -98,6 +98,55 @@ const renderError = (res, code, message) =>
 
 // Categorías con la cantidad de productos publicados de cada una (para chips y tarjetas).
 // Devuelve también las vacías: cada vista decide si las oculta.
+// Árbol del catálogo para la barra lateral: cuántos productos publicados hay por categoría,
+// tipo (subcategoría) y marca, en una sola agregación.
+const getCatalogTree = () =>
+  Product.aggregate([
+    { $match: { status: true } },
+    { $group: { _id: { category: "$category", sub: "$subcategory", brand: "$brand" }, count: { $sum: 1 } } },
+  ]);
+
+// Barra lateral: cada categoría con productos se despliega en sus tipos y sus marcas, con la
+// cantidad de cada uno. En la categoría elegida, tipo y marca funcionan como interruptores
+// (otro toque quita el filtro) y conservan la búsqueda y el orden.
+// En la categoría elegida los conteos salen de los filtros (respetan la búsqueda, el stock y los
+// demás filtros, como los de los selectores); en las otras, del total publicado.
+const buildSidebar = (tree, { category, filters, facets, buildLink, withoutFilters }) =>
+  CATEGORIES.map((value) => {
+    const rows = tree.filter((row) => row._id.category === value);
+    const count = rows.reduce((sum, row) => sum + row.count, 0);
+    const current = value === category;
+    if (!count && !current) return null;
+    const definition = CATALOG[value];
+    const countWhere = (test) => rows.filter(test).reduce((sum, row) => sum + row.count, 0);
+    const facetCount = (name, option, fallback) => {
+      const facet = current && facets.find((item) => item.name === name);
+      if (!facet) return fallback;
+      return facet.options.find((item) => item.value === option)?.count ?? 0;
+    };
+    const linkFor = (name, option) => {
+      if (!current) return buildLink({ category: value, ...withoutFilters, [name]: option });
+      return buildLink({ [name]: filters[name] === option ? "" : option });
+    };
+    const subs = Object.entries(definition?.subcategories ?? {})
+      .map(([sub, label]) => ({ label, count: facetCount("sub", sub, countWhere((row) => row._id.sub === sub)), active: current && filters.sub === sub, link: linkFor("sub", sub) }))
+      .filter((sub) => sub.count > 0 || sub.active);
+    const brands = (definition?.brands ?? [])
+      .map((brand) => ({ label: brand, count: facetCount("brand", brand, countWhere((row) => row._id.brand === brand)), active: current && filters.brand === brand, link: linkFor("brand", brand) }))
+      .filter((brand) => brand.count > 0 || brand.active)
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "es"));
+    return {
+      value,
+      label: categoryLabel(value),
+      icon: CATEGORY_ICONS[value],
+      count,
+      current,
+      link: buildLink({ category: value, ...withoutFilters }),
+      subs,
+      brands,
+    };
+  }).filter(Boolean);
+
 const getCategoriesWithCount = async () => {
   const counts = await Product.aggregate([
     { $match: { status: true } },
@@ -198,9 +247,9 @@ viewsRouter.get("/products", async (req, res) => {
     const options = { limit, page, lean: true };
     if (sort) options.sort = { price: sort === "asc" ? 1 : -1 };
 
-    const [data, categories, facets] = await Promise.all([
+    const [data, tree, facets] = await Promise.all([
       Product.paginate(filter, options),
-      getCategoriesWithCount(),
+      getCatalogTree(),
       catalogFacets(Product, base, filters, category),
     ]);
 
@@ -222,6 +271,7 @@ viewsRouter.get("/products", async (req, res) => {
     // Al cambiar de categoría se quitan los filtros: la marca o el socket de una categoría
     // no tienen sentido en otra.
     const withoutFilters = Object.fromEntries(Object.keys(filters).map((name) => [name, ""]));
+    const sideFilterNames = category ? ["sub", "brand"] : ["sub"];
     const activeFilters = facets
       .filter((facet) => facet.selected)
       .map((facet) => ({ label: `${facet.label}: ${facet.selected.label}`, link: buildLink({ [facet.name]: "" }) }));
@@ -234,18 +284,14 @@ viewsRouter.get("/products", async (req, res) => {
       showPagination: data.totalPages > 1,
       prevLink: data.hasPrevPage ? buildLink({ page: data.prevPage }) : null,
       nextLink: data.hasNextPage ? buildLink({ page: data.nextPage }) : null,
-      categoryChips: [
-        { label: "Todos", link: buildLink({ category: "", ...withoutFilters }), active: !category },
-        // Sin las categorías vacías, salvo la elegida (si alguien llega por un link, la ve marcada).
-        ...categories.filter((c) => c.count > 0 || c.value === category).map((c) => ({
-          label: categoryLabel(c.value),
-          icon: c.icon,
-          count: c.count,
-          link: buildLink({ category: c.value, ...withoutFilters }),
-          active: c.value === category,
-        })),
-      ],
-      facets,
+      sidebar: buildSidebar(tree, { category, filters, facets, buildLink, withoutFilters }),
+      allProducts: { link: buildLink({ category: "", ...withoutFilters }), count: tree.reduce((sum, row) => sum + row.count, 0), active: !category },
+      // Dentro de una categoría, tipo y marca están en la barra lateral y los selectores son de la
+      // ficha técnica. Sin categoría, la marca queda como selector para todo el catálogo.
+      facets: facets.filter((facet) => facet.offerable && !sideFilterNames.includes(facet.name)),
+      // Tipo y marca elegidos en la barra lateral viajan con la búsqueda y el orden.
+      hiddenFilters: sideFilterNames.filter((name) => filters[name]).map((name) => ({ name, value: filters[name] })),
+      hasSideFilters: Boolean(filters.sub || filters.brand),
       activeFilters,
       q,
       category,

@@ -88,8 +88,9 @@ export const catalogFacets = async (Product, base, filters, category) => {
           selected: filters[dimension.name] === option.value,
         }))
         .filter((option) => option.count > 0 || option.selected);
-      return { name: dimension.name, label: dimension.label, options, selected: options.find((option) => option.selected) ?? null };
-    })
-    // Un filtro con una sola opción no ayuda a elegir: se muestra solo si ya está aplicado.
-    .filter((facet) => facet.options.length > 1 || facet.selected);
+      const selected = options.find((option) => option.selected) ?? null;
+      // Un filtro con una sola opción no ayuda a elegir: se ofrece como selector solo si ya está
+      // aplicado. Igual se devuelve, porque sus conteos sirven (por ejemplo, a la barra lateral).
+      return { name: dimension.name, label: dimension.label, options, selected, offerable: options.length > 1 || Boolean(selected) };
+    });
 };

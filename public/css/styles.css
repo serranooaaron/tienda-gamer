@@ -615,6 +615,57 @@ h1, h2 { text-wrap: balance; }
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 18px;
 }
+
+/* ===================== Catálogo: barra lateral, grilla y lista ===================== */
+.catalog__layout { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.catalog__main { min-width: 0; }
+.catalog .catalog-form { margin-top: 0; }
+.catalog__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+
+/* Barra lateral: en escritorio queda a la vista mientras se recorre la grilla. */
+.catalog__side { position: sticky; top: 88px; max-height: calc(100vh - 104px); overflow-y: auto; scrollbar-width: thin; border-radius: var(--radius); }
+.side-panel { border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.side-panel__summary { display: none; }
+.side-nav { display: grid; padding: 8px; }
+.side-nav__all, .side-cat__summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 44px; padding: 8px 10px; border-radius: var(--radius-sm); font-weight: 700; cursor: pointer;
+}
+.side-nav__all:hover, .side-cat__summary:hover { background: var(--surface-2); }
+.side-nav__all[aria-current="page"] { color: var(--accent); }
+.side-nav small, .side-cat small { color: var(--muted); font-weight: 600; font-size: 0.78rem; }
+.side-cat__summary { list-style: none; }
+.side-cat__summary::-webkit-details-marker { display: none; }
+.side-cat__name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.side-cat__summary::after { content: "▾"; color: var(--muted); transition: transform 0.15s; }
+.side-cat:not([open]) .side-cat__summary::after { transform: rotate(-90deg); }
+.side-cat[open] .side-cat__summary { color: var(--accent); }
+.side-cat__body { display: grid; gap: 2px; padding: 0 6px 10px 28px; }
+.side-cat__group { margin: 8px 0 2px; color: var(--muted); font-size: 0.72rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+.side-cat__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.side-cat__link { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 6px 10px; border-radius: var(--radius-sm); color: var(--text-soft); font-size: 0.9rem; overflow-wrap: anywhere; }
+.side-cat__link:hover { background: var(--surface-2); color: var(--text); }
+.side-cat__link[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.side-cat__link[aria-current="true"]::before { content: "✓"; order: 2; margin-left: auto; }
+.side-filters { display: grid; gap: 12px; padding: 14px 16px 16px; border-top: 1px solid var(--border); }
+.side-filters__title { font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.side-filters select { width: 100%; }
+
+/* Grilla o lista */
+.view-toggle { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.view-toggle[hidden] { display: none; }
+.view-toggle__btn { min-height: 36px; padding: 4px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.view-toggle__btn:hover { color: var(--text); }
+.view-toggle__btn[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(var(--shadow-color) / 0.2); }
+
+/* Lista: la misma tarjeta, a lo ancho (foto, datos, precio y botón). */
+:root[data-view="list"] .catalog__grid { grid-template-columns: 1fr; gap: 12px; }
+:root[data-view="list"] .catalog__grid .product-card { display: grid; grid-template-columns: 180px minmax(0, 1fr) 220px; align-items: center; }
+:root[data-view="list"] .catalog__grid .product-card:hover { transform: none; }
+:root[data-view="list"] .catalog__grid .product-card__media { height: 100%; aspect-ratio: auto; min-height: 140px; padding: 14px; }
+:root[data-view="list"] .catalog__grid .product-card__body { padding: 16px 20px; }
+:root[data-view="list"] .catalog__grid .product-card__title { font-size: 1.05rem; -webkit-line-clamp: 3; }
+:root[data-view="list"] .catalog__grid .product-card__footer { padding: 16px 20px 16px 0; }
 .product-card {
   display: flex;
   flex-direction: column;
@@ -647,12 +698,15 @@ h1, h2 { text-wrap: balance; }
   font-weight: 800;
 }
 .product-card__flag--out { background: var(--flag-out-bg); color: var(--flag-out-text); }
-.product-card__body { padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
-.product-card__category { color: var(--accent-2); font-size: 0.75rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
-.product-card__title { font-size: 1.02rem; }
+.product-card__body { padding: 14px 16px 6px; display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.product-card__brand, .product-card__category { color: var(--accent-2); font-size: 0.72rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; overflow-wrap: anywhere; }
+/* Título en dos líneas como mucho: las tarjetas de una fila quedan parejas. El completo, en el detalle. */
+.product-card__title { font-size: 0.98rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .product-card__title a:hover { color: var(--accent-2); }
-.product-card__footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px 16px; }
-.product-card__price { font-size: 1.15rem; }
+.product-card__meta { margin: 0; color: var(--muted); font-size: 0.8rem; }
+.product-card__footer { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 8px 16px 16px; }
+.product-card__price { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.3px; }
+.product-card__add { width: 100%; }
 
 .pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
 .pagination__link {
@@ -1165,4 +1219,38 @@ h1, h2 { text-wrap: balance; }
 }
 @media (prefers-reduced-motion: reduce) {
   .assistant__bubble, .assistant__choice { transition: none; }
+}
+
+@media (max-width: 900px) {
+  .catalog__layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .catalog__side { position: static; max-height: none; overflow: visible; }
+  .side-panel__summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 12px 16px; font-weight: 700; cursor: pointer; list-style: none; }
+  .side-panel__summary::-webkit-details-marker { display: none; }
+  .side-panel__summary::after { content: "▾"; color: var(--muted); transition: transform 0.15s; }
+  .side-panel:not([open]) .side-panel__summary::after { transform: rotate(-90deg); }
+  .side-panel[open] .side-panel__summary { border-bottom: 1px solid var(--border); }
+  :root[data-view="list"] .catalog__grid .product-card { grid-template-columns: 140px minmax(0, 1fr); }
+  :root[data-view="list"] .catalog__grid .product-card__footer { grid-column: 1 / -1; flex-direction: row; align-items: center; padding: 0 16px 16px; }
+  :root[data-view="list"] .catalog__grid .product-card__add { width: auto; flex: 1; }
+}
+
+/* Celular: grilla de dos columnas con tarjetas compactas. */
+@media (max-width: 560px) {
+  .catalog__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .catalog__grid .product-card__media { padding: 10px; }
+  .catalog__grid .product-card__body { padding: 10px 10px 4px; }
+  .catalog__grid .product-card__title { font-size: 0.88rem; }
+  .catalog__grid .product-card__meta { display: none; }
+  .catalog__grid .product-card__footer { padding: 6px 10px 10px; gap: 8px; }
+  .catalog__grid .product-card__price { font-size: 1.1rem; }
+  .catalog__grid .product-card__add { padding: 8px 10px; font-size: 0.82rem; min-height: 40px; }
+  :root[data-view="list"] .catalog__grid { grid-template-columns: 1fr; }
+  :root[data-view="list"] .catalog__grid .product-card { grid-template-columns: 96px minmax(0, 1fr); }
+  :root[data-view="list"] .catalog__grid .product-card__media { min-height: 96px; }
+  :root[data-view="list"] .catalog__grid .product-card__meta { display: block; }
+}
+
+/* Pantallas muy angostas: en la grilla de dos columnas el botón dice solo "Agregar" (el nombre completo sigue en su aria-label). */
+@media (max-width: 374px) {
+  :root:not([data-view="list"]) .catalog__grid .product-card__add-extra { display: none; }
 }
