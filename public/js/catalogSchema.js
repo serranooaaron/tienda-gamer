@@ -9,10 +9,29 @@
 //   unit    unidad para mostrar ("g", "Hz", "mm"...), solo en números
 //   options valores permitidos, solo en "select"
 //   filter  true si el catálogo ofrece filtrar por este campo (solo "select" y "boolean")
+//
+// Una categoría puede agrupar sus subcategorías (subcategoryGroups): la barra lateral del
+// catálogo las muestra bajo cada grupo, por ejemplo los sockets bajo AMD y bajo Intel.
 
 const CONNECTION = ["Cable USB", "Inalámbrico 2,4 GHz", "Bluetooth", "Multimodo (2,4 GHz + Bluetooth)"];
-const SOCKETS = ["AM5", "AM4", "LGA1700", "LGA1851"];
-const MEMORY_TYPES = ["DDR4", "DDR5", "DDR4 y DDR5"];
+const MEMORY_TYPES = ["DDR3", "DDR4", "DDR5", "DDR4 y DDR5"];
+
+// Sockets que vende la tienda: AMD desde AM3 e Intel desde LGA1151, los más nuevos primero.
+// Procesadores y motherboards usan las mismas claves, así un procesador y su placa coinciden.
+const SOCKETS = {
+  am5: "AMD AM5",
+  am4: "AMD AM4",
+  "am3-plus": "AMD AM3+",
+  am3: "AMD AM3",
+  lga1851: "Intel LGA1851",
+  lga1700: "Intel LGA1700",
+  lga1200: "Intel LGA1200",
+  lga1151: "Intel LGA1151",
+};
+const SOCKET_GROUPS = {
+  AMD: ["am5", "am4", "am3-plus", "am3"],
+  Intel: ["lga1851", "lga1700", "lga1200", "lga1151"],
+};
 
 export const CATEGORIES = {
   teclados: {
@@ -171,13 +190,15 @@ export const CATEGORIES = {
   procesadores: {
     label: "Procesadores",
     group: "componentes",
-    subcategories: { "intel-core": "Intel Core", "amd-ryzen": "AMD Ryzen" },
-    brands: ["Intel", "AMD"],
+    // El tipo de un procesador es su socket: define qué motherboard lleva.
+    subcategories: SOCKETS,
+    subcategoryGroups: SOCKET_GROUPS,
+    brands: ["AMD", "Intel"],
     sections: [
       {
         title: "Plataforma",
         fields: [
-          { key: "socket", filter: true, label: "Socket", type: "select", options: SOCKETS },
+          { key: "series", label: "Línea", type: "text" },
           { key: "memoryType", filter: true, label: "Memoria compatible", type: "select", options: MEMORY_TYPES },
           { key: "tdpW", label: "Consumo (TDP)", type: "number", unit: "W" },
         ],
@@ -251,7 +272,7 @@ export const CATEGORIES = {
   "memorias-ram": {
     label: "Memorias RAM",
     group: "componentes",
-    subcategories: { ddr4: "DDR4", ddr5: "DDR5" },
+    subcategories: { ddr5: "DDR5", ddr4: "DDR4", ddr3: "DDR3" },
     brands: ["Kingston", "Corsair", "G.Skill", "Adata", "Crucial", "PNY"],
     sections: [
       {
@@ -284,7 +305,8 @@ export const CATEGORIES = {
   motherboards: {
     label: "Motherboards",
     group: "componentes",
-    subcategories: { am5: "AMD AM5", am4: "AMD AM4", lga1700: "Intel LGA1700", lga1851: "Intel LGA1851" },
+    subcategories: SOCKETS,
+    subcategoryGroups: SOCKET_GROUPS,
     brands: ["Asus", "MSI", "Gigabyte Aorus", "Asrock"],
     sections: [
       {
@@ -356,6 +378,87 @@ export const CATEGORIES = {
     ],
   },
 
+  almacenamiento: {
+    label: "Almacenamiento",
+    group: "componentes",
+    subcategories: { "ssd-m2": "SSD M.2", "ssd-sata": "SSD SATA", hdd: "Discos rígidos" },
+    brands: ["Kingston", "Western Digital", "Samsung", "Crucial", "Seagate", "Adata", "Hiksemi", "Lexar", "Patriot", "Gigabyte"],
+    sections: [
+      {
+        title: "Capacidad y formato",
+        fields: [
+          { key: "capacity", filter: true, label: "Capacidad", type: "select", options: ["240 / 256 GB", "480 / 512 GB", "1 TB", "2 TB", "4 TB o más"] },
+          { key: "formFactor", filter: true, label: "Formato", type: "select", options: ["M.2 2280", "2,5\"", "3,5\""] },
+          { key: "interface", filter: true, label: "Interfaz", type: "select", options: ["PCIe 5.0 NVMe", "PCIe 4.0 NVMe", "PCIe 3.0 NVMe", "SATA III"] },
+        ],
+      },
+      {
+        title: "Rendimiento",
+        fields: [
+          { key: "readMbs", label: "Lectura", type: "number", unit: "MB/s" },
+          { key: "writeMbs", label: "Escritura", type: "number", unit: "MB/s" },
+          { key: "rpm", label: "Velocidad del disco", type: "number", unit: "RPM" },
+          { key: "tbw", label: "Durabilidad", type: "number", unit: "TBW" },
+          { key: "heatsink", label: "Disipador incluido", type: "boolean" },
+        ],
+      },
+    ],
+  },
+
+  fuentes: {
+    label: "Fuentes",
+    group: "componentes",
+    subcategories: { modulares: "Modulares", "semi-modulares": "Semi modulares", "no-modulares": "No modulares" },
+    brands: ["Corsair", "Thermaltake", "Cooler Master", "Gigabyte", "Asus", "Seasonic", "EVGA", "Deepcool", "MSI", "Gamemax", "Sentey", "AeroCool"],
+    sections: [
+      {
+        title: "Potencia",
+        fields: [
+          { key: "powerRange", filter: true, label: "Potencia", type: "select", options: ["500 W o menos", "550 a 650 W", "700 a 850 W", "1000 W o más"] },
+          { key: "powerW", label: "Potencia exacta", type: "number", unit: "W" },
+          { key: "certification", filter: true, label: "Certificación", type: "select", options: ["80 Plus Titanium", "80 Plus Platinum", "80 Plus Gold", "80 Plus Silver", "80 Plus Bronze", "80 Plus", "Sin certificación"] },
+        ],
+      },
+      {
+        title: "Formato y conexiones",
+        fields: [
+          { key: "formFactor", filter: true, label: "Formato", type: "select", options: ["ATX", "SFX"] },
+          { key: "atx3", label: "ATX 3.0 (conector 12V-2x6 para placas nuevas)", type: "boolean" },
+          { key: "pcieConnectors", label: "Conectores PCIe", type: "number" },
+          { key: "sataConnectors", label: "Conectores SATA", type: "number" },
+          { key: "fanMm", label: "Ventilador", type: "number", unit: "mm" },
+        ],
+      },
+    ],
+  },
+
+  refrigeracion: {
+    label: "Refrigeración",
+    group: "componentes",
+    subcategories: { "cooler-aire": "Coolers de aire", watercooling: "Watercooling", ventiladores: "Ventiladores" },
+    brands: ["Cooler Master", "Deepcool", "Noctua", "Corsair", "NZXT", "Thermaltake", "ID-Cooling", "Arctic", "Lian Li", "Gamemax"],
+    sections: [
+      {
+        title: "Compatibilidad",
+        fields: [
+          { key: "sockets", label: "Sockets compatibles", type: "text" },
+          { key: "radiator", filter: true, label: "Radiador", type: "select", options: ["120 mm", "240 mm", "280 mm", "360 mm", "420 mm"] },
+          { key: "heightMm", label: "Altura", type: "number", unit: "mm" },
+          { key: "tdpW", label: "Disipa hasta", type: "number", unit: "W" },
+        ],
+      },
+      {
+        title: "Ventilación",
+        fields: [
+          { key: "fans", label: "Ventiladores", type: "number" },
+          { key: "fanMm", label: "Tamaño del ventilador", type: "number", unit: "mm" },
+          { key: "noiseDb", label: "Ruido máximo", type: "number", unit: "dBA" },
+          { key: "rgb", filter: true, label: "RGB", type: "boolean" },
+        ],
+      },
+    ],
+  },
+
   monitores: {
     label: "Monitores",
     group: "monitores",
@@ -422,8 +525,8 @@ export const CATEGORIES = {
 
 export const CATEGORY_KEYS = Object.keys(CATEGORIES);
 
-// Grupos para ordenar el catálogo (periféricos, componentes, monitores).
-export const GROUPS = { perifericos: "Periféricos", componentes: "Componentes", monitores: "Monitores" };
+// Grupos para ordenar el catálogo; la barra lateral los muestra en este orden.
+export const GROUPS = { componentes: "Componentes", perifericos: "Periféricos", monitores: "Monitores" };
 
 const TEXT_MAX = 80;
 const NUMBER_MAX = 1_000_000;

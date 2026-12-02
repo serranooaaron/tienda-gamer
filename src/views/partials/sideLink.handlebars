@@ -1,0 +1,2 @@
+{{!-- Link de tipo o marca en la barra lateral del catálogo: el aplicado se marca y otro toque lo quita. --}}
+<li><a class="side-cat__link" href="{{link}}" {{#if active}}aria-current="true"{{/if}}>{{label}}{{#if count}} <small>{{count}}</small>{{/if}}{{#if active}}<span class="sr-only"> (aplicado: tocá para quitarlo)</span>{{/if}}</a></li>

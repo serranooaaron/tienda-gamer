@@ -28,6 +28,44 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Catálogo completo: todas las categorías, sockets AMD e Intel y componentes nuevos (02/12/2026)
+
+### Qué cambió
+
+| Pieza | Archivo | Qué hace ahora |
+|---|---|---|
+| Barra lateral | `buildSidebar` en `src/routes/views.route.js`, `src/views/home.handlebars` | Muestra todas las categorías del catálogo, agrupadas en Componentes, Periféricos y Monitores, con todos sus tipos aunque no tengan productos. Solo nombres: sin íconos ni flechas |
+| Link de tipo o marca | `src/views/partials/sideLink.handlebars` | Un solo marcado para tipos y marcas; el conteo aparece solo si hay productos |
+| Sockets | `SOCKETS` y `SOCKET_GROUPS` en `public/js/catalogSchema.js` | AMD AM5, AM4, AM3+ y AM3; Intel LGA1851, LGA1700, LGA1200 y LGA1151. Son el tipo de los procesadores y de las motherboards |
+| `subcategoryGroups` | mismo archivo | Una categoría puede agrupar sus tipos; la barra los muestra bajo cada grupo (AMD, Intel) sin repetir la marca |
+| Categorías nuevas | mismo archivo | Almacenamiento (SSD M.2, SSD SATA, discos rígidos), Fuentes (modulares, semi modulares, no modulares) y Refrigeración (coolers de aire, watercooling, ventiladores), con marcas y ficha técnica |
+| DDR3 | mismo archivo | Tipo de memoria y de RAM, porque AM3 y AM3+ la usan |
+| Categoría vacía | `categoryEmpty` en la ruta y la vista | "Todavía no hay productos en Fuentes" en vez de "No encontramos productos" |
+| Catálogo de ejemplo | `docs/catalogo-ejemplo.json` | Los procesadores usan el socket como tipo y la línea (Ryzen 7, Core i5) en la ficha |
+
+### Cómo funciona
+
+1. `buildSidebar` recorre los grupos de `GROUPS` en orden (los componentes primero) y, dentro de cada uno, las categorías del esquema. Ya no descarta las que no tienen productos.
+2. Cada categoría arma sus tipos desde `subcategories`. Si declara `subcategoryGroups`, los tipos se agrupan y dentro del grupo se quita el prefijo de la marca ("AMD AM5" se lee "AM5" bajo "AMD"). En la tarjeta y en el formulario del administrador sigue el nombre completo.
+3. Las marcas solo aparecen si tienen productos: cada categoría tiene diez o más y la lista completa taparía lo importante.
+4. Los conteos son los de antes (filtrados en la categoría elegida, totales en las otras). Un tipo o una categoría en cero se ve sin número.
+5. El formulario del administrador y la importación leen el mismo esquema, así que ya ofrecen las categorías y los sockets nuevos sin cambios propios.
+
+### Por qué
+
+- **Mostrar lo que vende la tienda, no solo lo cargado:** una barra con cuatro categorías hace pensar que la tienda es chica. Con el catálogo completo, quien busca una fuente o un SSD sabe que es el lugar, y el aviso de categoría vacía es honesto sobre qué falta.
+- **El socket como tipo del procesador:** antes un procesador tenía "Intel Core" o "AMD Ryzen" como tipo y el socket en la ficha, mientras la motherboard tenía el socket como tipo. Con la misma clave en los dos, elegir "AM4" en procesadores o en motherboards muestra piezas que encajan. "AMD Ryzen" además no servía para un FX de AM3. La marca (AMD o Intel) sigue siendo la marca, y la línea (Ryzen 7, Core i5) pasó a la ficha.
+- **Desde AM3 y LGA1151:** es el rango de plataformas que la tienda ofrece. Los sockets más nuevos van primero porque son los más buscados.
+- **Sin íconos en la barra:** con catorce categorías, los emojis y las flechas que giraban sumaban ruido. La categoría abierta se distingue por el color, y el panel de celular conserva una flecha fija para que se note que se abre.
+- **Datos existentes:** antes del cambio no había procesadores publicados en producción. Un procesador cargado con el tipo viejo seguiría mostrándose, pero al editarlo hay que elegir el socket.
+
+### Tests
+
+- `test/catalog.test.js`: los ocho sockets y sus grupos en procesadores y motherboards; los tipos viejos y los sockets anteriores se rechazan; el socket ya no va en la ficha; DDR3; las fichas de almacenamiento, fuentes y refrigeración; la barra con todas las categorías, agrupadas, sin íconos y sin conteo en las vacías; el aviso de categoría vacía; AMD e Intel con sus sockets en orden.
+- `test/filters.test.js`: un tipo sin coincidencias sigue en la lista, sin número.
+
+---
+
 ## Test de punta a punta del recorrido de compra (02/12/2026)
 
 ### Qué se agregó

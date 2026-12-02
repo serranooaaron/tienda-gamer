@@ -16,7 +16,7 @@ import { findValidReset } from "../utils/passwordReset.js";
 import { VERIFY_HOURS, findValidVerification } from "../utils/emailVerification.js";
 import { buildFaq } from "../data/faq.js";
 import User from "../models/user.model.js";
-import { CATEGORIES as CATALOG, specSheet } from "../../public/js/catalogSchema.js";
+import { CATEGORIES as CATALOG, GROUPS, specSheet } from "../../public/js/catalogSchema.js";
 import { ORDER_TTL_MINUTES, confirmPayment } from "../services/payments.service.js";
 import { PaymentError, paymentsConfigured } from "../services/mercadoPago.js";
 import { clearInterests, readInterests, recordInterest, topInterest } from "../utils/interests.js";
@@ -60,6 +60,9 @@ const CATEGORY_ICONS = {
   "memorias-ram": "💾",
   motherboards: "🧩",
   gabinetes: "🗄️",
+  almacenamiento: "💽",
+  fuentes: "🔌",
+  refrigeracion: "❄️",
   monitores: "🖥️",
 };
 const CATEGORIES = Product.schema.path("category").enumValues;
@@ -106,18 +109,18 @@ const getCatalogTree = () =>
     { $group: { _id: { category: "$category", sub: "$subcategory", brand: "$brand" }, count: { $sum: 1 } } },
   ]);
 
-// Barra lateral: cada categoría con productos se despliega en sus tipos y sus marcas, con la
-// cantidad de cada uno. En la categoría elegida, tipo y marca funcionan como interruptores
-// (otro toque quita el filtro) y conservan la búsqueda y el orden.
-// En la categoría elegida los conteos salen de los filtros (respetan la búsqueda, el stock y los
-// demás filtros, como los de los selectores); en las otras, del total publicado.
-const buildSidebar = (tree, { category, filters, facets, buildLink, withoutFilters }) =>
-  CATEGORIES.map((value) => {
+// Barra lateral: todas las categorías del catálogo, agrupadas (componentes, periféricos, monitores),
+// con todos sus tipos aunque todavía no tengan productos: muestra lo que vende la tienda, no solo
+// lo cargado. Las marcas, en cambio, solo aparecen si tienen productos (son muchas por categoría).
+// En la categoría elegida, tipo y marca funcionan como interruptores (otro toque quita el filtro)
+// y conservan la búsqueda y el orden. Sus conteos salen de los filtros (respetan la búsqueda, el
+// stock y los demás filtros, como los de los selectores); en las otras categorías, del total publicado.
+const buildSidebar = (tree, { category, filters, facets, buildLink, withoutFilters }) => {
+  const sidebarCategory = (value) => {
+    const definition = CATALOG[value];
     const rows = tree.filter((row) => row._id.category === value);
     const count = rows.reduce((sum, row) => sum + row.count, 0);
     const current = value === category;
-    if (!count && !current) return null;
-    const definition = CATALOG[value];
     const countWhere = (test) => rows.filter(test).reduce((sum, row) => sum + row.count, 0);
     const facetCount = (name, option, fallback) => {
       const facet = current && facets.find((item) => item.name === name);
@@ -128,24 +131,41 @@ const buildSidebar = (tree, { category, filters, facets, buildLink, withoutFilte
       if (!current) return buildLink({ category: value, ...withoutFilters, [name]: option });
       return buildLink({ [name]: filters[name] === option ? "" : option });
     };
-    const subs = Object.entries(definition?.subcategories ?? {})
-      .map(([sub, label]) => ({ label, count: facetCount("sub", sub, countWhere((row) => row._id.sub === sub)), active: current && filters.sub === sub, link: linkFor("sub", sub) }))
-      .filter((sub) => sub.count > 0 || sub.active);
-    const brands = (definition?.brands ?? [])
+    const subItem = (sub, label) => ({
+      label,
+      count: facetCount("sub", sub, countWhere((row) => row._id.sub === sub)),
+      active: current && filters.sub === sub,
+      link: linkFor("sub", sub),
+    });
+    const subcategories = definition.subcategories ?? {};
+    // Tipos agrupados (los sockets bajo AMD e Intel): dentro del grupo el nombre va sin la marca.
+    const subGroups = Object.entries(definition.subcategoryGroups ?? {}).map(([group, keys]) => ({
+      label: group,
+      subs: keys.map((sub) => subItem(sub, subcategories[sub].replace(new RegExp(`^${group} `), ""))),
+    }));
+    const subs = subGroups.length ? [] : Object.entries(subcategories).map(([sub, label]) => subItem(sub, label));
+    const brands = (definition.brands ?? [])
       .map((brand) => ({ label: brand, count: facetCount("brand", brand, countWhere((row) => row._id.brand === brand)), active: current && filters.brand === brand, link: linkFor("brand", brand) }))
       .filter((brand) => brand.count > 0 || brand.active)
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "es"));
     return {
       value,
       label: categoryLabel(value),
-      icon: CATEGORY_ICONS[value],
       count,
       current,
       link: buildLink({ category: value, ...withoutFilters }),
       subs,
+      subGroups,
       brands,
     };
-  }).filter(Boolean);
+  };
+  return Object.entries(GROUPS)
+    .map(([group, label]) => ({
+      label,
+      categories: CATEGORIES.filter((value) => CATALOG[value]?.group === group).map(sidebarCategory),
+    }))
+    .filter((group) => group.categories.length);
+};
 
 const getCategoriesWithCount = async () => {
   const counts = await Product.aggregate([
@@ -292,6 +312,8 @@ viewsRouter.get("/products", async (req, res) => {
       // Tipo y marca elegidos en la barra lateral viajan con la búsqueda y el orden.
       hiddenFilters: sideFilterNames.filter((name) => filters[name]).map((name) => ({ name, value: filters[name] })),
       hasSideFilters: Boolean(filters.sub || filters.brand),
+      // Categoría del catálogo que todavía no tiene productos publicados: la vista lo dice.
+      categoryEmpty: Boolean(category) && !tree.some((row) => row._id.category === category),
       activeFilters,
       q,
       category,
