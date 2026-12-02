@@ -1,97 +1,132 @@
-<main class="container">
-  <header class="page-head">
-    <p class="eyebrow">Catálogo</p>
-    <h1>{{#if category}}{{categoryLabel category}}{{else}}Todos los productos{{/if}}</h1>
-    <p>{{totalDocs}} {{#if (eq totalDocs 1)}}producto encontrado{{else}}productos encontrados{{/if}}{{#if q}} para “{{q}}”{{/if}}</p>
+<main class="container catalog">
+  <header class="page-head catalog__head">
+    <div>
+      <p class="eyebrow">Catálogo</p>
+      <h1>{{#if category}}{{categoryLabel category}}{{else}}Todos los productos{{/if}}</h1>
+      <p>{{totalDocs}} {{#if (eq totalDocs 1)}}producto encontrado{{else}}productos encontrados{{/if}}{{#if q}} para “{{q}}”{{/if}}</p>
+    </div>
   </header>
 
-  <nav class="chips" aria-label="Categorías">
-    {{#each categoryChips}}
-      <a class="chip {{#if active}}chip--active{{/if}}" href="{{link}}" {{#if active}}aria-current="true"{{/if}}>
-        {{#if icon}}<span aria-hidden="true">{{icon}}</span>{{/if}}{{label}}{{#if count}} <small>{{count}}</small>{{/if}}
-      </a>
-    {{/each}}
-  </nav>
+  <div class="catalog__layout">
+    {{!-- Barra lateral: en escritorio siempre abierta; en celular arranca plegada salvo que haya
+          un filtro aplicado (lo maneja filters.js; sin JavaScript queda abierta). --}}
+    <aside class="catalog__side">
+      <details class="side-panel" open data-side-panel {{#if (or category hasSideFilters activeFilters.length)}}data-active{{/if}}>
+        <summary class="side-panel__summary">Categorías y filtros</summary>
 
-  <form class="catalog-form" method="GET" action="/products" role="search" data-catalog-form>
-    {{#if category}}<input type="hidden" name="category" value="{{category}}" />{{/if}}
-    <div class="toolbar">
-    <div class="toolbar__search">
-      <label class="sr-only" for="q">Buscar</label>
-      <input class="input" id="q" name="q" type="search" value="{{q}}" placeholder="Buscar por nombre o descripción…" maxlength="60" />
-    </div>
-    <label class="check">
-      <input type="checkbox" name="available" value="1" {{#if available}}checked{{/if}} data-autosubmit />
-      Solo con stock
-    </label>
-    <div class="field field--inline">
-      <label for="sort">Ordenar</label>
-      <select id="sort" name="sort" data-autosubmit>
-        <option value="" {{#unless sort}}selected{{/unless}}>Relevancia</option>
-        <option value="asc" {{#if (eq sort "asc")}}selected{{/if}}>Menor precio</option>
-        <option value="desc" {{#if (eq sort "desc")}}selected{{/if}}>Mayor precio</option>
-      </select>
-    </div>
-    <div class="field field--inline">
-      <label for="limit">Mostrar</label>
-      <select id="limit" name="limit" data-autosubmit>
-        {{#each pageSizes}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{value}}</option>{{/each}}
-      </select>
-    </div>
-    <button class="btn btn--primary" type="submit">Buscar</button>
-    {{#if hasFilters}}<a class="btn btn--ghost" href="/products">Limpiar</a>{{/if}}
-    </div>
-
-    {{#if facets.length}}
-      <details class="facets" open data-facets {{#if activeFilters.length}}data-active{{/if}}>
-        <summary class="facets__summary">
-          Filtros{{#if activeFilters.length}} <span class="facets__count">{{activeFilters.length}}<span class="sr-only">{{#if (eq activeFilters.length 1)}} aplicado{{else}} aplicados{{/if}}</span></span>{{/if}}
-        </summary>
-        <div class="facets__grid">
-          {{#each facets}}
-            <div class="field">
-              <label for="f-{{name}}">{{label}}</label>
-              <select id="f-{{name}}" name="{{name}}" data-autosubmit>
-                <option value="">Cualquiera</option>
-                {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}} ({{count}})</option>{{/each}}
-              </select>
-            </div>
+        <nav class="side-nav" aria-label="Categorías">
+          <a class="side-nav__all" href="{{allProducts.link}}" {{#if allProducts.active}}aria-current="page"{{/if}}>Todos los productos <small>{{allProducts.count}}</small></a>
+          {{#each sidebar}}
+            <details class="side-cat" {{#if current}}open{{/if}}>
+              <summary class="side-cat__summary">
+                <span class="side-cat__name">{{#if icon}}<span aria-hidden="true">{{icon}}</span> {{/if}}{{label}}</span>
+                <small>{{count}}</small>
+              </summary>
+              <div class="side-cat__body">
+                <a class="side-cat__link" href="{{link}}" {{#if current}}{{#unless @root.hasSideFilters}}aria-current="page"{{/unless}}{{/if}}>Ver todo {{label}}</a>
+                {{#if subs.length}}
+                  <p class="side-cat__group">Tipo</p>
+                  <ul class="side-cat__list">
+                    {{#each subs}}<li><a class="side-cat__link" href="{{link}}" {{#if active}}aria-current="true"{{/if}}>{{label}} <small>{{count}}</small>{{#if active}}<span class="sr-only"> (aplicado: tocá para quitarlo)</span>{{/if}}</a></li>{{/each}}
+                  </ul>
+                {{/if}}
+                {{#if brands.length}}
+                  <p class="side-cat__group">Marca</p>
+                  <ul class="side-cat__list">
+                    {{#each brands}}<li><a class="side-cat__link" href="{{link}}" {{#if active}}aria-current="true"{{/if}}>{{label}} <small>{{count}}</small>{{#if active}}<span class="sr-only"> (aplicada: tocá para quitarla)</span>{{/if}}</a></li>{{/each}}
+                  </ul>
+                {{/if}}
+              </div>
+            </details>
           {{/each}}
-        </div>
+        </nav>
+
+        {{#if facets.length}}
+          <section class="side-filters" aria-labelledby="side-filters-title">
+            <h2 class="side-filters__title" id="side-filters-title">{{#if category}}Filtrar por ficha técnica{{else}}Filtrar{{/if}}</h2>
+            {{#each facets}}
+              <div class="field">
+                <label for="f-{{name}}">{{label}}</label>
+                <select id="f-{{name}}" name="{{name}}" form="catalog-form" data-autosubmit>
+                  <option value="">Cualquiera</option>
+                  {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}} ({{count}})</option>{{/each}}
+                </select>
+              </div>
+            {{/each}}
+          </section>
+        {{/if}}
       </details>
-    {{/if}}
-  </form>
+    </aside>
 
-  {{#if activeFilters.length}}
-    <ul class="active-filters" aria-label="Filtros aplicados">
-      {{#each activeFilters}}
-        <li><a class="chip chip--removable" href="{{link}}">{{label}} <span aria-hidden="true">✕</span><span class="sr-only"> (quitar)</span></a></li>
-      {{/each}}
-    </ul>
-  {{/if}}
+    <div class="catalog__main">
+      <form class="catalog-form" id="catalog-form" method="GET" action="/products" role="search" data-catalog-form>
+        {{#if category}}<input type="hidden" name="category" value="{{category}}" />{{/if}}
+        {{#each hiddenFilters}}<input type="hidden" name="{{name}}" value="{{value}}" />{{/each}}
+        <div class="toolbar">
+          <div class="toolbar__search">
+            <label class="sr-only" for="q">Buscar</label>
+            <input class="input" id="q" name="q" type="search" value="{{q}}" placeholder="Buscar por nombre o descripción…" maxlength="60" />
+          </div>
+          <button class="btn btn--primary" type="submit">Buscar</button>
+          <label class="check">
+            <input type="checkbox" name="available" value="1" {{#if available}}checked{{/if}} data-autosubmit />
+            Solo con stock
+          </label>
+          <div class="field field--inline">
+            <label for="sort">Ordenar</label>
+            <select id="sort" name="sort" data-autosubmit>
+              <option value="" {{#unless sort}}selected{{/unless}}>Relevancia</option>
+              <option value="asc" {{#if (eq sort "asc")}}selected{{/if}}>Menor precio</option>
+              <option value="desc" {{#if (eq sort "desc")}}selected{{/if}}>Mayor precio</option>
+            </select>
+          </div>
+          <div class="field field--inline">
+            <label for="limit">Mostrar</label>
+            <select id="limit" name="limit" data-autosubmit>
+              {{#each pageSizes}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{value}}</option>{{/each}}
+            </select>
+          </div>
+          {{!-- Grilla o lista: aparece con JavaScript (sin él, siempre grilla). --}}
+          <div class="view-toggle" role="group" aria-label="Ver productos en" data-view-toggle hidden>
+            <button class="view-toggle__btn" type="button" data-view-option="grid" aria-pressed="true"><span aria-hidden="true">▦</span> Grilla</button>
+            <button class="view-toggle__btn" type="button" data-view-option="list" aria-pressed="false"><span aria-hidden="true">☰</span> Lista</button>
+          </div>
+          {{#if hasFilters}}<a class="btn btn--ghost" href="/products">Limpiar</a>{{/if}}
+        </div>
+      </form>
 
-  <h2 class="sr-only">Resultados</h2>
-  <section class="product-grid">
-    {{#each products}}
-      {{> productCard}}
-    {{else}}
-      <div class="empty-state">
-        <h3>No encontramos productos</h3>
-        <p>Prueba con otra búsqueda o quita algún filtro.</p>
-        <a class="btn" href="/products">Ver todo el catálogo</a>
-      </div>
-    {{/each}}
-  </section>
+      {{#if activeFilters.length}}
+        <ul class="active-filters" aria-label="Filtros aplicados">
+          {{#each activeFilters}}
+            <li><a class="chip chip--removable" href="{{link}}">{{label}} <span aria-hidden="true">✕</span><span class="sr-only"> (quitar)</span></a></li>
+          {{/each}}
+        </ul>
+      {{/if}}
 
-  {{#if showPagination}}
-    <nav class="pagination" aria-label="Paginación">
-      {{#if prevLink}}<a class="pagination__link" href="{{prevLink}}" aria-label="Página anterior">←</a>{{/if}}
-      {{#each pages}}
-        <a class="pagination__link {{#if active}}pagination__link--active{{/if}}" href="{{link}}" {{#if active}}aria-current="page"{{/if}}>{{number}}</a>
-      {{/each}}
-      {{#if nextLink}}<a class="pagination__link" href="{{nextLink}}" aria-label="Página siguiente">→</a>{{/if}}
-    </nav>
-  {{/if}}
+      <h2 class="sr-only">Resultados</h2>
+      <section class="product-grid catalog__grid" data-product-grid>
+        {{#each products}}
+          {{> productCard}}
+        {{else}}
+          <div class="empty-state">
+            <h3>No encontramos productos</h3>
+            <p>Prueba con otra búsqueda o quita algún filtro.</p>
+            <a class="btn" href="/products">Ver todo el catálogo</a>
+          </div>
+        {{/each}}
+      </section>
+
+      {{#if showPagination}}
+        <nav class="pagination" aria-label="Paginación">
+          {{#if prevLink}}<a class="pagination__link" href="{{prevLink}}" aria-label="Página anterior">←</a>{{/if}}
+          {{#each pages}}
+            <a class="pagination__link {{#if active}}pagination__link--active{{/if}}" href="{{link}}" {{#if active}}aria-current="page"{{/if}}>{{number}}</a>
+          {{/each}}
+          {{#if nextLink}}<a class="pagination__link" href="{{nextLink}}" aria-label="Página siguiente">→</a>{{/if}}
+        </nav>
+      {{/if}}
+    </div>
+  </div>
 </main>
 
 <script src="/js/filters.js" type="module"></script>

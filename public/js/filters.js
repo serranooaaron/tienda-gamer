@@ -9,7 +9,35 @@ document.querySelector("[data-catalog-form]")?.addEventListener("formdata", (eve
   for (const [name, value] of [...event.formData]) if (value === "") event.formData.delete(name);
 });
 
-// En celular los filtros arrancan plegados para que se vean los productos, salvo que
-// haya alguno aplicado. Sin JavaScript quedan abiertos.
-const facets = document.querySelector("[data-facets]");
-if (facets && !facets.hasAttribute("data-active") && matchMedia("(max-width: 640px)").matches) facets.open = false;
+// Barra lateral: en celular y tablet arranca plegada para que se vean los productos, salvo que
+// haya una categoría o un filtro elegido. En escritorio queda siempre abierta. Sin JavaScript, abierta.
+const sidePanel = document.querySelector("[data-side-panel]");
+const narrow = matchMedia("(max-width: 900px)");
+const placeSidePanel = () => {
+  if (!sidePanel) return;
+  sidePanel.open = !narrow.matches || sidePanel.hasAttribute("data-active");
+};
+placeSidePanel();
+narrow.addEventListener("change", placeSidePanel);
+
+// Grilla o lista: la elección se guarda y theme.js la aplica antes de pintar la próxima página.
+const VIEW_KEY = "tienda-vista";
+const viewToggle = document.querySelector("[data-view-toggle]");
+if (viewToggle) {
+  const buttons = [...viewToggle.querySelectorAll("[data-view-option]")];
+  const paint = () => {
+    const current = document.documentElement.dataset.view === "list" ? "list" : "grid";
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.viewOption === current));
+  };
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      const view = button.dataset.viewOption;
+      if (view === "list") document.documentElement.dataset.view = "list";
+      else delete document.documentElement.dataset.view;
+      try { localStorage.setItem(VIEW_KEY, view); } catch {}
+      paint();
+    });
+  }
+  viewToggle.hidden = false;
+  paint();
+}
