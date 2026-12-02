@@ -9,6 +9,7 @@
 ## Cómo se probó
 
 - [ ] `npm test` (suite completa)
+- [ ] `npm run test:e2e` si el cambio toca el recorrido de compra
 - [ ] Revisado en 320, 375, 768 y 1280 px, sin elementos que se salgan de su bloque
 - [ ] Recorrido con teclado y al tocar
 - [ ] `docs/DESARROLLO.md` actualizado

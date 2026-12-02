@@ -38,6 +38,7 @@ El nombre dice qué cambia, en minúsculas y con guiones.
 
 ```bash
 npm test                  # suite completa sobre MongoDB en memoria
+npm run test:e2e          # recorrido de compra en el navegador (Playwright)
 npm audit --omit=dev      # sin vulnerabilidades altas ni críticas
 npm run dev:memory        # recorrido manual sin tocar la base real
 ```
