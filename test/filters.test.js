@@ -102,7 +102,8 @@ describe("Filtros del catálogo", () => {
       const page = await request.get("/products?category=mouse&q=cable").expect(200);
       const side = plain(openCategory(page.text));
       expect(side).to.include("Razer 1").and.include("Logitech 1");
-      expect(side).to.not.include("Inalámbricos");
+      // El tipo sin coincidencias sigue en la lista, sin conteo.
+      expect(side).to.match(/Inalámbricos (?!\d)/);
     });
 
     it("muestra los filtros aplicados con un link para quitar cada uno", async () => {

@@ -17,27 +17,37 @@
         <nav class="side-nav" aria-label="Categorías">
           <a class="side-nav__all" href="{{allProducts.link}}" {{#if allProducts.active}}aria-current="page"{{/if}}>Todos los productos <small>{{allProducts.count}}</small></a>
           {{#each sidebar}}
-            <details class="side-cat" {{#if current}}open{{/if}}>
-              <summary class="side-cat__summary">
-                <span class="side-cat__name">{{#if icon}}<span aria-hidden="true">{{icon}}</span> {{/if}}{{label}}</span>
-                <small>{{count}}</small>
-              </summary>
-              <div class="side-cat__body">
-                <a class="side-cat__link" href="{{link}}" {{#if current}}{{#unless @root.hasSideFilters}}aria-current="page"{{/unless}}{{/if}}>Ver todo {{label}}</a>
-                {{#if subs.length}}
-                  <p class="side-cat__group">Tipo</p>
-                  <ul class="side-cat__list">
-                    {{#each subs}}<li><a class="side-cat__link" href="{{link}}" {{#if active}}aria-current="true"{{/if}}>{{label}} <small>{{count}}</small>{{#if active}}<span class="sr-only"> (aplicado: tocá para quitarlo)</span>{{/if}}</a></li>{{/each}}
-                  </ul>
-                {{/if}}
-                {{#if brands.length}}
-                  <p class="side-cat__group">Marca</p>
-                  <ul class="side-cat__list">
-                    {{#each brands}}<li><a class="side-cat__link" href="{{link}}" {{#if active}}aria-current="true"{{/if}}>{{label}} <small>{{count}}</small>{{#if active}}<span class="sr-only"> (aplicada: tocá para quitarla)</span>{{/if}}</a></li>{{/each}}
-                  </ul>
-                {{/if}}
-              </div>
-            </details>
+            <p class="side-nav__group">{{label}}</p>
+            {{#each categories}}
+              <details class="side-cat" {{#if current}}open{{/if}}>
+                <summary class="side-cat__summary">
+                  <span class="side-cat__name">{{label}}</span>
+                  {{#if count}}<small>{{count}}</small>{{/if}}
+                </summary>
+                <div class="side-cat__body">
+                  <a class="side-cat__link" href="{{link}}" {{#if current}}{{#unless @root.hasSideFilters}}aria-current="page"{{/unless}}{{/if}}>Ver todo {{label}}</a>
+                  {{#if subGroups.length}}
+                    {{#each subGroups}}
+                      <p class="side-cat__group">{{label}}</p>
+                      <ul class="side-cat__list">
+                        {{#each subs}}{{> sideLink}}{{/each}}
+                      </ul>
+                    {{/each}}
+                  {{else if subs.length}}
+                    <p class="side-cat__group">Tipo</p>
+                    <ul class="side-cat__list">
+                      {{#each subs}}{{> sideLink}}{{/each}}
+                    </ul>
+                  {{/if}}
+                  {{#if brands.length}}
+                    <p class="side-cat__group">Marca</p>
+                    <ul class="side-cat__list">
+                      {{#each brands}}{{> sideLink}}{{/each}}
+                    </ul>
+                  {{/if}}
+                </div>
+              </details>
+            {{/each}}
           {{/each}}
         </nav>
 
@@ -109,8 +119,13 @@
           {{> productCard}}
         {{else}}
           <div class="empty-state">
-            <h3>No encontramos productos</h3>
-            <p>Prueba con otra búsqueda o quita algún filtro.</p>
+            {{#if categoryEmpty}}
+              <h3>Todavía no hay productos en {{categoryLabel category}}</h3>
+              <p>Estamos sumando esta categoría. Mientras tanto, mirá el resto del catálogo.</p>
+            {{else}}
+              <h3>No encontramos productos</h3>
+              <p>Prueba con otra búsqueda o quita algún filtro.</p>
+            {{/if}}
             <a class="btn" href="/products">Ver todo el catálogo</a>
           </div>
         {{/each}}

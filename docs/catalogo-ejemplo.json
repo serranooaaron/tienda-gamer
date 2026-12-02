@@ -3,33 +3,33 @@
     "code": "CPU-AMD-7800X3D",
     "title": "Procesador AMD Ryzen 7 7800X3D",
     "description": "Procesador de 8 núcleos con 3D V-Cache para juegos. Precio de ejemplo: revisar antes de publicar.",
-    "category": "procesadores", "subcategory": "amd-ryzen", "brand": "AMD", "model": "Ryzen 7 7800X3D",
+    "category": "procesadores", "subcategory": "am5", "brand": "AMD", "model": "Ryzen 7 7800X3D",
     "price": 650000, "stock": 0, "status": false, "warrantyMonths": 36,
-    "specs": { "socket": "AM5", "memoryType": "DDR5", "tdpW": 120, "cores": 8, "threads": 16, "baseGhz": 4.2, "boostGhz": 5, "l3CacheMb": 96, "integratedGraphics": true, "cooler": false }
+    "specs": { "series": "Ryzen 7", "memoryType": "DDR5", "tdpW": 120, "cores": 8, "threads": 16, "baseGhz": 4.2, "boostGhz": 5, "l3CacheMb": 96, "integratedGraphics": true, "cooler": false }
   },
   {
     "code": "CPU-AMD-7600",
     "title": "Procesador AMD Ryzen 5 7600",
     "description": "Procesador de 6 núcleos para AM5 con cooler incluido. Precio de ejemplo: revisar antes de publicar.",
-    "category": "procesadores", "subcategory": "amd-ryzen", "brand": "AMD", "model": "Ryzen 5 7600",
+    "category": "procesadores", "subcategory": "am5", "brand": "AMD", "model": "Ryzen 5 7600",
     "price": 290000, "stock": 0, "status": false, "warrantyMonths": 36,
-    "specs": { "socket": "AM5", "memoryType": "DDR5", "tdpW": 65, "cores": 6, "threads": 12, "baseGhz": 3.8, "boostGhz": 5.1, "l3CacheMb": 32, "integratedGraphics": true, "cooler": true }
+    "specs": { "series": "Ryzen 5", "memoryType": "DDR5", "tdpW": 65, "cores": 6, "threads": 12, "baseGhz": 3.8, "boostGhz": 5.1, "l3CacheMb": 32, "integratedGraphics": true, "cooler": true }
   },
   {
     "code": "CPU-INTEL-14600K",
     "title": "Procesador Intel Core i5-14600K",
     "description": "Procesador de 14 núcleos desbloqueado para LGA1700. Precio de ejemplo: revisar antes de publicar.",
-    "category": "procesadores", "subcategory": "intel-core", "brand": "Intel", "model": "Core i5-14600K",
+    "category": "procesadores", "subcategory": "lga1700", "brand": "Intel", "model": "Core i5-14600K",
     "price": 420000, "stock": 0, "status": false, "warrantyMonths": 36,
-    "specs": { "socket": "LGA1700", "memoryType": "DDR4 y DDR5", "tdpW": 125, "cores": 14, "threads": 20, "baseGhz": 3.5, "boostGhz": 5.3, "l3CacheMb": 24, "integratedGraphics": true, "cooler": false }
+    "specs": { "series": "Core i5", "memoryType": "DDR4 y DDR5", "tdpW": 125, "cores": 14, "threads": 20, "baseGhz": 3.5, "boostGhz": 5.3, "l3CacheMb": 24, "integratedGraphics": true, "cooler": false }
   },
   {
     "code": "CPU-INTEL-12400F",
     "title": "Procesador Intel Core i5-12400F",
     "description": "Procesador de 6 núcleos sin gráficos integrados, con cooler. Precio de ejemplo: revisar antes de publicar.",
-    "category": "procesadores", "subcategory": "intel-core", "brand": "Intel", "model": "Core i5-12400F",
+    "category": "procesadores", "subcategory": "lga1700", "brand": "Intel", "model": "Core i5-12400F",
     "price": 160000, "stock": 0, "status": false, "warrantyMonths": 36,
-    "specs": { "socket": "LGA1700", "memoryType": "DDR4 y DDR5", "tdpW": 65, "cores": 6, "threads": 12, "baseGhz": 2.5, "boostGhz": 4.4, "l3CacheMb": 18, "integratedGraphics": false, "cooler": true }
+    "specs": { "series": "Core i5", "memoryType": "DDR4 y DDR5", "tdpW": 65, "cores": 6, "threads": 12, "baseGhz": 2.5, "boostGhz": 4.4, "l3CacheMb": 18, "integratedGraphics": false, "cooler": true }
   },
   {
     "code": "GPU-MSI-4060-VENTUS2X",
