@@ -28,6 +28,25 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Avisos sin apilarse y sin aviso de tema (02/12/2026)
+
+### Qué cambió
+
+- `toast` en `public/js/app.js` muestra como mucho tres avisos (`MAX_TOASTS`): el más viejo deja lugar al nuevo. Un aviso igual a uno que ya está a la vista lo reemplaza y vuelve a contar su tiempo, en lugar de sumarse.
+- Cambiar el tema ya no muestra "Tema oscuro activado" ni "Tema claro activado".
+
+### Por qué
+
+- Cada toque al botón de tema sumaba un aviso de cuatro segundos. Varios toques seguidos apilaban la columna de avisos hasta salirse de la pantalla, sobre todo en celular.
+- El aviso no informaba nada nuevo: el cambio se ve en toda la página y el botón cambia de ícono y de etiqueta (que es lo que anuncia un lector de pantalla).
+- El límite protege también al resto de los avisos (por ejemplo, tocar varias veces "Agregar al carrito"), no solo al del tema.
+
+### Tests
+
+`e2e/avisos.spec.js` (escritorio y celular): seis cambios de tema seguidos no dejan ningún aviso, contado en el momento; y con cuatro avisos repetidos y cinco distintos quedan a la vista solo los tres más nuevos. Los dos tests fallan con el código anterior.
+
+---
+
 ## Catálogo completo: todas las categorías, sockets AMD e Intel y componentes nuevos (02/12/2026)
 
 ### Qué cambió

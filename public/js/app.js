@@ -1,10 +1,16 @@
 // Utilidades compartidas por todas las paginas: avisos, llamadas a la API,
 // contador del carrito, menu movil y cierre de sesion.
 
+// Avisos a la vista como mucho: el más viejo deja lugar al nuevo, así nunca se apilan fuera de la pantalla.
+const MAX_TOASTS = 3;
+
 export const toast = (message, { type = "ok", action } = {}) => {
   const container = document.getElementById("toasts");
   if (!container) return;
+  // El mismo aviso no se repite: si ya está a la vista, se reemplaza y vuelve a contar su tiempo.
+  [...container.children].find((item) => item.dataset.message === message)?.remove();
   const el = document.createElement("div");
+  el.dataset.message = message;
   el.className = `toast${type === "error" ? " toast--error" : ""}`;
   el.textContent = message;
   if (action) {
@@ -14,6 +20,7 @@ export const toast = (message, { type = "ok", action } = {}) => {
     el.append(link);
   }
   container.append(el);
+  while (container.children.length > MAX_TOASTS) container.firstElementChild.remove();
   // Los errores quedan más tiempo: hay que alcanzar a leerlos.
   setTimeout(() => el.remove(), type === "error" ? 7000 : 4000);
 };
@@ -169,8 +176,8 @@ themeToggle?.addEventListener("click", () => {
   try { localStorage.setItem(THEME_KEY, next); } catch {}
   // La barra del navegador del celular toma el color del tema elegido.
   syncThemeColor(next);
+  // Sin aviso: el cambio se ve en toda la página y el botón cambia de ícono y de etiqueta.
   paintThemeToggle();
-  toast(next === "dark" ? "Tema oscuro activado" : "Tema claro activado");
 });
 systemDark.addEventListener("change", paintThemeToggle);
 if (document.documentElement.dataset.theme) syncThemeColor(document.documentElement.dataset.theme);
