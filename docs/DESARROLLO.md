@@ -27,6 +27,52 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Catálogo con barra lateral, tarjetas nuevas y vista en lista (02/12/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Barra lateral | `src/views/home.handlebars` (vista de `/products`) | Todas las categorías con productos; cada una se despliega en "Ver todo", sus tipos y sus marcas, con cuántos productos hay en cada uno |
+| `getCatalogTree` y `buildSidebar` | `src/routes/views.route.js` | Cuentan productos por categoría, tipo y marca en una sola agregación y arman los links de la barra |
+| `offerable` en las facetas | `src/utils/catalogFilters.js` | `catalogFacets` devuelve todas las dimensiones y marca cuáles vale la pena ofrecer como selector |
+| Tarjeta de producto | `src/views/partials/productCard.handlebars` | Marca, título en dos líneas, tipo y garantía, precio grande y botón "Agregar al carrito" a lo ancho |
+| Grilla o lista | `public/js/filters.js`, `public/js/theme.js` | Botones Grilla/Lista; la elección se guarda (`tienda-vista`) y se aplica antes de pintar |
+| Helpers `or` y `and` | `src/utils/handlebars.js` | Condiciones de las plantillas (meta de la tarjeta, panel activo) |
+| Estilos | `public/css/styles.css`, sección "Catálogo" | Barra fija en escritorio, panel plegable en celular, lista a lo ancho, grilla de dos columnas en celular |
+
+Los chips de categorías de arriba del catálogo se quitaron: la barra lateral los reemplaza. Los selectores de tipo y marca también pasaron a la barra; los filtros de la ficha técnica (conexión, switches, etc.) siguen como selectores, debajo de las categorías.
+
+### Cómo funciona
+
+1. `/products` pide en paralelo la página de productos, el árbol del catálogo (`getCatalogTree`: un `$group` por categoría, tipo y marca sobre los productos activos) y las facetas de la categoría elegida.
+2. `buildSidebar` recorre las categorías del esquema (`catalogSchema.js`) en su orden y deja solo las que tienen productos, salvo la elegida, que se muestra aunque esté vacía.
+3. Los conteos de la categoría elegida salen de las facetas, así que respetan la búsqueda, el stock y los demás filtros. Las otras categorías muestran su total.
+4. Los links:
+   - en la categoría elegida, tocar un tipo o una marca lo aplica conservando lo demás; tocar el que ya está aplicado lo quita (`aria-current="true"` y un texto para lectores de pantalla que lo avisa);
+   - en otra categoría, el link arranca limpio: los filtros de la ficha de una categoría no tienen sentido en otra.
+5. El tipo y la marca elegidos viajan como campos ocultos del formulario, así una búsqueda o un cambio de orden no los pierde. Los selectores de la ficha están en la barra pero pertenecen al mismo formulario (`form="catalog-form"`).
+6. En pantallas de 900 px o menos la barra es un `<details>` "Categorías y filtros": arranca plegado para que se vean los productos, salvo que haya una categoría o un filtro elegido. Sin JavaScript queda abierto.
+7. El botón Grilla/Lista está oculto sin JavaScript (sin él, la grilla). Al elegir pone `data-view="list"` en `<html>` y lo guarda; `theme.js`, que ya corre en el `<head>` antes del CSS, lo aplica en la página siguiente sin parpadeo.
+
+### Por qué
+
+- **Recorrer antes que buscar:** quien entra a mirar no siempre sabe qué escribir. La barra muestra qué hay (y cuánto) por categoría, tipo y marca, que es como se piensa una compra de periféricos.
+- **Conteos honestos:** un número que no coincide con lo que aparece al tocar hace desconfiar. Por eso la categoría elegida cuenta con los mismos filtros que la grilla. Antes, una dimensión con una sola opción se descartaba y la barra caía en el conteo global; `offerable` separa "mostrar en la barra" de "ofrecer como selector".
+- **Links en vez de selectores para tipo y marca:** son pocas opciones, se ven todas de una vez, se abren en otra pestaña y funcionan sin JavaScript.
+- **Una sola agregación para el árbol:** un `$group` por las tres claves en vez de una consulta por categoría.
+- **La lista es la misma tarjeta:** un solo partial para grilla, lista, inicio y relacionados; la lista solo cambia el CSS. No hay dos marcados que mantener.
+- **Accesibilidad:** el botón de cada tarjeta se llama "Agregar al carrito: nombre del producto", que contiene el texto visible y distingue un botón de otro; el agotado queda deshabilitado y lo dice. Los toques miden 44 px en la barra y 36 px o más en sus links.
+- **Celular:** grilla de dos columnas con tarjetas compactas. Debajo de 375 px el botón dice solo "Agregar" para que entre; el nombre completo sigue en su etiqueta.
+
+### Tests
+
+- `test/catalogView.test.js` (4 tests): la tarjeta con su marca, tipo y garantía, y el nombre escapado; el botón deshabilitado sin stock; el selector de vista y su aplicación en `theme.js`; el panel lateral con todas las categorías.
+- `test/filters.test.js`: los conteos de la barra sin contar el propio filtro; tocar una marca aplicada la quita y conserva tipo y orden; los campos ocultos; los conteos respetan la búsqueda; cambiar de categoría arranca sin los filtros de la anterior.
+- `test/catalog.test.js`: la barra solo muestra categorías con productos, salvo la elegida.
+
+---
+
 ## Paleta nueva, modo claro y modo oscuro (01/12/2026)
 
 ### Qué se agregó

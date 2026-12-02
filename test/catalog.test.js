@@ -196,21 +196,22 @@ describe("Catálogo técnico", () => {
   });
 
   describe("categorías vacías", () => {
-    it("el inicio y los chips solo muestran categorías con productos, salvo la elegida", async () => {
+    it("el inicio y la barra lateral solo muestran categorías con productos, salvo la elegida", async () => {
       await createProduct({ category: "teclados" });
 
       const home = await request.get("/").expect(200);
       expect(home.text).to.include('href="/products?category=teclados"');
       expect(home.text).to.not.include('href="/products?category=monitores"');
 
-      // En los chips Handlebars escapa el "=" del link: se buscan por el nombre de la categoría.
-      const chips = (text) => text.match(/<nav class="chips"[\s\S]*?<\/nav>/)[0];
+      // Handlebars escapa el "=" de los links: las categorías se buscan por su nombre.
+      const side = (text) => text.match(/<nav class="side-nav"[\s\S]*?<\/nav>/)[0];
       const list = await request.get("/products").expect(200);
-      expect(chips(list.text)).to.include("Teclados");
-      expect(chips(list.text)).to.not.include("Gabinetes");
+      expect(side(list.text)).to.include("Teclados");
+      expect(side(list.text)).to.not.include("Gabinetes");
 
+      // Una categoría vacía elegida por link se ve abierta, aunque no tenga productos.
       const empty = await request.get("/products?category=gabinetes").expect(200);
-      expect(empty.text).to.match(/chip--active[^>]*>[\s\S]*?Gabinetes/);
+      expect(side(empty.text)).to.match(/<details class="side-cat" open>[\s\S]*?Gabinetes/);
     });
   });
 

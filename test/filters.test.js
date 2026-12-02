@@ -7,6 +7,9 @@ import { createProduct, productData, request } from "./helpers.js";
 // Lo que se ve en la lista de productos (sin los chips ni los filtros).
 const titles = (html) => [...html.matchAll(/class="product-card__title"[^>]*>(?:<a[^>]*>)?([^<]+)</g)].map((m) => m[1].trim());
 const select = (html, name) => html.match(new RegExp(`<select id="f-${name}"[\\s\\S]*?</select>`))?.[0] ?? "";
+// Categoría abierta en la barra lateral (la elegida) y el texto de sus links, sin etiquetas.
+const openCategory = (html) => html.match(/<details class="side-cat" open>[\s\S]*?<\/details>/)?.[0] ?? "";
+const plain = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 const mice = () =>
   Promise.all([
@@ -69,13 +72,37 @@ describe("Filtros del catálogo", () => {
     it("cada opción muestra cuántos productos quedarían, sin contar su propio filtro", async () => {
       await mice();
       const page = await request.get("/products?category=mouse&brand=Razer").expect(200);
+      const side = plain(openCategory(page.text));
 
-      // Con Razer elegida, la marca sigue ofreciendo Logitech para cambiar de una a otra.
-      expect(select(page.text, "brand")).to.include("Razer (2)").and.include("Logitech (1)");
-      // Los demás filtros cuentan solo dentro de Razer.
-      expect(select(page.text, "sub")).to.include("Con cable (1)").and.include("Inalámbricos (1)");
-      // Las opciones sin productos no aparecen.
-      expect(select(page.text, "connection")).to.not.include("Multimodo");
+      // Con Razer elegida, la barra lateral sigue ofreciendo Logitech para cambiar de una a otra.
+      expect(side).to.include("Razer 2").and.include("Logitech 1");
+      // Los tipos cuentan solo dentro de Razer.
+      expect(side).to.include("Con cable 1").and.include("Inalámbricos 1");
+      // Tipo y marca ya no son selectores: están en la barra lateral.
+      expect(page.text).to.not.include('id="f-brand"').and.not.include('id="f-sub"');
+      // Los filtros de la ficha siguen como selectores, sin las opciones vacías.
+      expect(select(page.text, "connection")).to.include("Cable USB").and.not.include("Multimodo");
+    });
+
+    it("en la barra lateral, tocar un tipo o una marca elegidos los quita y conserva lo demás", async () => {
+      await mice();
+      const page = await request.get("/products?category=mouse&brand=Razer&sub=con-cable&sort=asc").expect(200);
+      const side = openCategory(page.text);
+      // Razer está marcada y su link la quita, conservando el tipo y el orden.
+      expect(side).to.match(/href="\/products\?category&#x3D;mouse&amp;sub&#x3D;con-cable&amp;sort&#x3D;asc"[^>]*aria-current="true">Razer/);
+      // Logitech cambia la marca sin perder el tipo.
+      expect(side).to.include("brand&#x3D;Logitech");
+      // La marca y el tipo elegidos viajan en el formulario de búsqueda.
+      expect(page.text).to.include('<input type="hidden" name="brand" value="Razer" />');
+      expect(page.text).to.include('<input type="hidden" name="sub" value="con-cable" />');
+    });
+
+    it("los conteos de la categoría elegida respetan la búsqueda", async () => {
+      await mice();
+      const page = await request.get("/products?category=mouse&q=cable").expect(200);
+      const side = plain(openCategory(page.text));
+      expect(side).to.include("Razer 1").and.include("Logitech 1");
+      expect(side).to.not.include("Inalámbricos");
     });
 
     it("muestra los filtros aplicados con un link para quitar cada uno", async () => {
@@ -92,10 +119,13 @@ describe("Filtros del catálogo", () => {
     it("cambiar de categoría quita los filtros de la anterior", async () => {
       await mice();
       const page = await request.get("/products?category=mouse&brand=Razer&connection=Bluetooth").expect(200);
-      const chips = page.text.match(/<nav class="chips"[\s\S]*?<\/nav>/)[0];
-      expect(chips).to.include("category&#x3D;teclados");
-      expect(chips).to.not.include("brand&#x3D;");
-      expect(chips).to.not.include("connection&#x3D;");
+      const keyboards = page.text.match(/href="([^"]*)"[^>]*>Ver todo Teclados/)[1];
+      expect(keyboards).to.include("category&#x3D;teclados");
+      expect(keyboards).to.not.include("brand&#x3D;");
+      expect(keyboards).to.not.include("connection&#x3D;");
+      // Las marcas de otra categoría también arrancan sin los filtros de esta.
+      const otherCategory = page.text.match(/<details class="side-cat"\s*>[\s\S]*?Teclados[\s\S]*?<\/details>/)[0];
+      expect(otherCategory).to.not.include("connection&#x3D;");
     });
 
     it("la paginación conserva los filtros", async () => {
