@@ -1,4 +1,7 @@
 // Catalogo inicial de la tienda: lo usan el seed (Atlas) y el modo de desarrollo en memoria.
+// Los periféricos de la tienda y, aparte, el catálogo de hardware (src/data/hardware.js).
+import hardware from "./hardware.js";
+
 const products = [
   {
     title: "Microfono Quasar GM200",
@@ -146,4 +149,4 @@ const products = [
   }
 ];
 
-export default products;
+export default [...products, ...hardware];

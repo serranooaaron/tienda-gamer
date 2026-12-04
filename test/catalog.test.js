@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { expect } from "chai";
 import Product from "../src/models/product.model.js";
 import { seedProducts } from "../src/data/seeders.js";
@@ -17,6 +18,19 @@ describe("Catálogo técnico", () => {
           expect(["text", "number", "boolean", "select"], `${key}.${field.key}`).to.include(field.type);
           if (field.type === "select") expect(field.options, `${key}.${field.key}`).to.not.be.empty;
         }
+      }
+    });
+
+    it("cada producto del catálogo inicial tiene su foto en la tienda y un código y título únicos", () => {
+      for (const product of sampleProducts) {
+        expect(product.thumbnail, product.code).to.match(/^\/image\/[\w./-]+$/);
+        expect(existsSync(new URL(`../public${product.thumbnail}`, import.meta.url)), product.thumbnail).to.equal(true);
+      }
+      expect(new Set(sampleProducts.map((product) => product.code)).size).to.equal(sampleProducts.length);
+      expect(new Set(sampleProducts.map((product) => product.title)).size).to.equal(sampleProducts.length);
+      // Tres productos o más en cada categoría del catálogo.
+      for (const category of Object.keys(CATEGORIES)) {
+        expect(sampleProducts.filter((product) => product.category === category).length, category).to.be.at.least(3);
       }
     });
 

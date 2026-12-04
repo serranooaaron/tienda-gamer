@@ -684,6 +684,9 @@ h1, h2 { text-wrap: balance; }
   background: radial-gradient(circle at 50% 40%, var(--photo-1), var(--photo-2));
 }
 .product-card__media img { max-height: 100%; object-fit: contain; transition: transform 0.3s ease; }
+/* Fotos con fondo blanco (JPEG): el blanco se funde con el marco, que es claro en los dos temas.
+   Las fotos con fondo transparente se ven igual. */
+.product-card__media img, .detail__media img, .cart-item__media img, .hero__showcase img { mix-blend-mode: multiply; }
 .product-card:hover .product-card__media img { transform: scale(1.05); }
 .product-card__flag {
   position: absolute;
