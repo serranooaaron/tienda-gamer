@@ -28,6 +28,22 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Ayuda sin error al cargar (04/12/2026)
+
+### Qué cambió
+
+`openFromHash` en `public/js/faq.js` busca la pregunta del enlace (`/ayuda#garantia`) solo si la dirección tiene `#`.
+
+### Por qué
+
+Con `location.hash && document.getElementById(...)`, una dirección sin `#` dejaba `target` en un texto vacío, y `""?.matches(...)` falla: `?.` solo frena ante `null` o `undefined`. Cada visita a `/ayuda` tiraba un error en la consola. La página seguía andando porque el error cortaba el script después de armar el buscador, pero un error así tapa los que sí importan.
+
+### Tests
+
+`e2e/ayuda.spec.js` (escritorio y celular): `/ayuda` carga sin errores de JavaScript y sin preguntas abiertas, y `/ayuda#stock-reservado` abre esa pregunta. Con el código anterior falla con el mismo error.
+
+---
+
 ## Catálogo de hardware: 42 productos con foto y ficha (04/12/2026)
 
 ### Qué se agregó
