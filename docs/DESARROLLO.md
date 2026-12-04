@@ -28,6 +28,24 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Mongoose 9.12.3: operadores internos rechazados por sanitizeFilter (04/12/2026)
+
+### Qué cambió
+
+- `mongoose` pasó de 9.11.4 a 9.12.3, fijada en `package.json`. Con ella se actualizaron el driver `mongodb` (7.7.0 → 7.8.0) y `sift` (17.1.3 → 17.1.4).
+
+### Por qué
+
+- Dos avisos de severidad alta para Mongoose 9.0.0 a 9.12.1: [GHSA-25v4-hrwm-qj9f](https://github.com/advisories/GHSA-25v4-hrwm-qj9f) (operadores internos de MongoDB en la raíz de un filtro, como `$_internalSchemaXor`, pasaban `sanitizeFilter`) y [GHSA-xfcm-rmv3-crmq](https://github.com/advisories/GHSA-xfcm-rmv3-crmq) (`sanitizeProjection` dejaba incluir campos con `select: false`).
+- La tienda se protege de la inyección NoSQL con `mongoose.set("sanitizeFilter", true)` en `src/app.js`, así que el primero apuntaba justo a esa defensa. Las entradas además se convierten a texto antes de llegar a un filtro, pero la protección no puede depender de una sola capa.
+- Se eligió 9.12.3 y no 9.13.x: corrige los dos avisos sin cambiar de versión menor, y tenía 14 días publicada (las versiones de menos de una semana se evitan). La auditoría de producción queda en 0.
+
+### Tests
+
+`test/security.test.js`: un filtro con `$_internalSchemaXor` o `$where` en la raíz se rechaza con "not allowed with sanitizeFilter", además del test que ya había sobre operadores dentro de un campo.
+
+---
+
 ## Avisos sin apilarse y sin aviso de tema (02/12/2026)
 
 ### Qué cambió

@@ -50,4 +50,13 @@ describe("Cabeceras de seguridad y salud", () => {
     expect(result).to.be.oneOf([null, "CastError"]);
     expect(mongoose.get("sanitizeFilter")).to.equal(true);
   });
+
+  it("los operadores internos de MongoDB en la raíz de un filtro se rechazan (GHSA-25v4-hrwm-qj9f)", async () => {
+    await loginAs();
+    // Hasta Mongoose 9.12.1 este operador pasaba sanitizeFilter y devolvía documentos.
+    const result = await User.findOne({ $_internalSchemaXor: [{}] }).then((user) => (user ? "devolvió un usuario" : null), (error) => error.message);
+    expect(result).to.include("not allowed with sanitizeFilter");
+    const where = await User.findOne({ $where: "true" }).then((user) => (user ? "devolvió un usuario" : null), (error) => error.message);
+    expect(where).to.include("not allowed with sanitizeFilter");
+  });
 });
