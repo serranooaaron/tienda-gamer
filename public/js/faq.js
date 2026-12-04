@@ -32,7 +32,8 @@ document.querySelector("[data-faq-clear]")?.addEventListener("click", () => {
 
 // Enlace directo a una pregunta (/ayuda#garantia): se abre y se lleva a la vista.
 const openFromHash = () => {
-  const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  // Sin "#" en la dirección no hay nada que abrir (con && quedaba un texto vacío y .matches fallaba).
+  const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
   if (target?.matches("[data-faq-item]")) {
     target.open = true;
     target.querySelector("summary").focus();
