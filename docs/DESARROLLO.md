@@ -28,6 +28,41 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Catálogo de hardware: 42 productos con foto y ficha (04/12/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| 42 productos | `src/data/hardware.js` | Tres por categoría, con todos los tipos cubiertos (sockets AMD e Intel, DDR3/4/5, SSD M.2 y SATA, disco rígido, fuentes modulares, semi y no modulares, etc.) |
+| Fotos | `public/image/productos/` | La foto oficial de cada producto, tomada de la página del fabricante; 2,7 MB en total |
+| Catálogo inicial | `src/data/products.js` | Suma el hardware a los periféricos que ya estaban; lo usan el seed y el modo de desarrollo |
+| Fotos sobre el marco | `public/css/styles.css` | `mix-blend-mode: multiply` en las fotos de tarjeta, detalle, carrito e inicio |
+
+### Cómo se armó
+
+1. Se eligieron modelos que se venden en Argentina, con marcas de la lista de cada categoría, sin repetir los del JSON de ejemplo (`docs/catalogo-ejemplo.json`), para que los títulos no choquen si se importa.
+2. La foto sale de la página oficial de cada marca: de los datos del producto (JSON-LD) o de la galería, pidiendo una versión de hasta 800 px cuando el servidor lo permite. Las que venían de 1 a 8 MB se achicaron a 800 px sobre fondo blanco (JPEG). No se usaron tiendas que bloquean el acceso automático ni páginas que piden verificar que uno es humano.
+3. Cuando la foto no correspondía al producto, se cambió el modelo o la foto. Por ejemplo, la foto del disco Seagate decía 24 TB y se usó un WD Blue de 2 TB; la del NV3 dice 500 GB y se cargó el de 500 GB.
+4. La ficha lleva solo los datos confirmados en la página del fabricante. Un dato sin confirmar queda vacío: la ficha no muestra la fila y los filtros no lo cuentan (ver "Por qué").
+
+### Por qué
+
+- **Vacío, no "N/A":** un "N/A" en un campo numérico o de lista cerrada haría que el servidor rechace la ficha, y en un filtro aparecería como una opción más. Vacío es "no informado".
+- **Fotos en el repositorio:** Render borra los archivos subidos en cada deploy; lo que está en `public/image` viaja con el código. Enlazar la foto del fabricante dependería de un servidor ajeno que puede cambiarla o bloquearla.
+- **El blanco se funde con el marco:** el marco de las fotos es claro en los dos temas, así que con `multiply` el fondo blanco de un JPEG desaparece sobre él y no se ve un recuadro. Las fotos con fondo transparente se ven igual.
+- **Precios de referencia:** son aproximados, en pesos, para que el catálogo se vea completo; se revisan desde el panel antes de vender.
+
+### Cómo llega a producción
+
+`npm run seed` carga el catálogo inicial en Atlas por código: agrega los productos que no existen y en los que ya existen solo completa marca, tipo, modelo, garantía y ficha. No borra nada ni pisa precio, stock o estado.
+
+### Tests
+
+`test/catalog.test.js`: cada producto del catálogo inicial cumple la ficha de su categoría, tiene su foto en `public/image`, código y título únicos, y hay tres productos o más por categoría.
+
+---
+
 ## Mongoose 9.12.3: operadores internos rechazados por sanitizeFilter (04/12/2026)
 
 ### Qué cambió
