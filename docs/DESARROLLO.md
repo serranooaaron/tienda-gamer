@@ -28,6 +28,49 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Historial de precios y cuotas sin interés (09/12/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| `priceHistory` | `src/models/product.model.js` | Cada precio del producto con la fecha desde la que rige; el último es el actual. Hasta 60 entradas |
+| Reglas del historial | `src/utils/priceHistory.js` | `priceChangeUpdate` (qué agregar cuando cambia el precio), `priceDrop` (la baja que se puede anunciar) y `priceChart` (el gráfico de 90 días) |
+| Registro de cambios | `products.route.js`, `catalogImport.js`, `seeders.js` | Alta, edición desde el panel, importación por JSON y seed escriben el historial |
+| Chip "Bajó de precio" | `partials/productCard.handlebars`, `productDetail.handlebars` | Precio anterior tachado y porcentaje, en tarjetas y detalle |
+| Gráfico de 90 días | `productDetail.handlebars` | SVG escalonado hecho en el servidor, con el más alto, el más bajo y la lista de cambios |
+| Ajustes de pago | `src/models/setting.model.js`, `src/services/settings.service.js`, `src/routes/settings.route.js` | Cuotas sin interés (activas o no, 3, 6 o 12) que el administrador cambia desde el panel |
+| Formulario de cuotas | `admin.handlebars`, `public/js/admin.js` | Activar, elegir la cantidad y guardar |
+| Formas de pago | `productDetail.handlebars` | "Pagá con Mercado Pago: tarjeta, débito o dinero en cuenta" y, si están activas, las cuotas con el valor de cada una |
+
+### Cómo funciona
+
+1. **Registro:** al crear un producto se guarda su precio desde hoy. Al editarlo, si el precio es distinto, se agrega una entrada con la fecha de hoy (`$push` con `$slice: -60`). Si el producto se cargó antes de que existiera el historial, primero se guarda su precio viejo con fecha `updatedAt`. Lo que mande el panel en `priceHistory` se ignora: el historial lo escribe solo el servidor.
+2. **Baja que se anuncia** (`priceDrop`): se compara el precio actual con el inmediatamente anterior. Se muestra solo si ese precio anterior rigió 7 días o más, la baja fue en los últimos 30 días y el descuento es de al menos 1 %. Si el último precio del historial no coincide con el precio del producto, no se muestra nada.
+3. **Gráfico** (`priceChart`): toma los precios que rigieron en los últimos 90 días (o desde que se cargó el producto, si es más nuevo) y arma un camino de escalones en un `viewBox` de 600 × 180. Deja un margen debajo del precio más bajo para que su tramo no se confunda con el piso. Sin cambios en el período no dibuja nada: dice que el precio no cambió en 90 días (si se sabe) o que todavía no hay cambios registrados.
+4. **Cuotas:** las vistas leen los ajustes en cada página, con una copia en memoria de 30 segundos que se renueva al guardar desde el panel. Activas, cada tarjeta dice "6 cuotas sin interés de $X" y el detalle lo destaca. Al pagar, la preferencia de Mercado Pago lleva `payment_methods.installments` con ese máximo.
+
+### Por qué
+
+- **Honestidad del "antes":** un precio tachado que nunca se cobró es engañoso. Exigir una semana al precio anterior evita subir y bajar en el día para mostrar un descuento.
+- **Límite conocido de la regla:** subir el precio durante una semana y después "bajarlo" igual mostraría el chip. La regla europea (precio más bajo de los 30 días anteriores) lo evitaría; se puede adoptar más adelante cambiando solo `priceDrop`.
+- **Fecha de un producto viejo:** sin historial no se sabe desde cuándo rige su precio. `updatedAt` es la fecha más tardía posible, así que puede acortar cuánto duró un precio, nunca alargarlo. Con eso el chip nunca aparece de más.
+- **El historial dentro del producto:** se lee junto con el producto (tarjetas y detalle) sin otra consulta, y con 60 entradas el documento no crece sin límite. Una colección aparte convendría solo con miles de cambios por producto.
+- **Gráfico en el servidor:** un SVG de pocas líneas, sin librería y compatible con la política de contenido (`script-src 'self'`). Al estirarse a lo ancho se deforma, así que la línea y el punto usan `vector-effect: non-scaling-stroke`, y el punto es un trazo de largo cero con punta redonda.
+- **Cuotas apagadas de fábrica:** que sean sin interés lo define la cuenta de Mercado Pago. La tienda solo las anuncia y limita la cantidad; el panel lo advierte.
+
+### Tests
+
+`test/prices.test.js` (23 tests):
+- la regla de la baja con sus bordes (7 días justos, 30 días justos, subidas, menos de 1 %, dos bajas seguidas, historial desincronizado);
+- el registro desde el panel, la importación y un producto viejo;
+- que el historial no se pueda mandar desde afuera y que solo el administrador cambie precios;
+- el gráfico (sin cambios, estable conocido, escalones, producto nuevo);
+- el chip y el gráfico en las páginas;
+- las cuotas: solo el administrador, datos inválidos y operadores rechazados, visibles al activarlas y el límite en la preferencia de Mercado Pago.
+
+---
+
 ## Ayuda sin error al cargar (04/12/2026)
 
 ### Qué cambió

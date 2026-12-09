@@ -6,6 +6,7 @@
 //    de vuelta o el cuerpo del aviso no se usa.
 // 3. expireStaleOrders: las órdenes que nadie pagó vencen y devuelven el stock.
 import mongoose from "mongoose";
+import { getPaymentSettings } from "./settings.service.js";
 import Order from "../models/order.model.js";
 import Product from "../models/product.model.js";
 import { PaymentError, mercadoPago } from "./mercadoPago.js";
@@ -58,6 +59,8 @@ export const startPayment = async ({ orderId, userId, baseUrl }) => {
   const returnUrl = `${site}/orders/${order._id}/pago`;
   const secure = site.startsWith("https://");
   const expiresAt = new Date(new Date(order.createdAt).getTime() + ORDER_TTL_MINUTES * 60 * 1000);
+  // Con cuotas sin interés activas, Mercado Pago no ofrece más cuotas que las anunciadas.
+  const { installments } = await getPaymentSettings();
   const preference = await mercadoPago.createPreference({
     items: order.items.map((item) => ({
       id: item.product.toString(),
@@ -69,6 +72,7 @@ export const startPayment = async ({ orderId, userId, baseUrl }) => {
     external_reference: order._id.toString(),
     statement_descriptor: "TIENDA GAMER",
     back_urls: { success: returnUrl, pending: returnUrl, failure: returnUrl },
+    ...(installments.enabled ? { payment_methods: { installments: installments.max } } : {}),
     expires: true,
     expiration_date_from: new Date(order.createdAt).toISOString(),
     expiration_date_to: expiresAt.toISOString(),

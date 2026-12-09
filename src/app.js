@@ -7,6 +7,7 @@ import ordersRouter from "./routes/orders.route.js";
 import sessionsRouter from "./routes/sessions.route.js";
 import paymentsRouter from "./routes/payments.route.js";
 import assistantRouter from "./routes/assistant.route.js";
+import settingsRouter from "./routes/settings.route.js";
 import { engine } from "express-handlebars";
 import viewsRouter from "./routes/views.route.js";
 import { attachUser } from "./middlewares/auth.middleware.js";
@@ -54,6 +55,8 @@ app.use("/api/orders", ordersRouter);
 app.use("/api/payments", paymentsRouter);
 // Asistente de compra: respuestas de la ayuda y búsqueda guiada de productos.
 app.use("/api/assistant", assistantRouter);
+// Ajustes de la tienda que cambia el administrador (por ahora, las cuotas sin interés).
+app.use("/api/settings", settingsRouter);
 app.use("/", viewsRouter);
 
 app.use((req, res) => {

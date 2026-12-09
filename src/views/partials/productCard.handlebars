@@ -16,7 +16,19 @@
     {{/if}}
   </div>
   <div class="product-card__footer">
-    <strong class="product-card__price">{{money price}}</strong>
+    <div class="product-card__pricing">
+      {{#with (priceDrop this) as |drop|}}
+        <p class="price-drop">
+          <span class="price-drop__chip">Bajó de precio</span>
+          <s class="price-drop__before"><span class="sr-only">Antes </span>{{money drop.previousPrice}}</s>
+          <span class="price-drop__percent">−{{drop.percent}} %</span>
+        </p>
+      {{/with}}
+      <strong class="product-card__price">{{money price}}</strong>
+      {{#if @root.payments.installments.enabled}}
+        <span class="product-card__installments">{{@root.payments.installments.max}} cuotas sin interés de {{money (installment price @root.payments.installments.max)}}</span>
+      {{/if}}
+    </div>
     <button class="btn btn--primary product-card__add" type="button" data-add-to-cart="{{_id}}" {{#if (eq stock 0)}}disabled{{/if}}
       aria-label="{{#if (eq stock 0)}}Agotado: {{title}}{{else}}Agregar al carrito: {{title}}{{/if}}">
       <span aria-hidden="true">🛒</span> {{#if (eq stock 0)}}Agotado{{else}}<span>Agregar<span class="product-card__add-extra"> al carrito</span></span>{{/if}}

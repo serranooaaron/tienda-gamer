@@ -5,6 +5,7 @@
 import mongoose from "mongoose";
 import Product from "../models/product.model.js";
 import { ProductInputError, applyCatalogRules, pickProductFields } from "../utils/productInput.js";
+import { priceChangeUpdate, priceEntry } from "../utils/priceHistory.js";
 
 export const IMPORT_MAX_ROWS = 200;
 
@@ -106,7 +107,7 @@ const planRow = async (item, { byCode, titleOwner, seenCodes, seenTitles }) => {
 
     if (!current) return { ...base, action: "create", data };
     const changes = COMPARED_FIELDS.filter((field) => field in data && !same(data[field], current[field]));
-    return { ...base, action: changes.length ? "update" : "unchanged", changes, data };
+    return { ...base, action: changes.length ? "update" : "unchanged", changes, data, current };
   } catch (error) {
     if (!(error instanceof ProductInputError)) throw error;
     return { ...base, action: "error", error: error.message };
@@ -116,7 +117,7 @@ const planRow = async (item, { byCode, titleOwner, seenCodes, seenTitles }) => {
 // Lo que se muestra en la vista previa: sin los datos completos de cada fila.
 export const previewOf = ({ summary, items }) => ({
   summary,
-  items: items.map(({ data, ...item }) => item),
+  items: items.map(({ data, current, ...item }) => item),
 });
 
 export const applyImport = async (rows) => {
@@ -124,9 +125,14 @@ export const applyImport = async (rows) => {
   if (plan.summary.error) {
     throw new ProductInputError(`Hay ${plan.summary.error} ${plan.summary.error === 1 ? "fila" : "filas"} con errores: corrige el archivo y vuelve a cargarlo`);
   }
+  const now = new Date();
   const operations = plan.items.flatMap((item) => {
-    if (item.action === "create") return [{ insertOne: { document: item.data } }];
-    if (item.action === "update") return [{ updateOne: { filter: { code: item.code }, update: { $set: item.data } } }];
+    if (item.action === "create") return [{ insertOne: { document: { ...item.data, priceHistory: [priceEntry(item.data.price, now)] } } }];
+    if (item.action === "update") {
+      // Un precio distinto en el archivo queda en el historial, como al editarlo en el panel.
+      const priceChange = item.changes.includes("price") ? priceChangeUpdate(item.current, item.data.price, now) : null;
+      return [{ updateOne: { filter: { code: item.code }, update: { $set: item.data, ...priceChange } } }];
+    }
     return [];
   });
   if (operations.length) await Product.bulkWrite(operations, { ordered: true });

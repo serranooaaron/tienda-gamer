@@ -1,9 +1,16 @@
 import { CATEGORIES, subcategoryLabel } from "../../public/js/catalogSchema.js";
+import { priceDrop } from "./priceHistory.js";
 // Helpers disponibles en todas las vistas de Handlebars.
 const moneyFormatter = new Intl.NumberFormat("es-AR", {
   style: "currency",
   currency: "ARS",
   maximumFractionDigits: 0
+});
+
+const shortDateFormatter = new Intl.DateTimeFormat("es-AR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "America/Argentina/Buenos_Aires"
 });
 
 const dateFormatter = new Intl.DateTimeFormat("es-AR", {
@@ -25,6 +32,12 @@ export default {
   startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
   money: (value) => moneyFormatter.format(Number(value) || 0),
   multiply: (a, b) => Number(a) * Number(b),
+  // Valor de cada cuota: el precio dividido en partes iguales.
+  installment: (price, count) => Number(price) / Number(count),
+  // "12 nov": fechas cortas para el historial de precios.
+  shortDate: (value) => shortDateFormatter.format(new Date(value)),
+  // Baja de precio real de un producto (ver src/utils/priceHistory.js), o nada.
+  priceDrop: (product) => priceDrop(product),
   dateTime: (value) => dateFormatter.format(new Date(value)),
   isoDate: (value) => new Date(value).toISOString(),
   categoryLabel: (value) => CATEGORY_LABELS[value] || value,

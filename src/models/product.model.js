@@ -60,6 +60,13 @@ const productSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // Historial de precios: cada precio con la fecha desde la que rige; el último es el actual.
+  // Lo escriben el alta, la edición, la importación y el seed (src/utils/priceHistory.js).
+  // Los productos cargados antes no lo tienen: se arma con el primer cambio de precio.
+  priceHistory: {
+    type: [{ _id: false, price: { type: Number, required: true, min: 0 }, from: { type: Date, required: true } }],
+    default: undefined
+  },
   // Visitas a la página del producto: una por visitante cada 24 horas, sin contar administradores.
   views: {
     type: Number,

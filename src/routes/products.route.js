@@ -6,6 +6,7 @@ import { escapeRegex } from "../utils/regex.js";
 import { uploadProductImage } from "../utils/uploader.js";
 import { ProductInputError, applyCatalogRules, pickProductFields } from "../utils/productInput.js";
 import { applyImport, planImport, previewOf } from "../services/catalogImport.js";
+import { priceChangeUpdate, priceEntry } from "../utils/priceHistory.js";
 
 const productsRouter = express.Router();
 
@@ -89,7 +90,9 @@ productsRouter.post("/import", requireAdmin, async (req, res) => {
 
 productsRouter.post("/", requireAdmin, async (req, res) => {
   try {
-    const product = await Product.create(applyCatalogRules(pickProductFields(req.body)));
+    const data = applyCatalogRules(pickProductFields(req.body));
+    // El historial lo arma el servidor: el precio inicial rige desde hoy.
+    const product = await Product.create({ ...data, priceHistory: data.price === undefined ? undefined : [priceEntry(data.price)] });
     if (product.featured) await keepOnlyFeatured(product._id);
     res.status(201).json({ status: "success", payload: product });
   } catch (error) {
@@ -193,11 +196,13 @@ productsRouter.put("/:pid", requireAdmin, async (req, res) => {
     if (!Object.keys(updateData).length) {
       return res.status(400).json({ status: "error", message: "No hay datos para actualizar" });
     }
-    const current = await Product.findById(pid).select("category subcategory brand specs").lean();
+    const current = await Product.findById(pid).select("category subcategory brand specs price priceHistory createdAt updatedAt").lean();
     if (!current) return res.status(404).json({ status: "error", message: "Producto no encontrado" });
     applyCatalogRules(updateData, current);
 
-    const updatedProduct = await Product.findByIdAndUpdate(pid, { $set: updateData }, {
+    // Si cambia el precio, queda registrado con la fecha de hoy.
+    const priceChange = priceChangeUpdate(current, updateData.price);
+    const updatedProduct = await Product.findByIdAndUpdate(pid, { $set: updateData, ...priceChange }, {
       returnDocument: "after",
       runValidators: true,
     });

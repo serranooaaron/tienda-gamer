@@ -755,6 +755,47 @@ h1, h2 { text-wrap: balance; }
 .detail__description { color: var(--text-soft); max-width: 60ch; }
 .detail__buy { display: flex; flex-wrap: wrap; gap: 12px; width: 100%; margin-top: 6px; }
 .detail__add { flex: 1; min-width: 200px; padding: 14px 20px; font-size: 1rem; }
+/* ===================== Precios: baja real, cuotas e historial ===================== */
+/* "Bajó de precio": solo aparece si el precio anterior rigió una semana o más (src/utils/priceHistory.js). */
+.product-card__pricing { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.price-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 0.8rem; }
+.price-drop__chip {
+  padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 800;
+  background: linear-gradient(135deg, var(--accent-strong), var(--accent-strong-2)); color: var(--on-accent);
+}
+.price-drop__before { color: var(--muted); }
+.price-drop__percent { color: var(--accent-2); font-weight: 800; }
+.price-drop--detail { font-size: 0.95rem; }
+.product-card__installments { color: var(--text-soft); font-size: 0.78rem; overflow-wrap: anywhere; }
+
+.pay-box { display: grid; gap: 4px; width: 100%; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.pay-box p { margin: 0; }
+.pay-box__installments { color: var(--text); }
+.pay-box__installments strong { color: var(--accent-2); }
+.pay-box__methods { color: var(--text-soft); font-size: 0.9rem; }
+.pay-box__note { color: var(--muted); font-size: 0.8rem; }
+
+.pay-settings { display: grid; gap: 10px; margin-bottom: 24px; padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.pay-settings__title { font-size: 1rem; }
+.pay-settings__form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.pay-settings .field__hint { margin: 0; }
+.price-history { margin-top: 40px; padding: 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.price-history__title { font-size: 1.1rem; margin-bottom: 12px; }
+.price-history__note { margin: 0; color: var(--text-soft); }
+.price-chart { margin: 0; }
+.price-chart__svg { display: block; width: 100%; height: 180px; overflow: visible; }
+.price-chart__area { fill: var(--accent-soft); stroke: none; }
+.price-chart__line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.price-chart__dot { fill: none; stroke: var(--accent); stroke-width: 12; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.price-chart__legend { display: grid; gap: 4px; margin-top: 8px; color: var(--muted); font-size: 0.82rem; }
+.price-chart__dates { display: flex; justify-content: space-between; gap: 12px; }
+.price-chart__legend strong { color: var(--text); }
+.price-history__changes { margin-top: 12px; }
+.price-history__changes summary { min-height: 36px; display: inline-flex; align-items: center; cursor: pointer; color: var(--accent); font-weight: 700; }
+.price-history__changes ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.price-history__changes li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); color: var(--text-soft); }
+.price-history__changes li strong { color: var(--text); }
+
 /* Ficha técnica: secciones en columnas que se acomodan al ancho; cada fila etiqueta y valor. */
 .specs__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
 .specs__group { padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }

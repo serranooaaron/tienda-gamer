@@ -23,6 +23,8 @@ import { clearInterests, readInterests, recordInterest, topInterest } from "../u
 import { catalogFacets, filtersToMatch, readCatalogFilters } from "../utils/catalogFilters.js";
 import { SALES_PERIODS, SALES_STATUSES, readSalesFilters, salesReport } from "../services/sales.service.js";
 import { methodLabel } from "../utils/paymentMethods.js";
+import { INSTALLMENT_OPTIONS, getPaymentSettings } from "../services/settings.service.js";
+import { priceChart, priceDrop } from "../utils/priceHistory.js";
 
 const categoryLabel = (value) => CATEGORY_LABELS[value] || value;
 
@@ -39,6 +41,13 @@ viewsRouter.use(async (req, res, next) => {
     } catch {
       // Si falla el conteo, la pagina se muestra igual con el carrito en 0.
     }
+  }
+  // Formas de pago (cuotas sin interés) para precios, detalle y carrito. Si no se pueden leer,
+  // la tienda no promete cuotas.
+  try {
+    res.locals.payments = await getPaymentSettings();
+  } catch {
+    res.locals.payments = { installments: { enabled: false, max: 3 } };
   }
   next();
 });
@@ -345,7 +354,15 @@ viewsRouter.get("/products/:pid", async (req, res) => {
 
     // Ficha técnica en secciones, solo con los datos cargados.
     const specs = specSheet(product.category, product.specs);
-    return res.render("productDetail", { title: product.title, product, related, specs });
+    const now = new Date();
+    return res.render("productDetail", {
+      title: product.title,
+      product,
+      related,
+      specs,
+      drop: priceDrop(product, now),
+      chart: priceChart(product, now),
+    });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar este producto");
   }
@@ -641,6 +658,7 @@ viewsRouter.get("/admin", requireAdmin, async (req, res) => {
 
     return res.render("admin", {
       title: "Administrar productos",
+      installmentOptions: INSTALLMENT_OPTIONS.map((value) => ({ value, selected: value === res.locals.payments.installments.max })),
       products,
       q,
       stats: stats[0] || { total: 0, paused: 0, outOfStock: 0, units: 0, views: 0 },
