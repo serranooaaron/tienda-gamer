@@ -28,6 +28,72 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Inicio nuevo, pie de página y botón de arrepentimiento (09/12/2026)
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Destacado que rota | `src/views/index.handlebars`, `public/js/home.js` | Los cinco destacados pasan cada 6 s en la imagen grande, con puntos y botón Pausar |
+| Cinta de destacados | `index.handlebars`, `partials/marqueeCard.handlebars` | Los mismos cinco pasan de derecha a izquierda |
+| Banner "Armá tu PC" | `src/data/homeBanners.js` | Fotos de una placa de video, un gabinete y un procesador; lleva a procesadores |
+| Categorías con filtro | `homeBanners.js`, ruta `/` | Carril de banners que reemplaza la grilla de íconos: cada uno lleva a su categoría y tipo (`/products?category=motherboards&sub=am5`) |
+| Aparición al hacer scroll | `home.js` (`data-reveal`) | Las secciones aparecen al entrar en pantalla |
+| Brillo del chip | `styles.css` (`chip-shine`) | Un brillo cruza "Bajó de precio" cada pocos segundos |
+| Franja de arriba | `layouts/main.handlebars` | Formas de pago y el link al botón de arrepentimiento, en todas las páginas menos el panel |
+| Pie de página | `partials/siteFooter.handlebars` | Columnas: el proyecto (GitHub y LinkedIn del autor), productos, ayuda y por qué comprar |
+| Volver arriba | `layouts/main.handlebars`, `public/js/app.js` | Botón que aparece después de bajar una pantalla |
+| Botón de arrepentimiento | `src/services/withdrawal.service.js`, `POST /api/orders/:oid/arrepentimiento`, `views/withdrawal.handlebars`, `public/js/withdrawal.js` | El cliente elige una compra y recibe un número de trámite en pantalla y por email |
+| Términos y garantía | `views/terms.handlebars`, `views/warranty.handlebars` | Páginas `/terminos` y `/garantia` |
+
+### Cómo funciona
+
+1. **Banners:**
+   - Una sola agregación agrupa los productos publicados por categoría y tipo. Por cada grupo cuenta los productos y toma la foto del más caro.
+   - Cada banner suma sus grupos. Si no tiene productos no se muestra: un banner no lleva a una página vacía.
+2. **Destacado y cinta:**
+   - Usan los cinco destacados de siempre (el elegido por el administrador y los más vistos).
+   - La rotación se frena con el mouse, el foco o al tocar. Se detiene del todo al elegir un punto o con Pausar.
+   - La cinta son dos copias de la lista que se desplazan juntas. La copia lleva `aria-hidden` y sus links `tabindex="-1"`: el lector de pantalla y el teclado recorren una sola lista.
+3. **Reducir movimiento:**
+   - Con `prefers-reduced-motion` el destacado no rota y la cinta queda quieta: se recorre deslizando y la copia se oculta.
+   - Las secciones no se animan y el chip no brilla.
+   - Sin JavaScript, todo se ve completo y quieto.
+4. **Arrepentimiento:**
+   - `requestWithdrawal` hace una actualización condicional: la compra tiene que ser propia, estar pendiente o pagada, no tener ya un trámite y ser de los últimos 30 días.
+   - Si la compra estaba pendiente, la cancela con `cancelOrder` (la misma cancelación condicional que devuelve el stock una sola vez). Si estaba pagada, queda marcada para el reintegro: se ve en el detalle de la compra y con una marca en el panel de ventas.
+   - Después envía el email con el número de trámite (`ARR-` y 8 caracteres). Si el email falla, el pedido igual queda registrado.
+
+### Por qué
+
+- **Banners en vez de íconos:** una foto real de la categoría dice más que un emoji. Llevar a un filtro concreto (AM5, DDR5, SSD M.2) acorta el camino a lo que la persona busca.
+- **El botón de arrepentimiento:**
+  - La Ley 24.240 (art. 34) da 10 días corridos desde la entrega o la compra para revocar. La Resolución 424/2020 pide un acceso visible desde el inicio y un número de trámite; por eso el link está en la franja de arriba y en el pie.
+  - No exige el email confirmado: es un derecho y no puede quedar detrás de un paso extra.
+  - La tienda no registra la fecha de entrega, así que acepta compras de los últimos 30 días: alcanza para una entrega tardía razonable sin rechazar pedidos válidos.
+- **Doble envío:** la condición "sin trámite previo" va en el mismo `findOneAndUpdate`. Dos envíos a la vez generan un solo trámite, y el segundo responde 409 con el número del primero.
+- **Redes del autor y no de la tienda:** la tienda no tiene cuentas propias y linkear perfiles inventados sería engañoso.
+- **Contenido honesto:** las páginas legales dicen que es una tienda de demostración y no prometen plazos ni servicios que no existen.
+
+### Tests
+
+- `test/withdrawal.test.js` (7 tests):
+  - página pública que pide ingresar;
+  - compra pendiente: se cancela, devuelve el stock y manda el email con el trámite;
+  - compra pagada: queda marcada y se ve en el detalle y en el panel;
+  - doble envío simultáneo: un solo trámite;
+  - compra ajena, cancelada, de 31 días (y la de 29 que sí se puede) e id inválido;
+  - motivo no textual, largo o con operadores;
+  - email que falla.
+- `test/home.test.js` (5 tests):
+  - cinco destacados con la copia oculta y sin foco;
+  - banners con filtro y sin la grilla vieja;
+  - franja y pie con sus links y las redes con `rel="noopener noreferrer"`;
+  - páginas legales;
+  - reglas de "reducir movimiento".
+
+---
+
 ## Historial de precios y cuotas sin interés (09/12/2026)
 
 ### Qué se agregó
