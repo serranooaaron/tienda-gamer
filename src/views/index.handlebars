@@ -3,41 +3,40 @@
     <div class="container hero__inner">
       <div class="hero__copy">
         <p class="eyebrow">Tienda gamer</p>
-        <h1 class="hero__title">Equipa tu setup con periféricos de <span>alto rendimiento</span></h1>
-        <p class="hero__text">Auriculares, mouse, teclados, micrófonos y webcams para jugar, streamear y crear contenido.</p>
+        <h1 class="hero__title">Armá y equipá tu PC con componentes de <span>alto rendimiento</span></h1>
+        <p class="hero__text">Procesadores, placas de video, memorias y periféricos con ficha técnica completa y precios con historial real.</p>
         <div class="hero__actions">
           <a class="btn btn--primary" href="/products">Ver catálogo</a>
           {{#unless user}}<a class="btn" href="/register">Crear cuenta</a>{{/unless}}
         </div>
       </div>
-      {{#if hero}}
-        <a class="hero__showcase" href="/products/{{hero._id}}">
-          <img src="{{hero.thumbnail}}" alt="{{hero.title}}" />
-          <span class="hero__showcase-tag">
-            <strong>{{hero.title}}</strong>
-            {{money hero.price}}
-          </span>
-        </a>
+      {{!-- Destacado que rota entre los cinco destacados (home.js). Sin JavaScript queda el primero. --}}
+      {{#if featured.length}}
+        <div class="showcase" data-showcase aria-roledescription="carrusel" aria-label="Productos destacados">
+          {{#each featured}}
+            <a class="hero__showcase showcase__slide" href="/products/{{_id}}" data-showcase-slide {{#unless @first}}hidden{{/unless}}
+              aria-roledescription="diapositiva" aria-label="{{inc @index}} de {{../featured.length}}: {{title}}">
+              <img src="{{thumbnail}}" alt="{{title}}" {{#unless @first}}loading="lazy"{{/unless}} />
+              <span class="hero__showcase-tag">
+                <strong>{{title}}</strong>
+                {{money price}}
+              </span>
+            </a>
+          {{/each}}
+          {{#if (gt featured.length 1)}}
+            <div class="showcase__controls" data-showcase-controls hidden>
+              <button class="showcase__pause" type="button" data-showcase-pause aria-pressed="false">Pausar</button>
+              <div class="showcase__dots">
+                {{#each featured}}
+                  <button class="showcase__dot" type="button" data-showcase-dot="{{@index}}" aria-label="Ver {{title}}" {{#if @first}}aria-current="true"{{/if}}></button>
+                {{/each}}
+              </div>
+            </div>
+          {{/if}}
+        </div>
       {{/if}}
     </div>
   </section>
-
-  {{#if categories.length}}
-    <section class="container section">
-      <div class="section__head">
-        <h2>Categorías</h2>
-      </div>
-      <div class="category-grid">
-        {{#each categories}}
-          <a class="category-card" href="/products?category={{value}}">
-            <span class="category-card__icon" aria-hidden="true">{{icon}}</span>
-            <strong>{{categoryLabel value}}</strong>
-            <span>{{count}} {{#if (eq count 1)}}producto{{else}}productos{{/if}}</span>
-          </a>
-        {{/each}}
-      </div>
-    </section>
-  {{/if}}
 
   {{#if forgotten}}
     <div class="container">
@@ -45,8 +44,71 @@
     </div>
   {{/if}}
 
+  {{!-- Cinta de destacados: pasa de derecha a izquierda. Se frena al pasar el mouse, al enfocarla o
+        al tocarla, tiene un botón para pausarla y no se mueve con "reducir movimiento". --}}
+  {{#if featured.length}}
+    <section class="container section marquee" aria-labelledby="marquee-title" data-reveal>
+      <div class="section__head">
+        <h2 id="marquee-title">Destacados</h2>
+        <button class="btn btn--ghost btn--sm marquee__pause" type="button" data-marquee-pause aria-pressed="false" hidden>Pausar la cinta</button>
+      </div>
+      <div class="marquee__viewport" data-marquee>
+        <ul class="marquee__track">
+          {{#each featured}}
+            <li class="marquee__item">{{> marqueeCard}}</li>
+          {{/each}}
+          {{!-- Copia para que la cinta no tenga corte: invisible para lectores de pantalla y teclado. --}}
+          {{#each featured}}
+            <li class="marquee__item marquee__item--copy" aria-hidden="true">{{> marqueeCard copy=true}}</li>
+          {{/each}}
+        </ul>
+      </div>
+    </section>
+  {{/if}}
+
+  {{#if promo.images.length}}
+    <section class="container section" data-reveal>
+      <a class="promo" href="{{promo.href}}">
+        <span class="promo__media" aria-hidden="true">
+          {{#each promo.images}}<img src="{{this}}" alt="" loading="lazy" />{{/each}}
+        </span>
+        <span class="promo__copy">
+          <span class="eyebrow">{{promo.eyebrow}}</span>
+          <strong class="promo__title">{{promo.title}}</strong>
+          <span class="promo__text">{{promo.text}}</span>
+          <span class="btn promo__cta">{{promo.cta.label}} →</span>
+        </span>
+      </a>
+    </section>
+  {{/if}}
+
+  {{#if banners.length}}
+    <section class="container section categories" aria-labelledby="categories-title" data-reveal>
+      <div class="section__head">
+        <h2 id="categories-title">Explorá nuestras <strong>categorías</strong></h2>
+        <div class="categories__arrows" data-categories-arrows hidden>
+          <button class="categories__arrow" type="button" data-categories-prev aria-label="Categorías anteriores">‹</button>
+          <button class="categories__arrow" type="button" data-categories-next aria-label="Más categorías">›</button>
+        </div>
+      </div>
+      <ul class="categories__track" data-categories-track>
+        {{#each banners}}
+          <li class="categories__item {{#if @first}}categories__item--wide{{/if}}">
+            <a class="category-banner" href="{{href}}">
+              <span class="category-banner__media">{{#if thumbnail}}<img src="{{thumbnail}}" alt="" loading="lazy" />{{/if}}</span>
+              <span class="category-banner__caption">
+                <span class="category-banner__label">{{label}}</span>
+                <span class="category-banner__count">{{count}} {{#if (eq count 1)}}producto{{else}}productos{{/if}}</span>
+              </span>
+            </a>
+          </li>
+        {{/each}}
+      </ul>
+    </section>
+  {{/if}}
+
   {{#if recommended}}
-    <section class="container section" id="recomendados" aria-labelledby="recommended-title">
+    <section class="container section" id="recomendados" aria-labelledby="recommended-title" data-reveal>
       <div class="section__head">
         <h2 id="recommended-title">Porque viste {{categoryLabel recommended.category}}</h2>
         <a class="btn btn--ghost btn--sm" href="/products?category={{recommended.category}}">Ver todo →</a>
@@ -61,23 +123,13 @@
     </section>
   {{/if}}
 
-  {{#if featured.length}}
-    <section class="container section">
-      <div class="section__head">
-        <h2>Destacados</h2>
-        <a class="btn btn--ghost btn--sm" href="/products">Ver todo →</a>
-      </div>
-      <div class="product-grid">
-        {{#each featured}}{{> productCard}}{{/each}}
-      </div>
-    </section>
-  {{/if}}
-
-  <section class="container section">
+  <section class="container section" data-reveal>
     <div class="perks">
-      <div><strong>🔒 Compra segura</strong><span>Tu carrito queda guardado en tu cuenta.</span></div>
-      <div><strong>⚡ Stock en tiempo real</strong><span>Ves cuántas unidades quedan antes de agregar.</span></div>
-      <div><strong>🎯 Filtros rápidos</strong><span>Busca por nombre, categoría o precio.</span></div>
+      <div><strong>💳 Pagá con Mercado Pago</strong><span>Tarjeta, débito o dinero en cuenta.</span></div>
+      <div><strong>📉 Precios con historial</strong><span>"Bajó de precio" solo cuando el precio anterior estuvo una semana.</span></div>
+      <div><strong>⚡ Stock al momento</strong><span>Ves cuántas unidades quedan antes de agregar.</span></div>
     </div>
   </section>
 </main>
+
+<script src="/js/home.js" type="module"></script>

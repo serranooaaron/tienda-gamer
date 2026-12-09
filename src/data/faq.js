@@ -102,6 +102,12 @@ export const buildFaq = () => [
         keywords: "garantia falla roto",
       },
       {
+        id: "arrepentimiento",
+        q: "¿Me puedo arrepentir de una compra?",
+        a: ["Sí: tenés 10 días corridos desde que recibís el producto o desde la compra, lo que ocurra después. Entrá al Botón de arrepentimiento (arriba de todo y en el pie de la página), elegí la compra y vas a ver el número de trámite. Si no estaba pagada se cancela en el acto; si estaba pagada, se gestiona el reintegro."],
+        keywords: "arrepentimiento arrepentirme devolver cancelar revocar reintegro 10 dias",
+      },
+      {
         id: "cancelaciones",
         q: "¿Qué pasa si se cancela o se reintegra un pago?",
         a: ["La compra pasa a \"cancelada\" y los productos vuelven al stock. En el detalle de la compra se explica el motivo."],

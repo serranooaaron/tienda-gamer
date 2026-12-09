@@ -1,0 +1,64 @@
+<main class="container legal">
+  <header class="page-head">
+    <p class="eyebrow">Tus derechos</p>
+    <h1>Botón de arrepentimiento</h1>
+    <p>Podés revocar una compra dentro de los 10 días corridos desde que recibiste el producto o desde la compra, lo que ocurra después (Ley 24.240 de Defensa del Consumidor, artículo 34). No tiene costo y no hace falta explicar el motivo.</p>
+  </header>
+
+  {{#if user}}
+    {{#if orders.length}}
+      <form class="withdrawal" data-withdrawal novalidate>
+        <fieldset class="withdrawal__orders">
+          <legend>¿Qué compra querés revocar?</legend>
+          {{#each orders}}
+            <label class="withdrawal__order">
+              <input type="radio" name="order" value="{{_id}}" {{#if @first}}checked{{/if}} />
+              <span>
+                <strong>{{code}}</strong>
+                <small>{{dateTime createdAt}} · {{money total}} · {{#if (eq status "pagada")}}Pagada{{else}}Pendiente de pago{{/if}}</small>
+              </span>
+            </label>
+          {{/each}}
+        </fieldset>
+        <div class="field">
+          <label for="withdrawal-reason">Motivo <span class="field__hint">(opcional)</span></label>
+          <textarea class="input" id="withdrawal-reason" name="reason" rows="3" maxlength="{{reasonMax}}"></textarea>
+        </div>
+        <p class="form-error" data-withdrawal-error role="alert" hidden></p>
+        <button class="btn btn--primary" type="submit">Pedir el arrepentimiento</button>
+      </form>
+      <div class="notice notice--ok" data-withdrawal-done role="status" tabindex="-1" hidden></div>
+    {{else}}
+      <p class="notice">No tenés compras de los últimos {{windowDays}} días para revocar.</p>
+    {{/if}}
+
+    {{#if done.length}}
+      <section class="legal__section" aria-labelledby="withdrawal-done-title">
+        <h2 id="withdrawal-done-title">Tus pedidos</h2>
+        <ul class="withdrawal__done">
+          {{#each done}}
+            <li><a href="/orders/{{_id}}">{{code}}</a> · trámite <strong>{{withdrawal.code}}</strong> · {{dateTime withdrawal.requestedAt}}</li>
+          {{/each}}
+        </ul>
+      </section>
+    {{/if}}
+  {{else}}
+    <div class="notice withdrawal__login">
+      <p>Ingresá a tu cuenta para elegir la compra que querés revocar.</p>
+      <a class="btn btn--primary" href="/login?next=/arrepentimiento">Ingresar</a>
+    </div>
+  {{/if}}
+
+  <section class="legal__section" aria-labelledby="withdrawal-next-title">
+    <h2 id="withdrawal-next-title">Qué pasa después</h2>
+    <ul>
+      <li>Al enviarlo ves el número de trámite en pantalla y te llega por email.</li>
+      <li>Si la compra todavía no estaba pagada, se cancela en el acto y los productos vuelven al stock.</li>
+      <li>Si estaba pagada, gestionamos el reintegro por el mismo medio de pago, a través de Mercado Pago, y te escribimos con los pasos para devolver el producto. La devolución no tiene costo para vos.</li>
+    </ul>
+    <p class="field__hint">La tienda no registra la fecha de entrega, así que acepta pedidos de compras de los últimos {{windowDays}} días.</p>
+    <p class="field__hint">Tienda de demostración: los pagos son de prueba y no se realizan envíos reales.</p>
+  </section>
+</main>
+
+<script src="/js/withdrawal.js" type="module"></script>

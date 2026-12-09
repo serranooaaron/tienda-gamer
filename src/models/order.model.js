@@ -33,8 +33,17 @@ const orderSchema = new mongoose.Schema({
   // Por qué y cuándo se canceló: "vencida" (nadie la pagó a tiempo) o el estado del pago
   // que la deshizo ("pago refunded", "pago cancelled"...).
   cancelReason: { type: String, default: null },
-  cancelledAt: { type: Date, default: null }
+  cancelledAt: { type: Date, default: null },
+  // Botón de arrepentimiento: número de trámite, cuándo se pidió y el motivo (opcional).
+  withdrawal: {
+    code: { type: String, default: null },
+    requestedAt: { type: Date, default: null },
+    reason: { type: String, default: null, maxLength: 500 }
+  }
 }, { timestamps: true });
+
+// Un número de trámite no se repite (solo cuenta en las compras que lo tienen).
+orderSchema.index({ "withdrawal.code": 1 }, { unique: true, partialFilterExpression: { "withdrawal.code": { $type: "string" } } });
 
 // "Mis compras": las órdenes de un usuario, de la más nueva a la más vieja.
 orderSchema.index({ user: 1, createdAt: -1 });

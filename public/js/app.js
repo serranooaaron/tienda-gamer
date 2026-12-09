@@ -195,3 +195,17 @@ document.addEventListener("click", (event) => {
   const menu = document.querySelector(".user-menu[open]");
   if (menu && !menu.contains(event.target)) menu.removeAttribute("open");
 });
+
+// Volver arriba: aparece después de bajar una pantalla y lleva al principio sin animación si se
+// pidió reducir el movimiento. El foco pasa al contenido para seguir con el teclado desde arriba.
+const backToTop = document.querySelector("[data-back-to-top]");
+if (backToTop) {
+  const paintBackToTop = () => { backToTop.hidden = window.scrollY < window.innerHeight; };
+  addEventListener("scroll", paintBackToTop, { passive: true });
+  paintBackToTop();
+  backToTop.addEventListener("click", () => {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    document.getElementById("contenido")?.focus({ preventScroll: true });
+  });
+}

@@ -17,7 +17,8 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 ## Funcionalidades
 
 **Para clientes**
-- Inicio con producto destacado y categorías
+- Inicio con destacado que rota, cinta de destacados en movimiento, banner "Armá tu PC" y categorías con su filtro (por ejemplo, motherboards AM5)
+- Botón de arrepentimiento: el cliente revoca una compra y recibe un número de trámite; páginas de términos y garantía
 - Catálogo con búsqueda, filtro por categoría, solo con stock, orden por precio y paginación
 - Detalle de producto con selector de cantidad limitado al stock y productos relacionados
 - Historial de precios: "Bajó de precio" con el precio anterior solo si rigió una semana o más, y gráfico de los últimos 90 días
@@ -152,4 +153,5 @@ A tener en cuenta:
 | `POST` `GET` | `/api/orders` (compra el carrito propio; lista las compras propias) | Con sesión |
 | `GET` | `/api/orders/:oid` | Dueño de la compra o administrador |
 | `GET` `PUT` | `/api/settings/payments` (cuotas sin interés) | Administrador |
+| `POST` | `/api/orders/:oid/arrepentimiento` (botón de arrepentimiento) | Dueño de la compra |
 | `GET` | `/api/health` | Público |

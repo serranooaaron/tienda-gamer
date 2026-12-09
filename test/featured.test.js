@@ -6,7 +6,8 @@ import { createProduct, loginAs, productData, request } from "./helpers.js";
 
 const viewsOf = async (product) => (await Product.findById(product._id).lean()).views;
 // La imagen grande del inicio enlaza al producto elegido.
-const heroId = (html) => html.match(/class="hero__showcase" href="\/products\/([a-f0-9]{24})"/)?.[1];
+// La imagen grande es la primera diapositiva del destacado que rota.
+const heroId = (html) => html.match(/class="hero__showcase showcase__slide" href="\/products\/([a-f0-9]{24})"/)?.[1];
 
 describe("Destacado y vistas", () => {
   describe("elegir el destacado desde el panel", () => {

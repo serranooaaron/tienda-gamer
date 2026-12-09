@@ -22,6 +22,16 @@
 
   <body>
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    {{#unless (startsWith currentPath "/admin")}}
+      {{!-- Franja corta: formas de pago y el botón de arrepentimiento, que la norma pide a la vista desde el inicio. --}}
+      <div class="top-strip">
+        <div class="container top-strip__inner">
+          <span><span class="top-strip__long">Pagá con Mercado Pago: tarjeta, débito o dinero en cuenta</span><span class="top-strip__short">Pagá con Mercado Pago</span></span>
+          <span class="top-strip__extra">Precios con historial real</span>
+          <a href="/arrepentimiento">Botón de arrepentimiento</a>
+        </div>
+      </div>
+    {{/unless}}
     <header class="site-header">
       <div class="container site-header__inner">
         <a class="brand" href="/" aria-label="Tienda Gamer, inicio">
@@ -82,13 +92,10 @@
     <div id="contenido" tabindex="-1"></div>
     {{{body}}}
 
-    <footer class="site-footer">
-      <div class="container site-footer__inner">
-        <span>© Tienda Gamer · Proyecto de Aaron Serrano</span>
-        <a href="/ayuda">Ayuda y preguntas frecuentes</a>
-        <span>Express · Handlebars · MongoDB</span>
-      </div>
-    </footer>
+    {{> siteFooter}}
+
+    {{!-- Volver arriba: aparece después de bajar un poco (app.js). --}}
+    <button class="back-to-top" type="button" data-back-to-top aria-label="Volver arriba" hidden>↑</button>
 
     {{#unless (startsWith currentPath "/admin")}}
       {{!-- Asistente de compra: empieza oculto y lo muestra assistant.js (sin JavaScript no aparece). --}}

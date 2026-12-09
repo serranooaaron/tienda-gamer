@@ -32,6 +32,8 @@ export default {
   startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
   money: (value) => moneyFormatter.format(Number(value) || 0),
   multiply: (a, b) => Number(a) * Number(b),
+  // Posición para leer ("1 de 5"): el índice de Handlebars empieza en 0.
+  inc: (value) => Number(value) + 1,
   // Valor de cada cuota: el precio dividido en partes iguales.
   installment: (price, count) => Number(price) / Number(count),
   // "12 nov": fechas cortas para el historial de precios.
