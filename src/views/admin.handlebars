@@ -19,6 +19,25 @@
     <div class="stat"><span>Vistas totales</span><strong>{{stats.views}}</strong></div>
   </section>
 
+  {{!-- Cuotas sin interés: la tienda las anuncia en precios y detalle y limita la cantidad en Mercado Pago. --}}
+  <section class="pay-settings" aria-labelledby="pay-settings-title">
+    <h2 class="pay-settings__title" id="pay-settings-title">Cuotas sin interés</h2>
+    <form class="pay-settings__form" data-payment-settings novalidate>
+      <label class="check">
+        <input type="checkbox" name="enabled" {{#if payments.installments.enabled}}checked{{/if}} />
+        Ofrecer cuotas sin interés
+      </label>
+      <div class="field field--inline">
+        <label for="installments-max">Cantidad</label>
+        <select id="installments-max" name="max">
+          {{#each installmentOptions}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{value}} cuotas</option>{{/each}}
+        </select>
+      </div>
+      <button class="btn btn--primary" type="submit">Guardar</button>
+    </form>
+    <p class="field__hint">Activalas solo si también las configuraste como promoción en tu cuenta de Mercado Pago: la tienda las anuncia y limita la cantidad de cuotas, pero el interés lo define Mercado Pago.</p>
+  </section>
+
   <section class="most-viewed" aria-labelledby="most-viewed-title">
     <h2 class="sr-only" id="most-viewed-title">Lo más visto</h2>
     <div class="most-viewed__card">

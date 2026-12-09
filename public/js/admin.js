@@ -163,3 +163,24 @@ document.querySelector(".table").addEventListener("click", async (event) => {
     }
   }
 });
+
+// Cuotas sin interés: se guardan al instante y la tienda las muestra en la próxima página.
+const paymentForm = document.querySelector("[data-payment-settings]");
+paymentForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = paymentForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "Guardando…";
+  try {
+    const { payload } = await api("/api/settings/payments", {
+      method: "PUT",
+      body: { installments: { enabled: paymentForm.elements.enabled.checked, max: Number(paymentForm.elements.max.value) } },
+    });
+    toast(payload.installments.enabled ? `Cuotas activas: ${payload.installments.max} sin interés` : "Cuotas sin interés desactivadas");
+  } catch (error) {
+    toast(error.message, { type: "error" });
+  } finally {
+    button.disabled = false;
+    button.textContent = "Guardar";
+  }
+});

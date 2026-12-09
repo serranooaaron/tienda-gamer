@@ -21,7 +21,21 @@
         <span class="product-card__category">{{#if brand}}{{brand}} · {{/if}}{{categoryLabel category}}</span>
         <h1 class="detail__title">{{title}}</h1>
         <p class="detail__code">{{#if model}}Modelo {{model}} · {{/if}}Código {{code}}</p>
+        {{#if @root.drop}}
+          <p class="price-drop price-drop--detail">
+            <span class="price-drop__chip">Bajó de precio</span>
+            <s class="price-drop__before"><span class="sr-only">Antes </span>{{money @root.drop.previousPrice}}</s>
+            <span class="price-drop__percent">−{{@root.drop.percent}} %</span>
+          </p>
+        {{/if}}
         <p class="detail__price">{{money price}}</p>
+        <div class="pay-box">
+          {{#if @root.payments.installments.enabled}}
+            <p class="pay-box__installments"><strong>{{@root.payments.installments.max}} cuotas sin interés</strong> de {{money (installment price @root.payments.installments.max)}}</p>
+          {{/if}}
+          <p class="pay-box__methods">Pagá con Mercado Pago: tarjeta, débito o dinero en cuenta.</p>
+          {{#if @root.drop}}<p class="pay-box__note">Antes {{money @root.drop.previousPrice}} durante al menos una semana; bajó el {{shortDate @root.drop.since}}.</p>{{/if}}
+        </div>
 
         {{#if (eq stock 0)}}
           <span class="badge badge--out">Sin stock</span>
@@ -56,6 +70,35 @@
       </div>
     </article>
   {{/with}}
+
+  <section class="price-history" aria-labelledby="price-history-title">
+    <h2 class="price-history__title" id="price-history-title">Precio en los últimos 90 días</h2>
+    {{#if chart.changed}}
+      <figure class="price-chart">
+        <svg class="price-chart__svg" viewBox="0 0 {{chart.width}} {{chart.height}}" preserveAspectRatio="none" role="img" aria-labelledby="price-chart-desc" focusable="false">
+          <desc id="price-chart-desc">Desde el {{shortDate chart.from}} el precio estuvo entre {{money chart.min}} y {{money chart.max}}. Hoy está en {{money product.price}}.</desc>
+          <path class="price-chart__area" d="{{chart.area}}" />
+          <path class="price-chart__line" d="{{chart.path}}" />
+          {{!-- El punto es un trazo de largo cero con punta redonda: no se deforma al estirar el gráfico. --}}
+          <path class="price-chart__dot" d="M{{chart.last.x}} {{chart.last.y}} h0" />
+        </svg>
+        <figcaption class="price-chart__legend">
+          <span class="price-chart__dates"><span>{{shortDate chart.from}}</span><span>Hoy</span></span>
+          <span>Más alto <strong>{{money chart.max}}</strong> · más bajo <strong>{{money chart.min}}</strong></span>
+        </figcaption>
+      </figure>
+      <details class="price-history__changes">
+        <summary>Ver los cambios de precio</summary>
+        <ol>
+          {{#each chart.changes}}<li><span>{{#if @last}}Al {{shortDate from}}{{else}}Desde el {{shortDate from}}{{/if}}</span> <strong>{{money price}}</strong></li>{{/each}}
+        </ol>
+      </details>
+    {{else if chart.knownStable}}
+      <p class="price-history__note">El precio no cambió en los últimos 90 días.</p>
+    {{else}}
+      <p class="price-history__note">Todavía no hay cambios de precio registrados para este producto.</p>
+    {{/if}}
+  </section>
 
   {{#if specs.length}}
     <section class="section specs" aria-labelledby="specs-title">
