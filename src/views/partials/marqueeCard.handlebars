@@ -1,0 +1,9 @@
+{{!-- Tarjeta chica de la cinta de destacados. La copia (copy=true) no se enfoca con el teclado. --}}
+<a class="marquee-card" href="/products/{{_id}}" {{#if copy}}tabindex="-1"{{/if}}>
+  <span class="marquee-card__media"><img src="{{thumbnail}}" alt="" loading="lazy" /></span>
+  <span class="marquee-card__body">
+    <span class="marquee-card__title">{{title}}</span>
+    {{#with (priceDrop this) as |drop|}}<span class="price-drop__chip">Bajó de precio</span>{{/with}}
+    <strong class="marquee-card__price">{{money price}}</strong>
+  </span>
+</a>

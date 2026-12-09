@@ -50,3 +50,39 @@ export const sendOrderPaidEmail = async (order) => {
   });
   return true;
 };
+
+// Constancia del botón de arrepentimiento: el número de trámite y qué pasa con la compra.
+export const sendWithdrawalEmail = async (order, { code, cancelled }) => {
+  const user = await User.findById(order.user).select("first_name last_name email").lean();
+  if (!user) return false;
+  const base = appUrl();
+  const link = base ? `${base}/orders/${order._id}` : null;
+  const greeting = `Hola, ${user.first_name}:`;
+  const outcome = cancelled
+    ? "Como la compra todavía no estaba pagada, la cancelamos y los productos volvieron al stock. No tenés que hacer nada más."
+    : "Vamos a gestionar el reintegro del pago por Mercado Pago y a escribirte con los pasos para devolver el producto. La devolución no tiene costo para vos.";
+
+  await mailer.send({
+    to: user.email,
+    name: `${user.first_name} ${user.last_name}`,
+    subject: `Arrepentimiento de la compra ${order.code} · trámite ${code}`,
+    text: [
+      greeting,
+      "",
+      `Recibimos tu pedido de arrepentimiento de la compra ${order.code} del ${dateTime.format(new Date(order.createdAt))}.`,
+      `Número de trámite: ${code}`,
+      "",
+      outcome,
+      link ? `Ver la compra: ${link}` : "",
+      "",
+      "Tienda de demostración: el pago es de prueba y no se cobra dinero real.",
+    ].filter((line, i, all) => line !== "" || all[i - 1] !== "").join("\n"),
+    html: `<p>${escapeHtml(greeting)}</p>`
+      + `<p>Recibimos tu pedido de arrepentimiento de la compra <strong>${escapeHtml(order.code)}</strong> del ${dateTime.format(new Date(order.createdAt))}.</p>`
+      + `<p>Número de trámite: <strong>${escapeHtml(code)}</strong></p>`
+      + `<p>${escapeHtml(outcome)}</p>`
+      + (link ? `<p><a href="${escapeHtml(link)}">Ver la compra</a></p>` : "")
+      + "<p><small>Tienda de demostración: el pago es de prueba y no se cobra dinero real.</small></p>",
+  });
+  return true;
+};

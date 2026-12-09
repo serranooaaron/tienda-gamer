@@ -5,6 +5,10 @@
     <p><span class="badge {{paymentState.badge}}">{{paymentState.label}}</span></p>
   </header>
 
+  {{#if order.withdrawal.code}}
+    <p class="notice" role="status">Pediste el arrepentimiento de esta compra el {{dateTime order.withdrawal.requestedAt}} · trámite <strong>{{order.withdrawal.code}}</strong>.{{#if (eq order.status "pagada")}} Vamos a gestionar el reintegro del pago.{{/if}}</p>
+  {{/if}}
+
   {{#if justPlaced}}
     <p class="notice notice--ok" role="status">✓ Reservamos tus productos con el número <strong>{{order.code}}</strong>. No pudimos abrir Mercado Pago: puedes pagar desde acá.</p>
   {{else if justReturned}}

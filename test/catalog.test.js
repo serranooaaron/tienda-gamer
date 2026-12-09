@@ -239,12 +239,14 @@ describe("Catálogo técnico", () => {
   });
 
   describe("categorías vacías", () => {
-    it("el inicio solo muestra categorías con productos; la barra lateral, todas", async () => {
-      await createProduct({ category: "teclados" });
+    it("el inicio solo muestra banners con productos; la barra lateral, todas las categorías", async () => {
+      await createProduct({ category: "teclados", subcategory: "mecanicos" });
 
+      // Los banners del inicio llevan al catálogo con su filtro (Handlebars escapa "=" y "&").
       const home = await request.get("/").expect(200);
-      expect(home.text).to.include('href="/products?category=teclados"');
-      expect(home.text).to.not.include('href="/products?category=monitores"');
+      const banners = home.text.match(/<ul class="categories__track"[\s\S]*?<\/ul>/)[0];
+      expect(banners).to.include('href="/products?category&#x3D;teclados&amp;sub&#x3D;mecanicos"').and.include("Teclados mecánicos");
+      expect(banners).to.not.include("Monitores gamer");
 
       // Handlebars escapa el "=" de los links: las categorías se buscan por su nombre.
       const side = (text) => text.match(/<nav class="side-nav"[\s\S]*?<\/nav>/)[0];

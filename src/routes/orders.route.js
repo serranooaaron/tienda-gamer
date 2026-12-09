@@ -5,6 +5,7 @@ import { requireAuth, requireVerifiedEmail } from "../middlewares/auth.middlewar
 import { CheckoutError, createOrderFromCart } from "../services/orders.service.js";
 import { startPayment } from "../services/payments.service.js";
 import { PaymentError } from "../services/mercadoPago.js";
+import { WithdrawalError, requestWithdrawal } from "../services/withdrawal.service.js";
 
 // Tope de órdenes por consulta: el listado no crece sin límite.
 export const ORDERS_LIMIT = 50;
@@ -46,6 +47,20 @@ ordersRouter.get("/", async (req, res) => {
     return res.status(200).json({ status: "success", payload: orders });
   } catch (error) {
     return res.status(500).json({ status: "error", message: "Error al traer las compras" });
+  }
+});
+
+// Botón de arrepentimiento: revoca una compra propia. No hace falta el email confirmado: es un
+// derecho del comprador y no puede quedar detrás de un paso extra.
+ordersRouter.post("/:oid/arrepentimiento", async (req, res) => {
+  try {
+    const result = await requestWithdrawal({ orderId: req.params.oid, userId: req.user.id, reason: req.body?.reason });
+    return res.status(201).json({ status: "success", payload: result });
+  } catch (error) {
+    if (error instanceof WithdrawalError) {
+      return res.status(error.status).json({ status: "error", message: error.message, ...(error.code ? { code: error.code } : {}) });
+    }
+    return res.status(500).json({ status: "error", message: "No pudimos registrar el pedido. Probá de nuevo en unos minutos." });
   }
 });
 

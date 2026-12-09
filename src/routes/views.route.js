@@ -25,6 +25,8 @@ import { SALES_PERIODS, SALES_STATUSES, readSalesFilters, salesReport } from "..
 import { methodLabel } from "../utils/paymentMethods.js";
 import { INSTALLMENT_OPTIONS, getPaymentSettings } from "../services/settings.service.js";
 import { priceChart, priceDrop } from "../utils/priceHistory.js";
+import { CATEGORY_BANNERS, PROMO, catalogHref } from "../data/homeBanners.js";
+import { WITHDRAWAL_REASON_MAX, WITHDRAWAL_WINDOW_DAYS, userWithdrawals, withdrawableOrders } from "../services/withdrawal.service.js";
 
 const categoryLabel = (value) => CATEGORY_LABELS[value] || value;
 
@@ -58,22 +60,6 @@ const parsePositiveInt = (value, fallback) => {
   return parsed;
 };
 
-const CATEGORY_ICONS = {
-  auriculares: "🎧",
-  teclados: "⌨️",
-  mouse: "🖱️",
-  webcams: "📷",
-  microfonos: "🎙️",
-  procesadores: "🧠",
-  "placas-de-video": "🎞️",
-  "memorias-ram": "💾",
-  motherboards: "🧩",
-  gabinetes: "🗄️",
-  almacenamiento: "💽",
-  fuentes: "🔌",
-  refrigeracion: "❄️",
-  monitores: "🖥️",
-};
 const CATEGORIES = Product.schema.path("category").enumValues;
 
 // Vistas: una por visitante y producto cada 24 horas. La cookie solo guarda los ids ya vistos
@@ -108,8 +94,6 @@ const countView = async (req, res, productId) => {
 const renderError = (res, code, message) =>
   res.status(code).render("error", { title: "Error", code, message });
 
-// Categorías con la cantidad de productos publicados de cada una (para chips y tarjetas).
-// Devuelve también las vacías: cada vista decide si las oculta.
 // Árbol del catálogo para la barra lateral: cuántos productos publicados hay por categoría,
 // tipo (subcategoría) y marca, en una sola agregación.
 const getCatalogTree = () =>
@@ -176,19 +160,6 @@ const buildSidebar = (tree, { category, filters, facets, buildLink, withoutFilte
     .filter((group) => group.categories.length);
 };
 
-const getCategoriesWithCount = async () => {
-  const counts = await Product.aggregate([
-    { $match: { status: true } },
-    { $group: { _id: "$category", count: { $sum: 1 } } },
-  ]);
-  const byCategory = Object.fromEntries(counts.map((c) => [c._id, c.count]));
-  return CATEGORIES.map((value) => ({
-    value,
-    icon: CATEGORY_ICONS[value],
-    count: byCategory[value] || 0,
-  }));
-};
-
 // Solo se muestran en el inicio productos publicados con stock.
 const forSale = () => ({ status: true, stock: mongoose.trusted({ $gt: 0 }) });
 
@@ -221,26 +192,46 @@ const pickRecommended = async (interest, excludeId) => {
   return { category: interest.category, products };
 };
 
+// Banners del inicio (src/data/homeBanners.js): una sola agregación cuenta los productos
+// publicados por categoría y tipo y toma la foto del más caro de cada grupo.
+const homeBanners = async () => {
+  const categories = [...new Set([...CATEGORY_BANNERS.map((banner) => banner.category), ...PROMO.imageCategories])];
+  const rows = await Product.aggregate([
+    { $match: { status: true, category: { $in: categories } } },
+    { $sort: { price: -1 } },
+    { $group: { _id: { category: "$category", sub: "$subcategory" }, count: { $sum: 1 }, thumbnail: { $first: "$thumbnail" }, price: { $first: "$price" } } },
+    { $sort: { price: -1 } },
+  ]);
+  const banners = CATEGORY_BANNERS.map((banner) => {
+    const groups = rows.filter((row) => row._id.category === banner.category && (!banner.sub || row._id.sub === banner.sub));
+    return { ...banner, href: catalogHref(banner), count: groups.reduce((sum, row) => sum + row.count, 0), thumbnail: groups[0]?.thumbnail };
+  }).filter((banner) => banner.count > 0);
+  const images = PROMO.imageCategories.map((category) => rows.find((row) => row._id.category === category)?.thumbnail).filter(Boolean);
+  return { banners, promo: { ...PROMO, href: catalogHref(PROMO.cta), images } };
+};
+
 viewsRouter.get("/", async (req, res) => {
   try {
-    const [hero, categories] = await Promise.all([pickHero(), getCategoriesWithCount()]);
-    // Destacados: el de la imagen grande primero y después los más vistos.
-    const [others, recommended] = await Promise.all([
+    const hero = await pickHero();
+    // Destacados: el de la imagen grande primero y después los más vistos. Son cinco: rotan en
+    // la imagen grande y pasan en la cinta.
+    const [others, recommended, { banners, promo }] = await Promise.all([
       Product.find({ ...forSale(), ...(hero ? { _id: mongoose.trusted({ $ne: hero._id }) } : {}) })
         .sort({ views: -1, price: -1 })
-        .limit(hero ? 3 : 4)
+        .limit(hero ? 4 : 5)
         .lean(),
       pickRecommended(topInterest(readInterests(req)), hero?._id),
+      homeBanners(),
     ]);
     const featured = hero ? [hero, ...others] : others;
-    // Una tarjeta "0 productos" lleva a una página vacía: solo se muestran las que tienen algo.
     return res.render("index", {
       hero,
       featured,
+      banners,
+      promo,
       // Recién borrados los intereses, la cookie vieja todavía viaja en esta petición.
       recommended: req.query.olvidado === "1" ? null : recommended,
       forgotten: req.query.olvidado === "1",
-      categories: categories.filter((c) => c.count > 0),
     });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar la página de inicio");
@@ -555,6 +546,26 @@ viewsRouter.get("/register", authPage("register", "Crear cuenta"));
 
 // Preguntas frecuentes. El texto para el buscador se arma acá, sin tildes ni mayúsculas.
 const searchable = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// Botón de arrepentimiento: público (se llega desde la franja de arriba y el pie de página);
+// con sesión muestra las compras que se pueden revocar y los trámites ya pedidos.
+viewsRouter.get("/arrepentimiento", async (req, res) => {
+  try {
+    const [orders, done] = req.user ? await Promise.all([withdrawableOrders(req.user.id), userWithdrawals(req.user.id)]) : [[], []];
+    return res.render("withdrawal", {
+      title: "Botón de arrepentimiento",
+      orders,
+      done,
+      windowDays: WITHDRAWAL_WINDOW_DAYS,
+      reasonMax: WITHDRAWAL_REASON_MAX,
+    });
+  } catch {
+    return renderError(res, 500, "No es posible mostrar el botón de arrepentimiento");
+  }
+});
+
+viewsRouter.get("/terminos", (_req, res) => res.render("terms", { title: "Términos y condiciones" }));
+viewsRouter.get("/garantia", (_req, res) => res.render("warranty", { title: "Garantía" }));
+
 viewsRouter.get("/ayuda", (_req, res) => {
   const sections = buildFaq().map((section) => ({
     ...section,
