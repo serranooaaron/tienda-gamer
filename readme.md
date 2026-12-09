@@ -20,6 +20,8 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Inicio con producto destacado y categorías
 - Catálogo con búsqueda, filtro por categoría, solo con stock, orden por precio y paginación
 - Detalle de producto con selector de cantidad limitado al stock y productos relacionados
+- Historial de precios: "Bajó de precio" con el precio anterior solo si rigió una semana o más, y gráfico de los últimos 90 días
+- Cuotas sin interés configurables desde el panel (apagadas de fábrica)
 - Registro e ingreso; el carrito queda guardado en la cuenta
 - Carrito con cambio de cantidades, quitar productos y vaciar, con totales al instante
 - Checkout con revisión de la compra, orden con número propio y descuento de stock
@@ -149,4 +151,5 @@ A tener en cuenta:
 | `GET` `PUT` `DELETE` | `/api/carts/:cid` y `/api/carts/:cid/products/:pid` | Dueño del carrito |
 | `POST` `GET` | `/api/orders` (compra el carrito propio; lista las compras propias) | Con sesión |
 | `GET` | `/api/orders/:oid` | Dueño de la compra o administrador |
+| `GET` `PUT` | `/api/settings/payments` (cuotas sin interés) | Administrador |
 | `GET` | `/api/health` | Público |
