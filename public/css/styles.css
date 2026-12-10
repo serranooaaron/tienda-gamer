@@ -39,6 +39,8 @@
   --on-accent: var(--ciruela);
   /* Banda índigo: beneficios, etiqueta del destacado. Texto claro en los dos temas. */
   --band: var(--indigo);
+  /* Franja del rótulo de cada categoría, sobre la foto. */
+  --caption-bg: var(--ciruela);
   --band-text: #f4eef3;
   --band-muted: #c9c0e6;
   --warn-fill: #f5b83d;
@@ -60,18 +62,19 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    /* Oscuro: ciruela profundo con superficies que suben hacia el violeta; menta y verde de acento. */
-    --bg: #1c0b19;
-    --bg-2: #1b1040;
-    --surface: #281628;
-    --surface-2: #33203a;
-    --border: #3f2a45;
-    --border-hover: #5a4263;
-    /* Bordes de campos de formulario: 3:1 contra el fondo (WCAG 1.4.11). */
-    --border-strong: #8c7590;
-    --text: #f4eef3;
-    --text-soft: #dcd0da;
-    --muted: #b9a9b7;
+    /* Oscuro: grafito frío con superficies apenas más claras; franjas y pie un paso más oscuros
+       que el fondo, del mismo tono. Menta y verde de acento. */
+    --bg: #0f1216;
+    --bg-2: #13171c;
+    --surface: #181c22;
+    --surface-2: #20252c;
+    --border: #2a313a;
+    --border-hover: #3b444f;
+    /* Bordes de campos de formulario: 3:1 contra el fondo y las superficies (WCAG 1.4.11). */
+    --border-strong: #6b7684;
+    --text: #eef1f4;
+    --text-soft: #d3d9e0;
+    --muted: #9aa4b1;
     /* Acento para texto (hover, marca) y para precios y links. */
     --accent: #6fedb7;
     --accent-2: #2dd881;
@@ -79,32 +82,40 @@
     --ok-text: #86efac;
     --warn: #fcd34d;
     --danger: #fca5a5;
-    --flag-out-bg: #3f2a45;
-    --flag-out-text: #f4eef3;
-    --header-bg: rgb(28 11 25 / 0.85);
-    --showcase-tag-bg: rgb(28 11 25 / 0.9);
-    --backdrop: rgb(10 4 9 / 0.65);
+    --flag-out-bg: #2a313a;
+    --flag-out-text: #eef1f4;
+    --header-bg: rgb(15 18 22 / 0.85);
+    --showcase-tag-bg: rgb(15 18 22 / 0.9);
+    --backdrop: rgb(5 6 8 / 0.65);
     --shadow-color: 0 0 0;
-    --glow-1: rgb(78 166 153 / 0.16);
-    --glow-2: rgb(20 13 79 / 0.55);
+    --glow-1: rgb(78 166 153 / 0.12);
+    --glow-2: rgb(32 37 44 / 0.6);
+    --on-accent: #0f1216;
+    --band: #0a0c0f;
+    --band-text: #eef1f4;
+    --band-muted: #a3adb9;
+    --caption-bg: #0a0c0f;
+    /* Fondo de las fotos: blanco a gris neutro, sin el tinte ciruela del claro. */
+    --photo-2: #e4e7eb;
   }
 }
 
 /* …y siempre que lo elija con el botón, aunque su sistema esté en claro. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  /* Oscuro: ciruela profundo con superficies que suben hacia el violeta; menta y verde de acento. */
-  --bg: #1c0b19;
-  --bg-2: #1b1040;
-  --surface: #281628;
-  --surface-2: #33203a;
-  --border: #3f2a45;
-  --border-hover: #5a4263;
-  /* Bordes de campos de formulario: 3:1 contra el fondo (WCAG 1.4.11). */
-  --border-strong: #8c7590;
-  --text: #f4eef3;
-  --text-soft: #dcd0da;
-  --muted: #b9a9b7;
+  /* Oscuro: grafito frío con superficies apenas más claras; franjas y pie un paso más oscuros
+     que el fondo, del mismo tono. Menta y verde de acento. */
+  --bg: #0f1216;
+  --bg-2: #13171c;
+  --surface: #181c22;
+  --surface-2: #20252c;
+  --border: #2a313a;
+  --border-hover: #3b444f;
+  /* Bordes de campos de formulario: 3:1 contra el fondo y las superficies (WCAG 1.4.11). */
+  --border-strong: #6b7684;
+  --text: #eef1f4;
+  --text-soft: #d3d9e0;
+  --muted: #9aa4b1;
   /* Acento para texto (hover, marca) y para precios y links. */
   --accent: #6fedb7;
   --accent-2: #2dd881;
@@ -112,14 +123,21 @@
   --ok-text: #86efac;
   --warn: #fcd34d;
   --danger: #fca5a5;
-  --flag-out-bg: #3f2a45;
-  --flag-out-text: #f4eef3;
-  --header-bg: rgb(28 11 25 / 0.85);
-  --showcase-tag-bg: rgb(28 11 25 / 0.9);
-  --backdrop: rgb(10 4 9 / 0.65);
+  --flag-out-bg: #2a313a;
+  --flag-out-text: #eef1f4;
+  --header-bg: rgb(15 18 22 / 0.85);
+  --showcase-tag-bg: rgb(15 18 22 / 0.9);
+  --backdrop: rgb(5 6 8 / 0.65);
   --shadow-color: 0 0 0;
-  --glow-1: rgb(78 166 153 / 0.16);
-  --glow-2: rgb(20 13 79 / 0.55);
+  --glow-1: rgb(78 166 153 / 0.12);
+  --glow-2: rgb(32 37 44 / 0.6);
+  --on-accent: #0f1216;
+  --band: #0a0c0f;
+  --band-text: #eef1f4;
+  --band-muted: #a3adb9;
+  --caption-bg: #0a0c0f;
+  /* Fondo de las fotos: blanco a gris neutro, sin el tinte ciruela del claro. */
+  --photo-2: #e4e7eb;
 }
 
 * { box-sizing: border-box; }
@@ -306,7 +324,7 @@ main { flex: 1; padding-bottom: 64px; }
 }
 
 /* ===================== Footer ===================== */
-.site-footer { margin-top: clamp(48px, 8vw, 96px); background: var(--band); color: var(--band-text); }
+.site-footer { margin-top: clamp(48px, 8vw, 96px); background: var(--band); color: var(--band-text); border-top: 1px solid var(--border); }
 .site-footer__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 28px 24px; padding-top: 40px; padding-bottom: 28px; }
 .site-footer__col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .site-footer__title { margin-bottom: 12px; font-size: 0.95rem; color: var(--band-text); }
@@ -552,7 +570,7 @@ h1, h2 { text-wrap: balance; }
 .marquee-card:hover { border-color: var(--accent); }
 .marquee-card:active { transform: scale(0.98); }
 .marquee-card__media { display: grid; place-items: center; width: 72px; height: 72px; padding: 6px; border-radius: var(--radius-sm); background: radial-gradient(circle at 50% 45%, var(--photo-1), var(--photo-2)); }
-.marquee-card__media img { max-height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.marquee-card__media img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
 .marquee-card__body { display: grid; gap: 2px; justify-items: start; min-width: 0; }
 .marquee-card__title { font-size: 0.88rem; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .marquee-card__price { font-size: 1rem; }
@@ -562,16 +580,15 @@ h1, h2 { text-wrap: balance; }
 .promo { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: 24px; overflow: hidden; border-radius: 28px; background: radial-gradient(circle at 20% 40%, color-mix(in srgb, var(--teal) 45%, var(--band)) 0%, var(--band) 60%); color: var(--band-text); transition: transform 0.2s ease; }
 .promo:hover { transform: translateY(-3px); }
 .promo:hover .promo__cta { background: var(--surface-2); }
-.promo__media { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; padding: 28px 0 28px 28px; min-height: 220px; }
+.promo__media { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px; padding: 28px 0 28px 28px; min-height: 220px; }
 .promo__media img { width: 100%; aspect-ratio: 1; object-fit: contain; padding: 10px; border-radius: 18px; background: radial-gradient(circle at 50% 45%, var(--photo-1), var(--photo-2)); }
-.promo__media img:nth-child(2) { transform: translateY(-18px) scale(1.08); }
 .promo__copy { display: grid; gap: 10px; justify-items: start; padding: 28px 32px 28px 0; }
 .promo__copy .eyebrow { color: var(--menta); }
 .promo__title { font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.15; }
 .promo__text { color: var(--band-muted); max-width: 46ch; }
 .promo__cta { margin-top: 6px; background: var(--surface); color: var(--text); border-color: transparent; }
 
-/* Categorías: carril con desplazamiento horizontal y flechas; la primera, más ancha. */
+/* Categorías: carril con desplazamiento horizontal y flechas; todas las tarjetas del mismo ancho. */
 .categories .section__head h2 { font-weight: 500; }
 .categories .section__head h2 strong { font-weight: 800; }
 .categories__arrows { display: flex; gap: 8px; }
@@ -582,15 +599,15 @@ h1, h2 { text-wrap: balance; }
 .categories__arrow:disabled { opacity: 0.4; cursor: not-allowed; }
 .categories__track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); gap: 14px; margin: 0; padding: 4px 2px 12px; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
 .categories__item { scroll-snap-align: start; }
-.categories__item--wide { grid-column: span 2; }
 .category-banner { display: flex; flex-direction: column; height: 100%; min-height: 230px; overflow: hidden; border-radius: 22px; background: radial-gradient(circle at 50% 40%, var(--photo-1) 0%, var(--photo-2) 100%); border: 1px solid var(--border); transition: transform 0.2s ease, border-color 0.2s; }
 .category-banner:hover { transform: translateY(-4px); border-color: var(--accent); }
 .category-banner:active { transform: scale(0.98); }
 .category-banner__media { flex: 1; display: grid; place-items: center; min-height: 150px; padding: 14px; }
-.category-banner__media img { max-height: 160px; object-fit: contain; mix-blend-mode: multiply; transition: transform 0.3s ease; }
+/* Cuadro fijo para la foto: el producto se centra sin importar la forma de la imagen. */
+.category-banner__media img { width: 100%; height: 130px; object-fit: contain; mix-blend-mode: multiply; transition: transform 0.3s ease; }
 .category-banner:hover .category-banner__media img { transform: scale(1.05); }
 /* Rótulo sobre una franja sólida: se lee igual aunque ocupe dos líneas. */
-.category-banner__caption { display: grid; gap: 2px; padding: 10px 12px 12px; text-align: center; background: var(--ciruela); }
+.category-banner__caption { display: grid; gap: 2px; padding: 10px 12px 12px; text-align: center; background: var(--caption-bg); }
 .category-banner__label { color: var(--band-text); font-weight: 800; font-size: 0.85rem; letter-spacing: 1px; text-transform: uppercase; overflow-wrap: break-word; }
 .category-banner__count { color: var(--band-muted); font-size: 0.78rem; }
 
@@ -777,7 +794,9 @@ h1, h2 { text-wrap: balance; }
   padding: 18px;
   background: radial-gradient(circle at 50% 40%, var(--photo-1), var(--photo-2));
 }
-.product-card__media img { max-height: 100%; object-fit: contain; transition: transform 0.3s ease; }
+/* La foto ocupa el cuadro sin poder agrandarlo: con aspect-ratio solo, una foto alta estiraba
+   su tarjeta y las vecinas quedaban desparejas. El padding del cuadro se hereda como margen. */
+.product-card__media img { position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; box-sizing: border-box; object-fit: contain; transition: transform 0.3s ease; }
 /* Fotos con fondo blanco (JPEG): el blanco se funde con el marco, que es claro en los dos temas.
    Las fotos con fondo transparente se ven igual. */
 .product-card__media img, .detail__media img, .cart-item__media img, .hero__showcase img { mix-blend-mode: multiply; }
@@ -1433,7 +1452,6 @@ h1, h2 { text-wrap: balance; }
   .promo__copy { padding: 18px 20px 24px; }
   .categories__track { grid-auto-columns: minmax(150px, 46%); }
   .deals__panel { grid-template-columns: minmax(0, 1fr); padding: 16px; }
-  .categories__item--wide { grid-column: span 1; }
   .category-banner { min-height: 200px; }
   .category-banner__label { font-size: 0.78rem; letter-spacing: 0.4px; }
   .top-strip__extra, .top-strip__long { display: none; }

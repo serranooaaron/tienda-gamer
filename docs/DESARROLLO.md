@@ -65,6 +65,58 @@ El cartel anterior prometía cosas en texto. Ahora cada una se muestra con datos
 
 ---
 
+## Modo oscuro en grafito (10/12/2026)
+
+### Qué cambió
+
+| Pieza | Archivo | Antes | Ahora |
+|---|---|---|---|
+| Fondo y superficies | `public/css/styles.css`, los dos bloques del oscuro | Ciruela `#1c0b19` con superficies hacia el violeta | Grafito frío: fondo `#0f1216`, tarjetas `#181c22` y `#20252c`, bordes `#2a313a` |
+| Franja superior, "Armá tu PC", beneficios y pie (`--band`) | `styles.css` | Índigo `#140d4f`, que en oscuro chocaba con el ciruela | Grafito `#0a0c0f`, un paso más oscuro que el fondo y del mismo tono |
+| Rótulo de cada categoría | `styles.css` (`--caption-bg`) | Ciruela fijo en los dos temas | Token propio: ciruela en claro y grafito en oscuro |
+| Texto de los botones verdes (`--on-accent`) | `styles.css` | Ciruela | En oscuro, el mismo grafito del fondo |
+| Fondo de las fotos de producto (`--photo-2`) | `styles.css` | Blanco a un gris con tinte lila del ciruela (`#e7e2ea`) | En oscuro, blanco a gris neutro `#e4e7eb`, para que catálogo, detalle e inicio tengan el mismo tono |
+| Barra del navegador en celular | `src/views/layouts/main.handlebars` (`theme-color`) | `#1c0b19` | `#0f1216` |
+| Bordes del pie y de beneficios | `styles.css` | Beneficios con borde del mismo color que el relleno; el pie sin borde | `var(--border)`, para que se vea el límite sobre un fondo casi igual |
+
+El acento menta y verde no cambia, y el tema claro tampoco: el pie y las franjas siguen en índigo.
+
+### Por qué
+
+En oscuro convivían dos tonos fuertes (ciruela de fondo e índigo en las franjas) que no combinaban. El grafito es neutro: deja que resalten las fotos de producto y el verde de la marca, y las franjas se diferencian por luminosidad, no por otro color. Se comparó con otras tres opciones (ciruela entera, índigo noche y negro con acento cian) y se eligió esta.
+
+### Contraste
+
+Medido con la fórmula de WCAG: texto principal 13,6:1 o más, texto secundario 6,1:1 o más en todas las superficies, texto de las franjas 8,6:1, texto de los botones verdes 10:1, bordes de campos 3,3:1 o más sobre fondo y tarjetas.
+
+### Tests
+
+`test/theme.test.js` mide los botones contra `--on-accent`, las franjas contra `--band` y el rótulo contra `--caption-bg` de cada tema (antes medía siempre contra el ciruela y el índigo fijos). Además comprueba que el oscuro use el grafito y no repita el ciruela ni el índigo.
+
+---
+
+## Cuadros parejos en el inicio y el catálogo (10/12/2026)
+
+### Qué cambió
+
+| Bloque | Archivo | Antes | Ahora |
+|---|---|---|---|
+| Categorías | `src/views/index.handlebars`, `public/css/styles.css` | La primera tarjeta (`categories__item--wide`) ocupaba dos columnas en pantallas anchas | Todas las tarjetas tienen el mismo ancho |
+| Foto de cada categoría | `styles.css` (`.category-banner__media img`) | `max-height: 160px` sin ancho fijo: una placa de video apaisada se veía de 95 px de alto y un procesador de 150 px | Cuadro fijo de `100% × 130px` con `object-fit: contain`: la foto se centra en el mismo cuadro sea apaisada o cuadrada |
+| "Armá tu PC" | `styles.css` (`.promo__media`) | La foto del medio subía 18 px y se agrandaba un 8 %, y las tres se alineaban abajo | Las tres del mismo tamaño y alineadas al centro |
+| Tarjetas del catálogo | `styles.css` (`.product-card__media img`) | El cuadro de la foto tenía `aspect-ratio: 4 / 3`, pero una foto alta (un micrófono de pie) lo estiraba: esa tarjeta quedaba con la foto más grande y la marca, el nombre y la ficha más abajo que en las vecinas | La foto va en posición absoluta, ocupa el cuadro y hereda su padding como margen: el cuadro siempre mide 4:3. Vale para el catálogo en grilla y en lista, el inicio y los relacionados |
+| Cinta de destacados | `styles.css` (`.marquee-card__media img`) | La foto tomaba su propio alto (60×47 o 60×60) dentro del cuadro de 72 px | Ocupa todo el cuadro con `object-fit: contain` |
+
+### Por qué
+
+Con fotos de proveedores distintas (apaisadas, cuadradas, con más o menos margen blanco), dejar que cada imagen defina su tamaño hace que tarjetas vecinas se vean distintas. Un cuadro fijo con `object-fit: contain` deja todas las tarjetas iguales sin recortar el producto. La tarjeta ancha y la foto escalonada eran decisiones de diseño que, con fotos reales, se leían como un error.
+
+### Cómo se probó
+
+`test/home.test.js` comprueba que la primera categoría ya no lleva la clase ancha y que la foto de las tarjetas de producto no puede agrandar su cuadro. Se midió en el navegador que las tarjetas, las fotos de categoría, las de "Armá tu PC" y las de la cinta tengan el mismo tamaño en 320, 768 y 1280 px, en tema claro y oscuro.
+
+---
+
 ## Inicio nuevo, pie de página y botón de arrepentimiento (09/12/2026)
 
 ### Qué se agregó
