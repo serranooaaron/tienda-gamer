@@ -608,7 +608,9 @@ h1, h2 { text-wrap: balance; }
 .category-banner:hover .category-banner__media img { transform: scale(1.05); }
 /* Rótulo sobre una franja sólida: se lee igual aunque ocupe dos líneas. */
 .category-banner__caption { display: grid; gap: 2px; padding: 10px 12px 12px; text-align: center; background: var(--caption-bg); }
-.category-banner__label { color: var(--band-text); font-weight: 800; font-size: 0.85rem; letter-spacing: 1px; text-transform: uppercase; overflow-wrap: break-word; }
+/* El rótulo reserva siempre dos líneas y centra el texto: con una o dos líneas la franja empieza
+   a la misma altura y la foto de todas las tarjetas queda en el mismo lugar. */
+.category-banner__label { display: grid; place-items: center; min-height: 2.6em; line-height: 1.3; color: var(--band-text); font-weight: 800; font-size: 0.85rem; letter-spacing: 1px; text-transform: uppercase; overflow-wrap: break-word; }
 .category-banner__count { color: var(--band-muted); font-size: 0.78rem; }
 
 /* Aparición al hacer scroll (solo con JavaScript y sin "reducir movimiento"). */
