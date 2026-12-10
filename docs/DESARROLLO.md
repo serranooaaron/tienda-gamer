@@ -28,6 +28,28 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Cuadros parejos en el inicio y el catálogo (10/12/2026)
+
+### Qué cambió
+
+| Bloque | Archivo | Antes | Ahora |
+|---|---|---|---|
+| Categorías | `src/views/index.handlebars`, `public/css/styles.css` | La primera tarjeta (`categories__item--wide`) ocupaba dos columnas en pantallas anchas | Todas las tarjetas tienen el mismo ancho |
+| Foto de cada categoría | `styles.css` (`.category-banner__media img`) | `max-height: 160px` sin ancho fijo: una placa de video apaisada se veía de 95 px de alto y un procesador de 150 px | Cuadro fijo de `100% × 130px` con `object-fit: contain`: la foto se centra en el mismo cuadro sea apaisada o cuadrada |
+| "Armá tu PC" | `styles.css` (`.promo__media`) | La foto del medio subía 18 px y se agrandaba un 8 %, y las tres se alineaban abajo | Las tres del mismo tamaño y alineadas al centro |
+| Tarjetas del catálogo | `styles.css` (`.product-card__media img`) | El cuadro de la foto tenía `aspect-ratio: 4 / 3`, pero una foto alta (un micrófono de pie) lo estiraba: esa tarjeta quedaba con la foto más grande y la marca, el nombre y la ficha más abajo que en las vecinas | La foto va en posición absoluta, ocupa el cuadro y hereda su padding como margen: el cuadro siempre mide 4:3. Vale para el catálogo en grilla y en lista, el inicio y los relacionados |
+| Cinta de destacados | `styles.css` (`.marquee-card__media img`) | La foto tomaba su propio alto (60×47 o 60×60) dentro del cuadro de 72 px | Ocupa todo el cuadro con `object-fit: contain` |
+
+### Por qué
+
+Con fotos de proveedores distintas (apaisadas, cuadradas, con más o menos margen blanco), dejar que cada imagen defina su tamaño hace que tarjetas vecinas se vean distintas. Un cuadro fijo con `object-fit: contain` deja todas las tarjetas iguales sin recortar el producto. La tarjeta ancha y la foto escalonada eran decisiones de diseño que, con fotos reales, se leían como un error.
+
+### Cómo se probó
+
+`test/home.test.js` comprueba que la primera categoría ya no lleva la clase ancha y que la foto de las tarjetas de producto no puede agrandar su cuadro. Se midió en el navegador que las tarjetas, las fotos de categoría, las de "Armá tu PC" y las de la cinta tengan el mismo tamaño en 320, 768 y 1280 px, en tema claro y oscuro.
+
+---
+
 ## Inicio nuevo, pie de página y botón de arrepentimiento (09/12/2026)
 
 ### Qué se agregó
