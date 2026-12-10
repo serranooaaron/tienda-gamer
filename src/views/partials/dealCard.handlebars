@@ -1,0 +1,12 @@
+{{!-- Tarjeta de la cinta "Bajaron de precio". La copia (copy=true) no se enfoca con el teclado. --}}
+<a class="deal-card" href="/products/{{_id}}" {{#if copy}}tabindex="-1"{{/if}}>
+  <span class="deal-card__media"><img src="{{thumbnail}}" alt="" loading="lazy" /></span>
+  <span class="deal-card__body">
+    <span class="deal-card__title">{{title}}</span>
+    <span class="deal-card__prices">
+      <s class="deal-card__before"><span class="sr-only">Antes </span>{{money drop.previousPrice}}</s>
+      <strong class="deal-card__price"><span class="sr-only">Ahora </span>{{money price}}</strong>
+    </span>
+  </span>
+  <span class="deal-card__off">−{{drop.percent}}%</span>
+</a>

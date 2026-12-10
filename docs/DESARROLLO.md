@@ -28,6 +28,43 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Bajas de precio, medios de pago y stock en vivo (10/12/2026)
+
+El cartel de beneficios del inicio (Mercado Pago, precios con historial y stock al momento) se reemplazó por tres piezas que muestran lo mismo con datos reales.
+
+### Qué se agregó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| "Bajaron de precio" | `src/routes/views.route.js` (`pickPriceDrops`), `src/views/index.handlebars`, `partials/dealCard.handlebars` | Cinta con los productos a la venta que tienen una baja real: precio anterior tachado, precio actual y porcentaje |
+| Medios de pago | `index.handlebars`, `public/image/pagos/*.svg` | Logos de Mercado Pago, Visa y Mastercard sobre placas blancas, con las cuotas sin interés si están activas |
+| Stock en vivo | `src/routes/products.route.js` (`GET /api/products/:pid/stock`), `src/views/productDetail.handlebars`, `public/js/productStock.js` | En el detalle, el aviso de stock se actualiza solo cada 30 s mientras la página está a la vista |
+| Cintas reutilizables | `public/js/home.js` | El código de la cinta ahora maneja varias, cada una con su botón de pausa |
+
+### Cómo funciona
+
+**Bajas.** `pickPriceDrops` busca productos publicados, con stock y con al menos dos precios en el historial (`"priceHistory.1": { $exists: true }`). A cada uno le aplica `priceDrop`, la misma regla de "Bajó de precio" del catálogo: el precio anterior rigió una semana o más, la baja fue en el último mes y es de al menos 1 %. Ordena de mayor a menor baja y muestra hasta 10. Con cuatro o más pasa como cinta (la duración se calcula en unos 6 s por producto, así va a la misma velocidad tenga 4 o 10); con menos, quedan quietos en una fila que se desliza, para que la cinta no se vea cortada. Sin bajas, la sección no aparece.
+
+**Medios de pago.** Los logos salen de Simple Icons (licencia CC0): se revisó que los SVG solo tengan trazos, se les puso el color de cada marca y se recortó el `viewBox` a cada logo. El de Mastercard se dibujó con sus dos círculos y la intersección, con los colores de la marca, porque la versión de un solo color no se parece al símbolo real. Las placas son blancas en los dos temas, como en cualquier comercio.
+
+**Stock en vivo.** El detalle trae el stock del momento en que se cargó (sin JavaScript queda así). `productStock.js` consulta `/api/products/:pid/stock`, que devuelve solo `{ stock }` con `Cache-Control: no-store` y responde 404 para productos sin publicar. Si el stock cambió:
+- actualiza el aviso con los mismos textos y colores que la plantilla;
+- ajusta el máximo del selector de cantidad (`stepper.js` ahora lee el máximo en cada clic) y baja la cantidad elegida si quedó por encima;
+- si se agota, cambia la compra por "Producto agotado"; si vuelve a haber stock en una página que se cargó agotada, ofrece recargar;
+- lo anuncia en una región `role="status"` para lectores de pantalla.
+
+La consulta se pausa con la pestaña oculta y se repite apenas se vuelve a ella. Si falla, el indicador lo dice ("No pudimos actualizar el stock") y reintenta en la próxima vuelta. El punto que late se queda quieto con "reducir movimiento".
+
+### Por qué
+
+El cartel anterior prometía cosas en texto. Ahora cada una se muestra con datos: las bajas son las que cumplen la regla del historial, los medios de pago se ven como en una tienda real y el stock se actualiza solo. La consulta del stock cada 30 s, y solo con la pestaña a la vista, alcanza para un catálogo como este sin cargar el servidor. Un WebSocket sería más inmediato, pero suma una conexión abierta por visitante y otra pieza que mantener.
+
+### Tests
+
+`test/dealsAndStock.test.js`: solo bajas reales (no cuentan un cambio reciente, una suba, un producto sin stock ni un borrador), orden por porcentaje, precio anterior tachado, cinta con copia oculta desde cuatro productos y sección ausente sin bajas; logos presentes y sin contenido activo en los SVG; cuotas en la franja cuando están activas; endpoint de stock (sin caché, 400 con id inválido u operador de Mongo, 404 inexistente o sin publicar) y el detalle con el aviso en vivo.
+
+---
+
 ## Modo oscuro en grafito (10/12/2026)
 
 ### Qué cambió

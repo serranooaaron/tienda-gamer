@@ -37,13 +37,22 @@
           {{#if @root.drop}}<p class="pay-box__note">Antes {{money @root.drop.previousPrice}} durante al menos una semana; bajó el {{shortDate @root.drop.since}}.</p>{{/if}}
         </div>
 
-        {{#if (eq stock 0)}}
-          <span class="badge badge--out">Sin stock</span>
-        {{else if (lte stock 3)}}
-          <span class="badge badge--warn">{{#if (eq stock 1)}}¡Última unidad!{{else}}¡Últimas {{stock}} unidades!{{/if}}</span>
-        {{else}}
-          <span class="badge badge--ok">En stock · {{stock}} unidades</span>
-        {{/if}}
+        {{!-- Stock en vivo (productStock.js): se consulta cada 30 s mientras la página está a la vista.
+              Sin JavaScript queda el stock del momento en que se cargó la página. --}}
+        <div class="stock-live" data-stock-live="{{_id}}" data-stock="{{stock}}">
+          {{#if (eq stock 0)}}
+            <span class="badge badge--out" data-stock-badge>Sin stock</span>
+          {{else if (lte stock 3)}}
+            <span class="badge badge--warn" data-stock-badge>{{#if (eq stock 1)}}¡Última unidad!{{else}}¡Últimas {{stock}} unidades!{{/if}}</span>
+          {{else}}
+            <span class="badge badge--ok" data-stock-badge>En stock · {{stock}} unidades</span>
+          {{/if}}
+          <span class="stock-live__status" data-stock-live-status hidden>
+            <span class="stock-live__dot" aria-hidden="true"></span>
+            <span data-stock-live-text>Stock en vivo</span>
+          </span>
+          <span class="sr-only" role="status" data-stock-live-announce></span>
+        </div>
 
         <p class="detail__description">{{description}}</p>
 
@@ -64,7 +73,6 @@
 
         <ul class="detail__perks">
           <li>🔒 Tu carrito queda guardado en tu cuenta</li>
-          <li>📦 Stock actualizado al momento</li>
           {{#if warrantyMonths}}<li>🛡️ Garantía de {{warrantyMonths}} {{#if (eq warrantyMonths 1)}}mes{{else}}meses{{/if}}</li>{{/if}}
         </ul>
       </div>
@@ -133,3 +141,4 @@
 </main>
 
 <script src="/js/stepper.js" type="module"></script>
+<script src="/js/productStock.js" type="module"></script>

@@ -560,7 +560,7 @@ h1, h2 { text-wrap: balance; }
 .marquee__viewport { overflow: hidden; border-radius: var(--radius); mask-image: linear-gradient(90deg, transparent, var(--text) 6%, var(--text) 94%, transparent); }
 .marquee__track { display: flex; gap: 14px; width: max-content; margin: 0; padding: 4px 0; list-style: none; }
 .marquee__item { flex: 0 0 auto; }
-.marquee__viewport.is-running .marquee__track { animation: marquee-scroll 32s linear infinite; }
+.marquee__viewport.is-running .marquee__track { animation: marquee-scroll var(--marquee-duration, 32s) linear infinite; }
 .marquee__viewport.is-paused .marquee__track,
 .marquee__viewport.is-touched .marquee__track,
 .marquee__viewport:hover .marquee__track,
@@ -615,18 +615,34 @@ h1, h2 { text-wrap: balance; }
 .reveal-ready [data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
 .reveal-ready [data-reveal].is-visible { opacity: 1; transform: none; }
 
-.perks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
-  padding: 24px;
-  border-radius: var(--radius);
-  background: var(--band);
-  color: var(--band-text);
-  border: 1px solid var(--border);
-}
-.perks div { display: flex; flex-direction: column; gap: 4px; }
-.perks span { color: var(--band-muted); font-size: 0.92rem; }
+/* Bajaron de precio: panel con el texto a la izquierda y la cinta de productos a la derecha. */
+.deals__panel { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); align-items: center; gap: 20px; padding: 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.deals__intro { display: grid; gap: 6px; justify-items: start; }
+.deals__intro .eyebrow { margin: 0; }
+.deals__title { margin: 0; font-size: clamp(1.3rem, 2.4vw, 1.7rem); }
+.deals__note { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.deals__viewport--static { overflow-x: auto; mask-image: none; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+.deals__viewport--static .marquee__item { scroll-snap-align: start; }
+.deal-card { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 12px; width: 300px; padding: 10px 14px 10px 10px; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--border); transition: border-color 0.15s, transform 0.15s; }
+.deal-card:hover { border-color: var(--accent); }
+.deal-card:active { transform: scale(0.98); }
+.deal-card__media { display: grid; place-items: center; width: 72px; height: 72px; padding: 6px; border-radius: var(--radius-sm); background: radial-gradient(circle at 50% 45%, var(--photo-1), var(--photo-2)); }
+.deal-card__media img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.deal-card__body { display: grid; gap: 4px; min-width: 0; padding-right: 44px; }
+.deal-card__title { font-size: 0.88rem; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.deal-card__prices { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.deal-card__before { color: var(--muted); font-size: 0.8rem; }
+.deal-card__price { font-size: 1rem; }
+.deal-card__off { position: absolute; top: 10px; right: 10px; padding: 2px 7px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; background: linear-gradient(135deg, var(--accent-strong), var(--accent-strong-2)); color: var(--on-accent); }
+
+/* Medios de pago: texto a la izquierda y los logos sobre placas blancas, como en los comercios. */
+.payments { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding: 20px 24px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.payments__copy { display: grid; gap: 4px; min-width: 0; flex: 1 1 280px; }
+.payments__title { margin: 0; font-size: 1.15rem; }
+.payments__text { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.payments__logos { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.payments__logo { display: grid; place-items: center; width: 88px; height: 56px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--photo-1); border: 1px solid var(--border); }
+.payments__logo img { max-width: 100%; max-height: 100%; width: auto; height: auto; }
 
 /* ===================== Catalogo ===================== */
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
@@ -851,6 +867,16 @@ h1, h2 { text-wrap: balance; }
 .detail__price { font-size: 2rem; font-weight: 800; }
 .detail__description { color: var(--text-soft); max-width: 60ch; }
 .detail__buy { display: flex; flex-wrap: wrap; gap: 12px; width: 100%; margin-top: 6px; }
+.detail__buy[hidden], .stock-live__status[hidden] { display: none; }
+/* Stock en vivo: el aviso de stock y, al lado, un punto que late mientras se actualiza solo. */
+.stock-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.stock-live__status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.82rem; }
+.stock-live__dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--ok-text); }
+.stock-live__dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok-text); animation: stock-pulse 2s ease-out infinite; }
+@keyframes stock-pulse { from { transform: scale(1); opacity: 0.6; } to { transform: scale(2.6); opacity: 0; } }
+.stock-live__status.is-error { color: var(--warn); }
+.stock-live__status.is-error .stock-live__dot { background: var(--warn); }
+.stock-live__status.is-error .stock-live__dot::after { animation: none; opacity: 0; }
 .detail__add { flex: 1; min-width: 200px; padding: 14px 20px; font-size: 1rem; }
 /* ===================== Precios: baja real, cuotas e historial ===================== */
 /* "Bajó de precio": solo aparece si el precio anterior rigió una semana o más (src/utils/priceHistory.js). */
@@ -1425,6 +1451,7 @@ h1, h2 { text-wrap: balance; }
   .promo__media { padding: 20px 20px 0; min-height: 0; }
   .promo__copy { padding: 18px 20px 24px; }
   .categories__track { grid-auto-columns: minmax(150px, 46%); }
+  .deals__panel { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .category-banner { min-height: 200px; }
   .category-banner__label { font-size: 0.78rem; letter-spacing: 0.4px; }
   .top-strip__extra, .top-strip__long { display: none; }
@@ -1432,12 +1459,13 @@ h1, h2 { text-wrap: balance; }
 }
 @media (max-width: 420px) {
   .marquee-card { width: 240px; }
+  .deal-card { width: 260px; }
 }
 /* Sin movimiento: la cinta queda quieta y se recorre deslizando, sin la copia. */
 @media (prefers-reduced-motion: reduce) {
   .marquee__viewport { overflow-x: auto; mask-image: none; }
   .marquee__viewport .marquee__track, .marquee__viewport.is-running .marquee__track { animation: none; }
   .marquee__item--copy { display: none; }
-  .price-drop__chip::after, .showcase__slide:not([hidden]) { animation: none; }
+  .price-drop__chip::after, .showcase__slide:not([hidden]), .stock-live__dot::after { animation: none; }
   .promo, .category-banner, .category-banner__media img { transition: none; }
 }
