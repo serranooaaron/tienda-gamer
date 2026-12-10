@@ -4,13 +4,13 @@ import hardware from "./hardware.js";
 
 const products = [
   {
-    title: "Microfono Quasar GM200",
+    title: "Micrófono Redragon Quasar GM200",
     description:
-      "El Quasar constituye el salto de calidad sonoro que necesitas para afrontar el streaming con profesionalismo. Un micrófono de condensador que captura la voz con nitidez excelente sin requerir de tu parte conocimientos técnicos sofisticados en ingeniería de sonido. Simple, práctico, efectivo.",
+      "El Quasar constituye el salto de calidad sonoro que necesitás para afrontar el streaming con profesionalismo. Un micrófono de condensador que captura la voz con nitidez excelente sin requerir de tu parte conocimientos técnicos sofisticados en ingeniería de sonido. Simple, práctico, efectivo.",
     code: "QUASAR-GM200",
     stock: 5,
     thumbnail: "/image/QUAZAR-1.png",
-    price: 540,
+    price: 59990,
     status: true,
     category: "microfonos",
     brand: "Redragon",
@@ -20,13 +20,13 @@ const products = [
     specs: { capsule: "Condensador", polarPattern: "Cardioide", connection: "USB-A", stand: true }
   },
   {
-    title: "Webcam Hitman GW800",
+    title: "Webcam Redragon Hitman GW800",
     description:
-      "Transmite, enseña, entretiene; muéstrate haciendo lo que mejor haces. La Hitman es la herramienta perfecta para ello: una webcam diseñada específicamente para streaming, que se adapta a las necesidades precisas de los nuevos y futuros creadores de contenido del gaming y la tecnología.",
+      "Transmití, enseñá, entretené; mostrate haciendo lo que mejor hacés. La Hitman es la herramienta perfecta para ello: una webcam diseñada específicamente para streaming, que se adapta a las necesidades precisas de los nuevos y futuros creadores de contenido del gaming y la tecnología.",
     code: "HITMAN-GW800",
     stock: 2,
     thumbnail: "/image/HITMAN-800.png",
-    price: 310,
+    price: 69990,
     status: true,
     category: "webcams",
     brand: "Redragon",
@@ -36,29 +36,29 @@ const products = [
     specs: { resolution: "1080p", fps: 30, microphone: "Mono", autofocus: false }
   },
   {
-    title: "Mouse King M724",
+    title: "Mouse Redragon K1NG M724",
     description:
-      "El K1ng es un raton hiper competitivo que esquiva los ornamentos innecesarios para concentrarse plenamente en el rendimiento.",
+      "El K1NG es un ratón ultraliviano y competitivo que deja de lado los adornos para concentrarse en el rendimiento.",
     code: "KING-M724",
     stock: 6,
     thumbnail: "/image/KING-M724-B.png",
-    price: 300,
+    price: 28990,
     status: true,
     category: "mouse",
     brand: "Redragon",
     subcategory: "con-cable",
-    model: "M724 King",
+    model: "M724 K1NG",
     warrantyMonths: 12,
     specs: { buttons: 6, grip: "Diestro", rgb: true, connection: "Cable USB" }
   },
   {
-    title: "Mouse M601RGB",
+    title: "Mouse Redragon Centrophorus M601 RGB",
     description:
-      "Por su muy buen diseño, por su excelente rendimiento, por su prolongada vida útil, el Centrophorus es y seguirá siendo uno de los grandes preferidos del público. Sencillamente, sabes que puedes confiar en él.",
+      "Por su muy buen diseño, por su excelente rendimiento, por su prolongada vida útil, el Centrophorus es y seguirá siendo uno de los grandes preferidos del público. Sencillamente, sabés que podés confiar en él.",
     code: "M601-RGB",
     stock: 16,
     thumbnail: "/image/CETROPHORUS-RGB.png",
-    price: 200,
+    price: 22990,
     status: true,
     category: "mouse",
     brand: "Redragon",
@@ -68,13 +68,13 @@ const products = [
     specs: { dpi: 7200, buttons: 6, grip: "Diestro", rgb: true, connection: "Cable USB" }
   },
   {
-    title: "Auriculares Lamia 2 H320",
+    title: "Auriculares Redragon Lamia 2 H320",
     description:
       "Todos los componentes de los Lamia2 están diseñados para durar. La diadema metálica y el brazo flexible del micrófono admiten una enorme amplitud de tensión, el cable resiste miles de flexiones, y la firme armazón de las copas, a prueba de golpes, protege fiablemente los componentes internos. Son muy sólidos.",
     code: "LAMIA2-H320",
     stock: 7,
     thumbnail: "/image/LAMIA.png",
-    price: 260,
+    price: 67990,
     status: true,
     category: "auriculares",
     brand: "Redragon",
@@ -84,13 +84,13 @@ const products = [
     specs: { sound: "Surround 7.1 virtual", microphone: "Fijo", connection: "USB", rgb: true }
   },
   {
-    title: "Auriculares Ares H120",
+    title: "Auriculares Redragon Ares H120",
     description:
       "Con su bajo peso y sus generosas almohadillas en las copas y en la vincha, los Ares realmente minimizan el estrés del contacto y resultan muy cómodos, incluso en el uso prolongado.",
     code: "ARES-H120",
     stock: 8,
     thumbnail: "/image/ARES.png",
-    price: 450,
+    price: 26990,
     status: true,
     category: "auriculares",
     brand: "Redragon",
@@ -100,13 +100,13 @@ const products = [
     specs: { sound: "Estéreo", microphone: "Fijo", connection: "Jack 3,5 mm" }
   },
   {
-    title: "Microfono Blazar GM300",
+    title: "Micrófono Redragon Blazar GM300",
     description:
-      "Microfono de condensador con brazo antivibracion y tripode incluido. Captura tu voz con claridad para streaming, podcasts y partidas en equipo.",
+      "Micrófono de condensador con soporte antivibración y trípode incluido. Captura tu voz con claridad para streaming, podcasts y partidas en equipo.",
     code: "BLAZAR-GM300",
     stock: 4,
     thumbnail: "/image/BLAZAR.png",
-    price: 620,
+    price: 99990,
     status: true,
     category: "microfonos",
     brand: "Redragon",
@@ -116,29 +116,29 @@ const products = [
     specs: { capsule: "Condensador", polarPattern: "Cardioide", connection: "USB-A" }
   },
   {
-    title: "Auriculares Cybill H510",
+    title: "Auriculares Redragon Cybill H312",
     description:
-      "Auriculares over-ear con almohadillas acolchadas y microfono desmontable. Sonido envolvente para escuchar cada paso en tus partidas.",
-    code: "CYBILL-H510",
+      "Auriculares over-ear con almohadillas acolchadas y micrófono desmontable. Sonido envolvente para escuchar cada paso en tus partidas.",
+    code: "CYBILL-H312",
     stock: 7,
     thumbnail: "/image/Cybill.png",
-    price: 410,
+    price: 86990,
     status: true,
     category: "auriculares",
     brand: "Redragon",
     subcategory: "con-cable",
-    model: "H510 Cybill",
+    model: "H312 Cybill",
     warrantyMonths: 12,
     specs: { sound: "Surround 7.1 virtual", microphone: "Desmontable", connection: "USB", rgb: true }
   },
   {
-    title: "Mouse King Pro M916",
+    title: "Mouse Redragon King Pro M916",
     description:
-      "Mouse inalambrico ultraliviano con sensor de alta precision y bateria de larga duracion, pensado para juego competitivo.",
+      "Mouse inalámbrico ultraliviano con sensor de alta precisión y batería de larga duración, pensado para juego competitivo.",
     code: "KING-PRO-M916",
     stock: 0,
     thumbnail: "/image/KING-PRO-1K-BLACK-M916.png",
-    price: 480,
+    price: 69990,
     status: true,
     category: "mouse",
     brand: "Redragon",
