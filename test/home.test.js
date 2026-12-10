@@ -26,6 +26,10 @@ describe("Inicio, pie de página y páginas legales", () => {
     expect(css).to.match(/\.product-card__media img \{ position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; box-sizing: border-box; object-fit: contain;/);
   });
 
+  it("el rótulo de cada categoría reserva dos líneas, para que la foto quede igual con nombres cortos o largos", () => {
+    expect(css).to.match(/\.category-banner__label \{ display: grid; place-items: center; min-height: 2\.6em; line-height: 1\.3;/);
+  });
+
   it("ya no muestra la grilla de categorías: los banners llevan al catálogo con su filtro", async () => {
     await createProduct({ title: "Mother AM5", category: "motherboards", subcategory: "am5", brand: "MSI" });
     await createProduct({ title: "Placa de video", category: "placas-de-video", subcategory: "nvidia-geforce", brand: "Asus" });

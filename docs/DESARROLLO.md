@@ -28,6 +28,20 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Banners de categorías del mismo tamaño (10/12/2026)
+
+### Qué cambió
+
+Los banners ya medían lo mismo, pero el rótulo ocupaba una línea ("SSD M.2") o dos ("Motherboards AM5"). Con dos líneas la franja oscura empezaba 21 px más arriba, la zona de la foto se achicaba y la foto quedaba más alta que en el banner de al lado.
+
+En `public/css/styles.css`, `.category-banner__label` reserva siempre dos líneas (`min-height: 2.6em` con `line-height: 1.3`) y centra el texto con `display: grid; place-items: center`. Como la medida está en `em`, acompaña el tamaño de letra más chico del celular.
+
+### Cómo se probó
+
+Medido en el navegador en 320, 375, 768 y 1280 px: en cada ancho, todos los banners tienen el mismo tamaño y la foto, la franja y la cantidad de productos empiezan a la misma altura. Revisado en tema claro y oscuro. `test/home.test.js` comprueba la regla del rótulo.
+
+---
+
 ## Bajas de precio, medios de pago y stock en vivo (10/12/2026)
 
 El cartel de beneficios del inicio (Mercado Pago, precios con historial y stock al momento) se reemplazó por tres piezas que muestran lo mismo con datos reales.
