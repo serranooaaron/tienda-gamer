@@ -28,6 +28,35 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Modo oscuro en grafito (10/12/2026)
+
+### Qué cambió
+
+| Pieza | Archivo | Antes | Ahora |
+|---|---|---|---|
+| Fondo y superficies | `public/css/styles.css`, los dos bloques del oscuro | Ciruela `#1c0b19` con superficies hacia el violeta | Grafito frío: fondo `#0f1216`, tarjetas `#181c22` y `#20252c`, bordes `#2a313a` |
+| Franja superior, "Armá tu PC", beneficios y pie (`--band`) | `styles.css` | Índigo `#140d4f`, que en oscuro chocaba con el ciruela | Grafito `#0a0c0f`, un paso más oscuro que el fondo y del mismo tono |
+| Rótulo de cada categoría | `styles.css` (`--caption-bg`) | Ciruela fijo en los dos temas | Token propio: ciruela en claro y grafito en oscuro |
+| Texto de los botones verdes (`--on-accent`) | `styles.css` | Ciruela | En oscuro, el mismo grafito del fondo |
+| Barra del navegador en celular | `src/views/layouts/main.handlebars` (`theme-color`) | `#1c0b19` | `#0f1216` |
+| Bordes del pie y de beneficios | `styles.css` | Beneficios con borde del mismo color que el relleno; el pie sin borde | `var(--border)`, para que se vea el límite sobre un fondo casi igual |
+
+El acento menta y verde no cambia, y el tema claro tampoco: el pie y las franjas siguen en índigo.
+
+### Por qué
+
+En oscuro convivían dos tonos fuertes (ciruela de fondo e índigo en las franjas) que no combinaban. El grafito es neutro: deja que resalten las fotos de producto y el verde de la marca, y las franjas se diferencian por luminosidad, no por otro color. Se comparó con otras tres opciones (ciruela entera, índigo noche y negro con acento cian) y se eligió esta.
+
+### Contraste
+
+Medido con la fórmula de WCAG: texto principal 13,6:1 o más, texto secundario 6,1:1 o más en todas las superficies, texto de las franjas 8,6:1, texto de los botones verdes 10:1, bordes de campos 3,3:1 o más sobre fondo y tarjetas.
+
+### Tests
+
+`test/theme.test.js` mide los botones contra `--on-accent`, las franjas contra `--band` y el rótulo contra `--caption-bg` de cada tema (antes medía siempre contra el ciruela y el índigo fijos). Además comprueba que el oscuro use el grafito y no repita el ciruela ni el índigo.
+
+---
+
 ## Inicio nuevo, pie de página y botón de arrepentimiento (09/12/2026)
 
 ### Qué se agregó
