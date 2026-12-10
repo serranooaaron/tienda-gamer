@@ -28,6 +28,44 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Precios y nombres reales de los periféricos (10/12/2026)
+
+### Qué cambió
+
+Los 9 periféricos Redragon del catálogo inicial tenían precios de prueba ($200 a $620) al lado de productos de $750.000, nombres sin marca ni tildes ("Microfono Blazar GM300") y uno con el modelo equivocado: el "Cybill H510" es el **Cybill H312** (el H510 es la línea Zeus; la foto cargada es la del H312).
+
+| Producto | Antes | Ahora |
+|---|---|---|
+| Micrófono Redragon Quasar GM200 | $540 | $59.990 |
+| Webcam Redragon Hitman GW800 | $310 | $69.990 |
+| Mouse Redragon K1NG M724 | $300 | $28.990 |
+| Mouse Redragon Centrophorus M601 RGB | $200 | $22.990 |
+| Auriculares Redragon Lamia 2 H320 | $260 | $67.990 |
+| Auriculares Redragon Ares H120 | $450 | $26.990 |
+| Micrófono Redragon Blazar GM300 | $620 | $99.990 |
+| Auriculares Redragon Cybill H312 (código `CYBILL-H312`) | $410 | $86.990 |
+| Mouse Redragon King Pro M916 | $480 | $69.990 |
+
+Los precios salen de tiendas argentinas de hardware (Venex, Fullh4rd, Gezatek, HardGamers, Newmaster) en diciembre de 2026, redondeados a la cifra de tienda más cercana dentro del rango que publican.
+
+### Cómo se aplica en Atlas
+
+`src/data/products.js` tiene los datos nuevos, pero el seed no los lleva a la base: a propósito nunca pisa el precio ni el nombre de un producto que ya existe, para no borrar lo que cambie el administrador. Por eso hay una corrección aparte, `src/data/peripheralFixes.js`, que se corre una vez con `scripts/corregir-perifericos.js`:
+
+- Sin argumentos solo informa qué haría; con `--aplicar` escribe.
+- Toca un producto solo si sigue exactamente como se cargó (código, nombre y precio viejos). Si el administrador lo cambió, lo deja. El `updateOne` repite esa condición en el filtro, así que una edición que llegue en el medio tampoco se pisa.
+- Reinicia el historial de precios con el precio nuevo. El de prueba no fue un precio real, y sin el reinicio el gráfico de 90 días mostraría una suba de $540 a $59.990.
+- Cambia el código del Cybill a `CYBILL-H312`; como el seed busca por código, después no se duplica.
+- Correrla dos veces no tiene efecto.
+
+Las órdenes viejas guardan su propio nombre y precio, así que no cambian.
+
+### Tests
+
+`test/peripheralFixes.test.js`: datos nuevos con marca, tildes y precios reales; la prueba sin aplicar no escribe; aplicada corrige todo y deja un solo precio en el historial; repetirla no hace nada y el seed no duplica el Cybill; un producto cambiado desde el panel no se toca.
+
+---
+
 ## Banners de categorías del mismo tamaño (10/12/2026)
 
 ### Qué cambió
