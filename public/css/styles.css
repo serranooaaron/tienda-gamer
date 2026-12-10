@@ -95,6 +95,8 @@
     --band-text: #eef1f4;
     --band-muted: #a3adb9;
     --caption-bg: #0a0c0f;
+    /* Fondo de las fotos: blanco a gris neutro, sin el tinte ciruela del claro. */
+    --photo-2: #e4e7eb;
   }
 }
 
@@ -134,6 +136,8 @@
   --band-text: #eef1f4;
   --band-muted: #a3adb9;
   --caption-bg: #0a0c0f;
+  /* Fondo de las fotos: blanco a gris neutro, sin el tinte ciruela del claro. */
+  --photo-2: #e4e7eb;
 }
 
 * { box-sizing: border-box; }

@@ -38,6 +38,7 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 | Franja superior, "Armá tu PC", beneficios y pie (`--band`) | `styles.css` | Índigo `#140d4f`, que en oscuro chocaba con el ciruela | Grafito `#0a0c0f`, un paso más oscuro que el fondo y del mismo tono |
 | Rótulo de cada categoría | `styles.css` (`--caption-bg`) | Ciruela fijo en los dos temas | Token propio: ciruela en claro y grafito en oscuro |
 | Texto de los botones verdes (`--on-accent`) | `styles.css` | Ciruela | En oscuro, el mismo grafito del fondo |
+| Fondo de las fotos de producto (`--photo-2`) | `styles.css` | Blanco a un gris con tinte lila del ciruela (`#e7e2ea`) | En oscuro, blanco a gris neutro `#e4e7eb`, para que catálogo, detalle e inicio tengan el mismo tono |
 | Barra del navegador en celular | `src/views/layouts/main.handlebars` (`theme-color`) | `#1c0b19` | `#0f1216` |
 | Bordes del pie y de beneficios | `styles.css` | Beneficios con borde del mismo color que el relleno; el pie sin borde | `var(--border)`, para que se vea el límite sobre un fondo casi igual |
 
