@@ -21,6 +21,11 @@ describe("Inicio, pie de página y páginas legales", () => {
     expect(marquee.match(/tabindex="-1"/g)).to.have.length(5);
   });
 
+  it("las fotos de las tarjetas de producto no pueden agrandar su cuadro", () => {
+    // Con aspect-ratio solo, una foto alta estiraba su tarjeta y las vecinas quedaban desparejas.
+    expect(css).to.match(/\.product-card__media img \{ position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; box-sizing: border-box; object-fit: contain;/);
+  });
+
   it("ya no muestra la grilla de categorías: los banners llevan al catálogo con su filtro", async () => {
     await createProduct({ title: "Mother AM5", category: "motherboards", subcategory: "am5", brand: "MSI" });
     await createProduct({ title: "Placa de video", category: "placas-de-video", subcategory: "nvidia-geforce", brand: "Asus" });
