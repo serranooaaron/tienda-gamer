@@ -10,7 +10,7 @@ const tokensOf = (selector) => {
   const block = css.slice(start, css.indexOf("}", start));
   return Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(([, name, hex]) => [name, hex.toLowerCase()]));
 };
-// Los colores compartidos (rellenos verdes, banda índigo) están en :root y valen en los dos temas.
+// Los colores compartidos (rellenos verdes, ciruela, índigo) están en :root; el oscuro pisa los que cambian.
 const shared = tokensOf(":root {");
 const light = shared;
 const dark = { ...shared, ...tokensOf(':root[data-theme="dark"] {') };
@@ -27,6 +27,9 @@ const contrast = (a, b) => {
 const mix = (color, base, amount) => `#${channels(color).map((v, i) => Math.round(v * amount + channels(base)[i] * (1 - amount)).toString(16).padStart(2, "0")).join("")}`;
 
 // Texto: 4.5:1. Bordes de campos y foco: 3:1 (WCAG 1.4.3 y 1.4.11).
+// Lo que en :root apunta a otra variable (var(--ciruela), var(--indigo)) se resuelve acá.
+const resolve = (t) => ({ ...t, "on-accent": t["on-accent"] ?? t.ciruela, band: t.band ?? t.indigo, "caption-bg": t["caption-bg"] ?? t.ciruela });
+
 const pairs = (t) => [
   ["texto sobre fondo", t.text, t.bg, 4.5],
   ["texto sobre tarjeta", t.text, t.surface, 4.5],
@@ -40,10 +43,11 @@ const pairs = (t) => [
   ["acento sobre tarjeta", t.accent, t.surface, 4.5],
   ["precio y link sobre fondo", t["accent-2"], t.bg, 4.5],
   ["precio y link sobre tarjeta", t["accent-2"], t.surface, 4.5],
-  ["botón principal (verde)", t.ciruela, t.verde, 4.5],
-  ["botón principal (menta)", t.ciruela, t.menta, 4.5],
-  ["banda índigo", t["band-text"], t.indigo, 4.5],
-  ["banda índigo, secundario", t["band-muted"], t.indigo, 4.5],
+  ["botón principal (verde)", t["on-accent"], t.verde, 4.5],
+  ["botón principal (menta)", t["on-accent"], t.menta, 4.5],
+  ["franjas y pie", t["band-text"], t.band, 4.5],
+  ["franjas y pie, secundario", t["band-muted"], t.band, 4.5],
+  ["rótulo de categoría", t["band-text"], t["caption-bg"], 4.5],
   ["etiqueta destacado", t.ciruela, t["warn-fill"], 4.5],
   ["etiqueta sin stock", t["flag-out-text"], t["flag-out-bg"], 4.5],
   ["badge en stock", t["ok-text"], mix(t["ok-text"], t.surface, 0.1), 4.5],
@@ -59,7 +63,7 @@ const pairs = (t) => [
 describe("Temas claro y oscuro de la tienda", () => {
   for (const [name, theme] of [["claro", light], ["oscuro", dark]]) {
     it(`el tema ${name} cumple el contraste mínimo en cada combinación`, () => {
-      for (const [label, fg, bg, min] of pairs(theme)) {
+      for (const [label, fg, bg, min] of pairs(resolve(theme))) {
         expect(fg, `${label}: falta la variable`).to.match(/^#/);
         expect(bg, `${label}: falta la variable`).to.match(/^#/);
         expect(contrast(fg, bg), `${label} (${fg} sobre ${bg})`).to.be.at.least(min);
@@ -69,6 +73,11 @@ describe("Temas claro y oscuro de la tienda", () => {
 
   it("usa la paleta elegida para la tienda", () => {
     expect(shared).to.include({ ciruela: "#1c0b19", indigo: "#140d4f", teal: "#4ea699", verde: "#2dd881", menta: "#6fedb7" });
+  });
+
+  it("en oscuro, las franjas y el pie son grafito del mismo tono que el fondo, sin índigo ni ciruela", () => {
+    expect(dark).to.include({ bg: "#0f1216", band: "#0a0c0f", "caption-bg": "#0a0c0f" });
+    expect(Object.values(tokensOf(':root[data-theme="dark"] {'))).to.not.include.members(["#1c0b19", "#140d4f"]);
   });
 
   it("el oscuro por preferencia del sistema y el del botón tienen los mismos valores", () => {
