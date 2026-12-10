@@ -21,16 +21,21 @@ describe("Inicio, pie de página y páginas legales", () => {
     expect(marquee.match(/tabindex="-1"/g)).to.have.length(5);
   });
 
+  it("las fotos de las tarjetas de producto no pueden agrandar su cuadro", () => {
+    // Con aspect-ratio solo, una foto alta estiraba su tarjeta y las vecinas quedaban desparejas.
+    expect(css).to.match(/\.product-card__media img \{ position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; box-sizing: border-box; object-fit: contain;/);
+  });
+
   it("ya no muestra la grilla de categorías: los banners llevan al catálogo con su filtro", async () => {
     await createProduct({ title: "Mother AM5", category: "motherboards", subcategory: "am5", brand: "MSI" });
     await createProduct({ title: "Placa de video", category: "placas-de-video", subcategory: "nvidia-geforce", brand: "Asus" });
     const home = await request.get("/").expect(200);
 
-    expect(home.text).to.not.include("category-card");
+    expect(home.text).to.not.include("category-card").and.not.include("categories__item--wide");
     const banners = home.text.match(/<ul class="categories__track"[\s\S]*?<\/ul>/)[0];
     expect(banners).to.include('href="/products?category&#x3D;motherboards&amp;sub&#x3D;am5"').and.include("Motherboards AM5");
-    // La primera categoría con productos se muestra ancha.
-    expect(banners).to.match(/categories__item categories__item--wide">\s*<a class="category-banner" href="\/products\?category&#x3D;placas-de-video"/);
+    // Todas las categorías tienen el mismo ancho, empezando por la primera con productos.
+    expect(banners).to.match(/categories__item">\s*<a class="category-banner" href="\/products\?category&#x3D;placas-de-video"/);
     // Sin productos, el banner no aparece.
     expect(banners).to.not.include("Fuentes modulares");
     // El banner grande lleva a los procesadores.
