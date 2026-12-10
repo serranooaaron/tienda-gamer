@@ -26,11 +26,11 @@ describe("Inicio, pie de página y páginas legales", () => {
     await createProduct({ title: "Placa de video", category: "placas-de-video", subcategory: "nvidia-geforce", brand: "Asus" });
     const home = await request.get("/").expect(200);
 
-    expect(home.text).to.not.include("category-card");
+    expect(home.text).to.not.include("category-card").and.not.include("categories__item--wide");
     const banners = home.text.match(/<ul class="categories__track"[\s\S]*?<\/ul>/)[0];
     expect(banners).to.include('href="/products?category&#x3D;motherboards&amp;sub&#x3D;am5"').and.include("Motherboards AM5");
-    // La primera categoría con productos se muestra ancha.
-    expect(banners).to.match(/categories__item categories__item--wide">\s*<a class="category-banner" href="\/products\?category&#x3D;placas-de-video"/);
+    // Todas las categorías tienen el mismo ancho, empezando por la primera con productos.
+    expect(banners).to.match(/categories__item">\s*<a class="category-banner" href="\/products\?category&#x3D;placas-de-video"/);
     // Sin productos, el banner no aparece.
     expect(banners).to.not.include("Fuentes modulares");
     // El banner grande lleva a los procesadores.
