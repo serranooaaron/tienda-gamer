@@ -64,10 +64,11 @@ if (showcase && slides.length > 1) {
   start();
 }
 
-// ---------- Cinta de destacados ----------
-const marquee = document.querySelector("[data-marquee]");
-const marqueePause = document.querySelector("[data-marquee-pause]");
-if (marquee && marqueePause) {
+// ---------- Cintas (destacados y bajas de precio) ----------
+// Cada cinta tiene su botón de pausa dentro de la misma sección.
+for (const marquee of document.querySelectorAll("[data-marquee]")) {
+  const marqueePause = marquee.closest("section")?.querySelector("[data-marquee-pause]");
+  if (!marqueePause) continue;
   let pausedByUser = false;
   const paint = () => {
     marquee.classList.toggle("is-paused", pausedByUser);

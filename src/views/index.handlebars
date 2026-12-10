@@ -82,6 +82,35 @@
     </section>
   {{/if}}
 
+  {{!-- Bajaron de precio: solo bajas reales (precio anterior vigente una semana o más, en el
+        último mes). Con cuatro o más productos pasa como cinta; con menos, quedan quietos. --}}
+  {{#if deals.items.length}}
+    <section class="container section deals" aria-labelledby="deals-title" data-reveal>
+      <div class="deals__panel">
+        <div class="deals__intro">
+          <p class="eyebrow">Precios con historial</p>
+          <h2 class="deals__title" id="deals-title">Bajaron de precio</h2>
+          <p class="deals__note">Marcamos una baja solo si el precio anterior estuvo al menos una semana.</p>
+          {{#if deals.animated}}
+            <button class="btn btn--ghost btn--sm marquee__pause" type="button" data-marquee-pause aria-pressed="false" hidden>Pausar la cinta</button>
+          {{/if}}
+        </div>
+        <div class="marquee__viewport deals__viewport {{#unless deals.animated}}deals__viewport--static{{/unless}}" {{#if deals.animated}}data-marquee style="--marquee-duration: {{deals.duration}}s"{{/if}}>
+          <ul class="marquee__track">
+            {{#each deals.items}}
+              <li class="marquee__item">{{> dealCard}}</li>
+            {{/each}}
+            {{#if deals.animated}}
+              {{#each deals.items}}
+                <li class="marquee__item marquee__item--copy" aria-hidden="true">{{> dealCard copy=true}}</li>
+              {{/each}}
+            {{/if}}
+          </ul>
+        </div>
+      </div>
+    </section>
+  {{/if}}
+
   {{#if banners.length}}
     <section class="container section categories" aria-labelledby="categories-title" data-reveal>
       <div class="section__head">
@@ -123,11 +152,18 @@
     </section>
   {{/if}}
 
-  <section class="container section" data-reveal>
-    <div class="perks">
-      <div><strong>💳 Pagá con Mercado Pago</strong><span>Tarjeta, débito o dinero en cuenta.</span></div>
-      <div><strong>📉 Precios con historial</strong><span>"Bajó de precio" solo cuando el precio anterior estuvo una semana.</span></div>
-      <div><strong>⚡ Stock al momento</strong><span>Ves cuántas unidades quedan antes de agregar.</span></div>
+  {{!-- Medios de pago: logos de Mercado Pago, Visa y Mastercard (Simple Icons, CC0). --}}
+  <section class="container section" aria-labelledby="payments-title" data-reveal>
+    <div class="payments">
+      <div class="payments__copy">
+        <h2 class="payments__title" id="payments-title">Medios de pago</h2>
+        <p class="payments__text">Pagás con Mercado Pago: tarjeta de crédito, débito o dinero en cuenta.{{#if payments.installments.enabled}} Hasta {{payments.installments.max}} cuotas sin interés.{{/if}}</p>
+      </div>
+      <ul class="payments__logos" aria-label="Medios de pago aceptados">
+        <li class="payments__logo"><img src="/image/pagos/mercado-pago.svg" alt="Mercado Pago" width="64" height="44" loading="lazy" /></li>
+        <li class="payments__logo"><img src="/image/pagos/visa.svg" alt="Visa" width="62" height="20" loading="lazy" /></li>
+        <li class="payments__logo"><img src="/image/pagos/mastercard.svg" alt="Mastercard" width="50" height="32" loading="lazy" /></li>
+      </ul>
     </div>
   </section>
 </main>

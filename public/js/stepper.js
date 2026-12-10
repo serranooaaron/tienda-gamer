@@ -2,8 +2,8 @@
 const stepper = document.querySelector("[data-stepper]");
 if (stepper) {
   const input = stepper.querySelector("input");
-  const max = Number(stepper.dataset.max);
-  const clamp = (value) => Math.min(max, Math.max(1, Number(value) || 1));
+  // El máximo se lee en cada uso: el stock en vivo (productStock.js) lo puede cambiar.
+  const clamp = (value) => Math.min(Number(stepper.dataset.max), Math.max(1, Number(value) || 1));
   stepper.addEventListener("click", (event) => {
     const button = event.target.closest("[data-step]");
     if (button) input.value = clamp(Number(input.value) + Number(button.dataset.step));

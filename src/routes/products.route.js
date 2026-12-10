@@ -159,6 +159,23 @@ productsRouter.get("/", async (req, res) => {
   }
 });
 
+// Stock de un producto publicado, para que el detalle lo actualice solo mientras está abierto.
+// Respuesta mínima y sin caché: es lo único que la página necesita saber.
+productsRouter.get("/:pid/stock", async (req, res) => {
+  try {
+    const { pid } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(pid)) {
+      return res.status(400).json({ status: "error", message: "Id de producto invalido" });
+    }
+    const product = await Product.findOne({ _id: pid, status: true }).select("stock").lean();
+    if (!product) return res.status(404).json({ status: "error", message: "Producto no encontrado" });
+    res.set("Cache-Control", "no-store");
+    return res.json({ status: "success", payload: { stock: product.stock } });
+  } catch (error) {
+    return res.status(500).json({ status: "error", message: "Error al consultar el stock" });
+  }
+});
+
 productsRouter.get("/:pid", async (req, res) => {
   try {
     const pid = req.params.pid;

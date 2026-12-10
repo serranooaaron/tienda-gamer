@@ -192,6 +192,27 @@ const pickRecommended = async (interest, excludeId) => {
   return { category: interest.category, products };
 };
 
+// "Bajaron de precio": productos a la venta con una baja real según priceDrop (el precio
+// anterior rigió una semana o más y la baja fue en el último mes), la mayor baja primero.
+// Solo se miran los que tienen al menos dos precios en el historial.
+const DEALS_MAX = 10;
+// Con menos productos la cinta se vería cortada: se muestran quietos, en una fila.
+const DEALS_TO_ANIMATE = 4;
+const pickPriceDrops = async (now = new Date()) => {
+  const candidates = await Product.find({ ...forSale(), "priceHistory.1": mongoose.trusted({ $exists: true }) })
+    .select("title thumbnail price priceHistory")
+    .sort({ updatedAt: -1 })
+    .limit(60)
+    .lean();
+  const items = candidates
+    .map((product) => ({ ...product, drop: priceDrop(product, now) }))
+    .filter((product) => product.drop)
+    .sort((a, b) => b.drop.percent - a.drop.percent)
+    .slice(0, DEALS_MAX);
+  // Unos 6 s por producto: la cinta va a la misma velocidad tenga 4 o 10.
+  return { items, animated: items.length >= DEALS_TO_ANIMATE, duration: Math.max(24, items.length * 6) };
+};
+
 // Banners del inicio (src/data/homeBanners.js): una sola agregación cuenta los productos
 // publicados por categoría y tipo y toma la foto del más caro de cada grupo.
 const homeBanners = async () => {
@@ -215,13 +236,14 @@ viewsRouter.get("/", async (req, res) => {
     const hero = await pickHero();
     // Destacados: el de la imagen grande primero y después los más vistos. Son cinco: rotan en
     // la imagen grande y pasan en la cinta.
-    const [others, recommended, { banners, promo }] = await Promise.all([
+    const [others, recommended, { banners, promo }, deals] = await Promise.all([
       Product.find({ ...forSale(), ...(hero ? { _id: mongoose.trusted({ $ne: hero._id }) } : {}) })
         .sort({ views: -1, price: -1 })
         .limit(hero ? 4 : 5)
         .lean(),
       pickRecommended(topInterest(readInterests(req)), hero?._id),
       homeBanners(),
+      pickPriceDrops(),
     ]);
     const featured = hero ? [hero, ...others] : others;
     return res.render("index", {
@@ -229,6 +251,7 @@ viewsRouter.get("/", async (req, res) => {
       featured,
       banners,
       promo,
+      deals,
       // Recién borrados los intereses, la cookie vieja todavía viaja en esta petición.
       recommended: req.query.olvidado === "1" ? null : recommended,
       forgotten: req.query.olvidado === "1",

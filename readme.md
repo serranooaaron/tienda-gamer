@@ -145,7 +145,7 @@ A tener en cuenta:
 |---|---|---|
 | `POST` | `/api/sessions/register` · `/login` · `/logout` | Público |
 | `GET` | `/api/sessions/current` | Con sesión |
-| `GET` | `/api/products` · `/api/products/:pid` | Público |
+| `GET` | `/api/products` · `/api/products/:pid` · `/api/products/:pid/stock` (solo el stock, sin caché) | Público |
 | `POST` `PUT` `DELETE` | `/api/products` | Administrador |
 | `POST` | `/api/products/images` (subir una imagen) | Administrador |
 | `POST` | `/api/carts` (devuelve el carrito propio) | Con sesión |
