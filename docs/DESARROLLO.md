@@ -12,8 +12,10 @@ src/
   models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado)
   routes/                   API (/api/...) y vistas renderizadas en el servidor
   middlewares/              Sesión (rol, nombre y email leídos de la base), permisos y cabeceras de seguridad
-  services/orders.service.js  Checkout: convierte el carrito en una orden
+  services/orders.service.js  Checkout: convierte el carrito en una orden, con su envío
+  services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
+  utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
   utils/                    Validación de entradas, límite de intentos, subida de imágenes
   data/                     Catálogo de ejemplo y funciones de seed
   views/                    Plantillas Handlebars
@@ -25,6 +27,102 @@ e2e/                        Tests de punta a punta con Playwright (scripts/e2e-s
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Envíos: forma de entrega, seguimiento y despacho (11/12/2026)
+
+### Qué cambió
+
+- **Checkout:** antes de pagar, el comprador elige cómo recibir la compra:
+  - Correo Argentino a domicilio o a sucursal;
+  - Andreani a domicilio;
+  - retiro en el local, sin costo.
+
+  Carga quién recibe y, según la forma elegida, la provincia, la localidad, el código postal y la dirección. El total suma el envío en el momento. Los datos de la última compra se proponen solos.
+- **Después de pagar:** la vuelta de Mercado Pago muestra "¡Gracias por tu compra!" y el seguimiento con cuatro pasos:
+  1. pago aprobado;
+  2. preparando;
+  3. despachada (o lista para retirar);
+  4. entregada.
+
+  Muestra la fecha estimada de llegada, la dirección y, cuando se despacha, el número de seguimiento con un botón para copiarlo y el link al sitio del transportista.
+- **Panel → Envíos (`/admin/envios`):**
+  - las colas "Para preparar y despachar", "Listas para retirar" y "En camino";
+  - la tabla de tarifas por forma de entrega y zona;
+  - el monto desde el que el envío es gratis;
+  - la dirección y el horario del local.
+- **Detalle de la compra, como administrador:** "Marcar despachado" (pide el número de seguimiento), "Avisar que está lista para retirar" y "Marcar entregada".
+- **Emails:**
+  - el de compra confirmada dice cómo y dónde llega;
+  - uno nuevo avisa el despacho, con el número de seguimiento, o que la compra está lista para retirar, con la dirección del local.
+- **Insignias:** "Mis compras" y el panel de ventas muestran el estado del envío junto al del pago.
+
+### Piezas
+
+| Archivo | Qué hace |
+|---|---|
+| `src/utils/shipping.js` | Zonas (CABA, provincia de Buenos Aires, resto del país), las 24 provincias con su zona, las cuatro formas de entrega, `readShippingInput` (valida lo que manda el comprador), `shippingCost`, `formatAddress` y `addBusinessDays` |
+| `src/services/settings.service.js` | `getShippingSettings` / `updateShippingSettings`: tarifas en el documento `envios` de `Setting`, con caché de 30 s como las cuotas |
+| `src/models/order.model.js` | `subtotal` y `shipping` (forma, costo, contacto, dirección, estado, número de seguimiento y eventos con fecha); índice `{ status, shipping.status, createdAt }` para las colas del panel |
+| `src/services/orders.service.js` | Valida el envío antes de tomar el carrito y guarda `total = subtotal + envío` |
+| `src/services/payments.service.js` | El envío va como una línea más de la preferencia; el pago aprobado pasa el envío a "preparando" en la misma operación |
+| `src/services/shipping.service.js` | `advanceShipping`: transiciones condicionales y el email de aviso |
+| `src/utils/shippingView.js` | Opciones del checkout, pasos del seguimiento e insignias |
+| `PATCH /api/orders/:oid/shipping` | Solo administrador: `{ status, trackingNumber }` |
+| `GET/PUT /api/settings/shipping` | Solo administrador: tarifas, envío gratis y datos del local |
+| `public/js/checkout.js`, `public/js/adminShipping.js` | Formulario de entrega, total en pantalla, copiar el número y guardar las tarifas |
+
+### Cómo funciona
+
+1. El checkout muestra solo las formas activas, cada una con su costo por zona en atributos `data-cost-*`. Al elegir la provincia, el navegador muestra el precio de cada opción y el total. Es solo ayuda: el que vale es el que calcula el servidor.
+2. `POST /api/orders` lee únicamente `body.shipping`:
+   - Acepta solo los campos esperados, todos como texto, con largo máximo.
+   - Rechaza una provincia que no esté en la lista y un código postal que no tenga 4 números o el formato CPA.
+   - Guarda solo los campos que usa esa forma: a sucursal no guarda calle, y el retiro no guarda dirección.
+   - Si un dato está mal responde 400 con `field`, y el formulario marca ese campo. Esta validación va **antes** de tomar el carrito, así que un error no reserva stock.
+3. El costo sale de la tabla del panel para la zona de la provincia. Si el subtotal llega al monto de envío gratis, el costo es 0 en todas las formas. El costo queda guardado en la orden: cambiar una tarifa después no cambia las compras hechas.
+4. La preferencia de Mercado Pago suma la línea "Envío: …". La verificación de monto que ya existía compara el pago con `order.total`, que ahora incluye el envío: un pago por los productos solos no aprueba la compra.
+5. Al aprobarse el pago, la misma actualización condicional que pasa la orden a "pagada" pasa el envío a "preparando" y registra el evento. Un aviso repetido no lo repite.
+6. Cada avance desde el panel es un `findOneAndUpdate` cuyo filtro incluye:
+   - el estado anterior;
+   - `status: "pagada"`;
+   - que la compra no tenga arrepentimiento.
+
+   Un doble clic o dos administradores a la vez aplican una sola vez y mandan un solo email; el segundo recibe 409. Despachar exige el número de seguimiento: de 6 a 40 letras, números o guiones, guardado en mayúsculas. El retiro en el local no se "despacha": pasa a listo para retirar.
+7. La llegada estimada suma días hábiles (sin feriados) desde el despacho o, si todavía no salió, desde el próximo día hábil.
+
+### Por qué así
+
+- **Tarifas propias y no la API de cada correo:** Correo Argentino (MiCorreo), Andreani y Mercado Envíos cotizan con contrato y credenciales de la cuenta comercial, que la tienda no tiene. Con tarifas por zona editables, el checkout funciona igual que en muchas tiendas chicas. La orden guarda el id de la forma y del transportista, así una cotización por API se puede sumar en `shippingCost` sin cambiar las órdenes.
+- **Seguimiento con link al sitio y no un link directo con el número:** no hay una dirección pública y estable de esos sitios que abra el seguimiento con el número en la URL. Por eso el detalle muestra el número con un botón para copiarlo y el link a la página del transportista.
+- **El envío como línea de la preferencia** y no con `shipments.cost`: así `transaction_amount` es el total de la orden y la verificación de monto que ya existía sigue sirviendo sin casos especiales.
+- **Compras anteriores:** no tienen `subtotal` ni `shipping`. Se siguen viendo con el envío "A coordinar", el panel no las ofrece para despachar y `PATCH` responde 409. No hace falta migración.
+- **Ingresos del panel de ventas:** suman el total, que ahora incluye el envío.
+
+### Límites conocidos
+
+- La zona sale de la provincia: todo el interior de la provincia de Buenos Aires paga lo mismo que el conurbano.
+- No hay elección de sucursal: el paquete va a la de Correo Argentino más cercana al código postal, como avisa el checkout.
+- La estimación no cuenta feriados.
+
+### Tests
+
+`test/shipping.test.js` (25):
+- **Validación:** campos de más, operadores en lugar de texto, provincia y código postal inválidos, texto de 10.000 caracteres.
+- **Costo:** costo por zona, envío gratis en el borde exacto y retiro sin costo; días hábiles con fin de semana.
+- **Compra:** total con envío; un error no toca carrito, stock ni órdenes; forma desactivada rechazada.
+- **Pago:** línea del envío en Mercado Pago; un pago sin el envío no aprueba; pasa a "preparando" al pagar; email con la dirección.
+- **Despacho:**
+  - permisos: 401 y 403;
+  - número de seguimiento obligatorio;
+  - doble despacho, en secuencia y a la vez, aplicado una sola vez con un solo email;
+  - retiro con la dirección del local;
+  - sin despacho en compras sin pagar, con arrepentimiento o anteriores a los envíos.
+- **Panel:** validación de las tarifas; una tarifa nueva no cambia compras hechas.
+- **Vistas:** checkout con los datos de la última compra escapados; detalle con seguimiento y sin acciones para el comprador; compra vieja "A coordinar"; panel solo para el administrador.
+
+Los tests que no prueban envíos usan `PICKUP` (`test/helpers.js`), retiro sin costo, así sus totales no cambian. `e2e/checkout.spec.js` suma el error sin forma de entrega, el envío a Córdoba con su costo, el seguimiento después de pagar y el despacho desde el panel con el email al comprador, en escritorio y celular.
 
 ---
 
