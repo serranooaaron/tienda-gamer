@@ -3,11 +3,15 @@ import crypto from "node:crypto";
 import Cart from "../models/cart.model.js";
 import Order from "../models/order.model.js";
 import Product from "../models/product.model.js";
+import { getShippingSettings } from "./settings.service.js";
+import { ShippingInputError, readShippingInput, shippingCost } from "../utils/shipping.js";
 
 export class CheckoutError extends Error {
-  constructor(status, message) {
+  // field: el campo del formulario de envío que hay que corregir, si el error es de uno.
+  constructor(status, message, field = null) {
     super(message);
     this.status = status;
+    this.field = field;
   }
 }
 
@@ -19,9 +23,26 @@ const releaseStock = (reserved) =>
 const restoreCart = (cartId, products) =>
   Cart.updateOne({ _id: cartId }, { $push: { products: { $each: products } } });
 
+// Lee la forma de entrega pedida y comprueba que la tienda la ofrezca. Va antes de tocar el
+// carrito: un dato mal cargado no reserva stock.
+const readShipping = async (body) => {
+  let input;
+  try {
+    input = readShippingInput(body);
+  } catch (error) {
+    if (error instanceof ShippingInputError) throw new CheckoutError(400, error.message, error.field);
+    throw error;
+  }
+  const settings = await getShippingSettings();
+  if (!settings.methods[input.method.id]?.enabled) throw new CheckoutError(400, `${input.method.label} no está disponible. Elegí otra forma de entrega`, "method");
+  return { input, settings };
+};
+
 // Convierte el carrito en una orden. Sin transacciones: cada paso es atómico y, si algo
-// falla, se deshace lo hecho. Precio y total salen siempre de la base, nunca del cliente.
-export const createOrderFromCart = async ({ userId, cartId }) => {
+// falla, se deshace lo hecho. Precio, envío y total salen siempre de la base, nunca del cliente.
+export const createOrderFromCart = async ({ userId, cartId, body }) => {
+  const shipping = await readShipping(body);
+
   // Tomar el carrito vaciándolo en una sola operación: de dos pedidos simultáneos, gana uno.
   const claimed = cartId
     ? await Cart.findOneAndUpdate(
@@ -56,11 +77,27 @@ export const createOrderFromCart = async ({ userId, cartId }) => {
       items.push({ product: id, title: product.title, thumbnail: product.thumbnail, price: product.price, quantity });
     }
 
+    const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const { input, settings } = shipping;
+    const cost = shippingCost(input.method, input.zone, subtotal, settings);
+    if (cost === null) throw new CheckoutError(400, `${input.method.label} no está disponible para esa zona`, "method");
+
     return await Order.create({
       code: newOrderCode(),
       user: userId,
       items,
-      total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+      subtotal,
+      total: subtotal + cost,
+      shipping: {
+        method: input.method.id,
+        label: input.method.label,
+        carrier: input.method.carrier,
+        zone: input.zone,
+        cost,
+        contact: input.contact,
+        address: input.address,
+        notes: input.notes,
+      },
     });
   } catch (error) {
     await Promise.all([releaseStock(reserved), restoreCart(cartId, claimed.products)]);

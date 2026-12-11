@@ -2,7 +2,7 @@ import { expect } from "chai";
 import Cart from "../src/models/cart.model.js";
 import Order from "../src/models/order.model.js";
 import Product from "../src/models/product.model.js";
-import { createProduct, loginAs, request } from "./helpers.js";
+import { PICKUP, createProduct, loginAs, request } from "./helpers.js";
 
 const add = (agent, cartId, productId, quantity = 1) =>
   agent.post(`/api/carts/${cartId}/products/${productId}`).send({ quantity }).expect(200);
@@ -24,7 +24,7 @@ describe("Compras", () => {
       await add(agent, cartId, mouse._id, 2);
       await add(agent, cartId, teclado._id, 1);
 
-      const res = await agent.post("/api/orders");
+      const res = await agent.post("/api/orders").send(PICKUP);
 
       expect(res.status).to.equal(201);
       expect(res.body.payload.total).to.equal(450);
@@ -41,7 +41,7 @@ describe("Compras", () => {
       const product = await createProduct({ price: 100 });
       await add(agent, cartId, product._id, 2);
 
-      const res = await agent.post("/api/orders").send({ total: 1, items: [{ price: 1, quantity: 1 }], user: "otro" });
+      const res = await agent.post("/api/orders").send(PICKUP).send({ total: 1, items: [{ price: 1, quantity: 1 }], user: "otro" });
 
       expect(res.status).to.equal(201);
       expect(res.body.payload.total).to.equal(200);
@@ -52,7 +52,7 @@ describe("Compras", () => {
       const { agent, cartId } = await loginAs();
       const product = await createProduct({ price: 100, title: "Mouse original" });
       await add(agent, cartId, product._id);
-      const { body } = await agent.post("/api/orders").expect(201);
+      const { body } = await agent.post("/api/orders").send(PICKUP).expect(201);
 
       await Product.updateOne({ _id: product._id }, { price: 999, title: "Mouse renombrado" });
       const res = await agent.get(`/api/orders/${body.payload._id}`).expect(200);
@@ -62,7 +62,7 @@ describe("Compras", () => {
 
     it("rechaza un carrito vacío", async () => {
       const { agent } = await loginAs();
-      const res = await agent.post("/api/orders");
+      const res = await agent.post("/api/orders").send(PICKUP);
       expect(res.status).to.equal(400);
       expect(await Order.countDocuments()).to.equal(0);
     });
@@ -77,7 +77,7 @@ describe("Compras", () => {
       await add(agent, cartId, escaso._id, 3);
       await Product.updateOne({ _id: escaso._id }, { stock: 1 });
 
-      const res = await agent.post("/api/orders");
+      const res = await agent.post("/api/orders").send(PICKUP);
 
       expect(res.status).to.equal(409);
       expect(res.body.message).to.include("Producto escaso");
@@ -93,7 +93,7 @@ describe("Compras", () => {
       await add(agent, cartId, product._id, 2);
       await Product.updateOne({ _id: product._id }, { status: false });
 
-      await agent.post("/api/orders").expect(409);
+      await agent.post("/api/orders").send(PICKUP).expect(409);
 
       expect(await stockOf(product)).to.equal(5);
       expect(await cartSize(cartId)).to.equal(1);
@@ -105,7 +105,7 @@ describe("Compras", () => {
       await add(agent, cartId, product._id);
       await Product.deleteOne({ _id: product._id });
 
-      await agent.post("/api/orders").expect(409);
+      await agent.post("/api/orders").send(PICKUP).expect(409);
 
       expect(await cartSize(cartId)).to.equal(1);
     });
@@ -117,7 +117,7 @@ describe("Compras", () => {
       const product = await createProduct({ stock: 5 });
       await add(agent, cartId, product._id, 2);
 
-      const results = await Promise.all([agent.post("/api/orders"), agent.post("/api/orders")]);
+      const results = await Promise.all([agent.post("/api/orders").send(PICKUP), agent.post("/api/orders").send(PICKUP)]);
 
       expect(results.map((res) => res.status).sort()).to.deep.equal([201, 400]);
       expect(await Order.countDocuments()).to.equal(1);
@@ -129,7 +129,7 @@ describe("Compras", () => {
       const buyers = await Promise.all([loginAs(), loginAs(), loginAs()]);
       for (const { agent, cartId } of buyers) await add(agent, cartId, product._id);
 
-      const results = await Promise.all(buyers.map(({ agent }) => agent.post("/api/orders")));
+      const results = await Promise.all(buyers.map(({ agent }) => agent.post("/api/orders").send(PICKUP)));
 
       expect(results.map((res) => res.status).sort()).to.deep.equal([201, 409, 409]);
       expect(await stockOf(product)).to.equal(0);
@@ -141,7 +141,7 @@ describe("Compras", () => {
     const buy = async (buyer, overrides) => {
       const product = await createProduct(overrides);
       await add(buyer.agent, buyer.cartId, product._id);
-      return (await buyer.agent.post("/api/orders").expect(201)).body.payload;
+      return (await buyer.agent.post("/api/orders").send(PICKUP).expect(201)).body.payload;
     };
 
     it("lista solo las compras propias, de la más nueva a la más vieja", async () => {
@@ -226,7 +226,7 @@ describe("Compras", () => {
       const { agent, cartId } = await loginAs();
       const product = await createProduct({ title: "Mouse comprado" });
       await add(agent, cartId, product._id);
-      const { body } = await agent.post("/api/orders").expect(201);
+      const { body } = await agent.post("/api/orders").send(PICKUP).expect(201);
 
       const list = await agent.get("/orders").expect(200);
       const detail = await agent.get(`/orders/${body.payload._id}?nueva=1`).expect(200);

@@ -56,3 +56,7 @@ export const loginAs = async (role = "user") => {
   await agent.post("/api/sessions/login").send({ email: data.email, password: data.password }).expect(200);
   return { agent, user, cartId: user.cart.toString(), ...data };
 };
+
+// Forma de entrega para los tests que no prueban envíos: retiro en el local, sin costo, así el
+// total de la orden es el de los productos.
+export const PICKUP = { shipping: { method: "retiro-local", name: "Ana Prueba", phone: "11 5555 0000" } };

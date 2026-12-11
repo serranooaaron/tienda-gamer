@@ -75,7 +75,7 @@
                 </td>
                 <td class="num">{{units}}</td>
                 <td class="num"><strong>{{money total}}</strong></td>
-                <td><span class="badge {{state.badge}}">{{state.label}}</span>{{#if withdrawal.code}} <span class="badge badge--warn" title="Trámite {{withdrawal.code}}">Arrepentimiento</span>{{/if}}</td>
+                <td><span class="badge {{state.badge}}">{{state.label}}</span>{{#if shippingState}} <span class="badge {{shippingState.badge}}">{{shippingState.label}}</span>{{/if}}{{#if withdrawal.code}} <span class="badge badge--warn" title="Trámite {{withdrawal.code}}">Arrepentimiento</span>{{/if}}</td>
                 <td>{{#if method}}{{method}}<small>N.º {{payment.id}}</small>{{else}}<span class="field__hint">—</span>{{/if}}</td>
               </tr>
             {{/each}}

@@ -1,0 +1,100 @@
+<main class="container">
+  {{> adminNav current="envios"}}
+  <header class="page-head admin-head">
+    <div>
+      <p class="eyebrow">Administración</p>
+      <h1>Envíos</h1>
+    </div>
+  </header>
+
+  {{#each queues}}
+    <section class="ship-queue" aria-labelledby="queue-{{status}}">
+      <div class="sales-list-head">
+        <h2 id="queue-{{status}}">{{title}}</h2>
+        <p class="field__hint">{{orders.length}}{{#if full}}+{{/if}} {{#if (eq orders.length 1)}}compra{{else}}compras{{/if}}</p>
+      </div>
+      {{#if orders.length}}
+        <div class="table-wrap">
+          <table class="table table--compact sales-table">
+            <thead>
+              <tr>
+                <th scope="col">Compra</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Entrega</th>
+                <th scope="col">Destino</th>
+                {{#if (eq status "despachado")}}<th scope="col">Seguimiento</th>{{/if}}
+              </tr>
+            </thead>
+            <tbody>
+              {{#each orders}}
+                <tr>
+                  <td><a class="sales-table__code" href="/orders/{{_id}}">{{code}}</a><small><time datetime="{{isoDate createdAt}}">{{dateTime createdAt}}</time></small></td>
+                  <td>{{customer}}<small>{{shipping.contact.phone}}</small></td>
+                  <td>{{shipping.label}}</td>
+                  <td>{{destination}}</td>
+                  {{#if (eq ../status "despachado")}}<td>{{shipping.trackingNumber}}</td>{{/if}}
+                </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+      {{else}}
+        <p class="field__hint ship-queue__empty">{{empty}}</p>
+      {{/if}}
+    </section>
+  {{/each}}
+
+  {{!-- Tarifas propias por forma de entrega y zona. Se aplican a las compras nuevas. --}}
+  <section class="pay-settings ship-settings" aria-labelledby="ship-settings-title">
+    <h2 class="pay-settings__title" id="ship-settings-title">Formas de entrega y tarifas</h2>
+    <form class="ship-settings__form" data-shipping-settings novalidate>
+      <div class="table-wrap">
+        <table class="table table--compact ship-settings__table">
+          <thead>
+            <tr>
+              <th scope="col">Forma de entrega</th>
+              {{#each zones}}<th scope="col" class="num">{{label}}</th>{{/each}}
+            </tr>
+          </thead>
+          <tbody>
+            {{#each methods}}
+              <tr data-method="{{id}}">
+                <th scope="row">
+                  <label class="check"><input type="checkbox" name="enabled" {{#if enabled}}checked{{/if}} /> {{label}}</label>
+                </th>
+                {{#if rates}}
+                  {{#each rates}}
+                    <td class="num">
+                      <label class="sr-only" for="rate-{{../id}}-{{id}}">{{../label}}, {{label}}</label>
+                      <input class="input ship-settings__rate" id="rate-{{../id}}-{{id}}" name="rate-{{id}}" type="number" inputmode="numeric" min="0" max="1000000" step="1" required value="{{value}}" />
+                    </td>
+                  {{/each}}
+                {{else}}
+                  <td colspan="{{@root.zones.length}}" class="field__hint">Sin costo</td>
+                {{/if}}
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+      <div class="ship-settings__grid">
+        <div class="field">
+          <label for="free-from">Envío gratis desde (pesos, 0 para no ofrecerlo)</label>
+          <input class="input" id="free-from" name="freeFrom" type="number" inputmode="numeric" min="0" step="1" required value="{{settings.freeFrom}}" />
+        </div>
+        <div class="field">
+          <label for="pickup-address">Dirección del local para retirar</label>
+          <input class="input" id="pickup-address" name="pickupAddress" type="text" maxlength="120" value="{{settings.pickup.address}}" placeholder="Calle 123, Ciudad" />
+        </div>
+        <div class="field">
+          <label for="pickup-hours">Horario de retiro</label>
+          <input class="input" id="pickup-hours" name="pickupHours" type="text" maxlength="120" value="{{settings.pickup.hours}}" placeholder="Lunes a viernes de 10 a 18" />
+        </div>
+      </div>
+      <div><button class="btn btn--primary" type="submit">Guardar tarifas</button></div>
+    </form>
+    <p class="field__hint">Las tarifas aplican a las compras nuevas: las que ya se hicieron conservan el costo con el que se compraron. Sin dirección del local, el comprador la recibe por email cuando su compra está lista.</p>
+  </section>
+</main>
+
+<script src="/js/adminShipping.js" type="module"></script>

@@ -1,7 +1,8 @@
 import express from "express";
 import mongoose from "mongoose";
 import Order from "../models/order.model.js";
-import { requireAuth, requireVerifiedEmail } from "../middlewares/auth.middleware.js";
+import { requireAdmin, requireAuth, requireVerifiedEmail } from "../middlewares/auth.middleware.js";
+import { ShippingError, advanceShipping } from "../services/shipping.service.js";
 import { CheckoutError, createOrderFromCart } from "../services/orders.service.js";
 import { startPayment } from "../services/payments.service.js";
 import { PaymentError } from "../services/mercadoPago.js";
@@ -14,15 +15,16 @@ const ordersRouter = express.Router();
 
 ordersRouter.use(requireAuth);
 
-// Compra el carrito del usuario logueado. No lee nada del body: el carrito sale de la
-// sesión y los precios de la base.
+// Compra el carrito del usuario logueado. Del body solo se lee la forma de entrega y los datos
+// de quien recibe (validados campo por campo); el carrito sale de la sesión y los precios y el
+// costo del envío, de la base.
 ordersRouter.post("/", requireVerifiedEmail, async (req, res) => {
   try {
-    const order = await createOrderFromCart({ userId: req.user.id, cartId: req.user.cart });
+    const order = await createOrderFromCart({ userId: req.user.id, cartId: req.user.cart, body: req.body });
     return res.status(201).json({ status: "success", payload: order });
   } catch (error) {
     if (error instanceof CheckoutError) {
-      return res.status(error.status).json({ status: "error", message: error.message });
+      return res.status(error.status).json({ status: "error", message: error.message, ...(error.field ? { field: error.field } : {}) });
     }
     return res.status(500).json({ status: "error", message: "No se pudo completar la compra" });
   }
@@ -61,6 +63,17 @@ ordersRouter.post("/:oid/arrepentimiento", async (req, res) => {
       return res.status(error.status).json({ status: "error", message: error.message, ...(error.code ? { code: error.code } : {}) });
     }
     return res.status(500).json({ status: "error", message: "No pudimos registrar el pedido. Probá de nuevo en unos minutos." });
+  }
+});
+
+// Avance del envío, solo el administrador: { status, trackingNumber }.
+ordersRouter.patch("/:oid/shipping", requireAdmin, async (req, res) => {
+  try {
+    const order = await advanceShipping({ orderId: req.params.oid, status: req.body?.status, trackingNumber: req.body?.trackingNumber });
+    return res.status(200).json({ status: "success", payload: { shipping: order.shipping } });
+  } catch (error) {
+    if (error instanceof ShippingError) return res.status(error.status).json({ status: "error", message: error.message });
+    return res.status(500).json({ status: "error", message: "No pudimos actualizar el envío" });
   }
 });
 

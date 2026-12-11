@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { METHOD_IDS, SHIPPING_STATUSES } from "../utils/shipping.js";
 
 // Cada línea guarda una copia del producto: si después cambia el precio o se borra del
 // catálogo, la compra se sigue viendo como se hizo.
@@ -10,6 +11,41 @@ const orderItemSchema = new mongoose.Schema({
   quantity: { type: Number, required: true, min: 1 }
 }, { _id: false });
 
+// Envío de la compra: la forma elegida, su costo al momento de comprar y los datos de quien
+// recibe. El estado avanza desde el panel: preparando → despachado (o listo para retirar) → entregado.
+const shippingEventSchema = new mongoose.Schema({
+  status: { type: String, enum: SHIPPING_STATUSES, required: true },
+  at: { type: Date, required: true }
+}, { _id: false });
+
+const shippingSchema = new mongoose.Schema({
+  method: { type: String, enum: METHOD_IDS, required: true },
+  label: { type: String, required: true },
+  carrier: { type: String, default: null },
+  zone: { type: String, default: null },
+  cost: { type: Number, required: true, min: 0 },
+  contact: {
+    name: { type: String, required: true, maxLength: 80 },
+    phone: { type: String, required: true, maxLength: 20 }
+  },
+  // Sin dirección en el retiro en el local; sin calle en el envío a sucursal.
+  address: {
+    type: new mongoose.Schema({
+      street: { type: String, maxLength: 80 },
+      number: { type: String, maxLength: 10 },
+      floor: { type: String, maxLength: 20 },
+      city: { type: String, required: true, maxLength: 60 },
+      province: { type: String, required: true },
+      postalCode: { type: String, required: true, maxLength: 8 }
+    }, { _id: false }),
+    default: null
+  },
+  notes: { type: String, default: "", maxLength: 200 },
+  status: { type: String, enum: SHIPPING_STATUSES, default: "pendiente" },
+  trackingNumber: { type: String, default: null, maxLength: 40 },
+  events: { type: [shippingEventSchema], default: [] }
+}, { _id: false });
+
 const orderSchema = new mongoose.Schema({
   code: { type: String, required: true, unique: true },
   user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
@@ -17,7 +53,11 @@ const orderSchema = new mongoose.Schema({
     type: [orderItemSchema],
     validate: (items) => items.length > 0
   },
+  // Productos sin el envío. El total ya incluye el envío y es lo que cobra Mercado Pago.
+  // Las compras anteriores a los envíos no tienen subtotal ni envío ("a coordinar").
+  subtotal: { type: Number, min: 0 },
   total: { type: Number, required: true, min: 0 },
+  shipping: { type: shippingSchema, default: null },
   // "pendiente" hasta que Mercado Pago confirma el pago. Las órdenes creadas antes de los
   // pagos no tienen este campo: se muestran como compras de demostración.
   status: { type: String, enum: ["pendiente", "pagada", "cancelada"], default: "pendiente" },
@@ -52,6 +92,8 @@ orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: 1 });
 // Panel de ventas sin filtro de estado: compras de un período, de la más nueva a la más vieja.
 orderSchema.index({ createdAt: -1 });
+// Cola de despacho del panel: compras pagadas con el envío en un estado, las más viejas primero.
+orderSchema.index({ status: 1, "shipping.status": 1, createdAt: 1 });
 
 const Order = mongoose.model("Order", orderSchema);
 

@@ -1,5 +1,6 @@
-{{!-- Secciones del panel de administración. current: "productos" o "ventas". --}}
+{{!-- Secciones del panel de administración. current: "productos", "ventas" o "envios". --}}
 <nav class="admin-nav" aria-label="Secciones del panel">
   <a href="/admin" {{#if (eq current "productos")}}aria-current="page"{{/if}}>Productos</a>
   <a href="/admin/ventas" {{#if (eq current "ventas")}}aria-current="page"{{/if}}>Ventas</a>
+  <a href="/admin/envios" {{#if (eq current "envios")}}aria-current="page"{{/if}}>Envíos</a>
 </nav>

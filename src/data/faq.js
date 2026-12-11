@@ -92,8 +92,21 @@ export const buildFaq = () => [
       {
         id: "envios",
         q: "¿Hacen envíos?",
-        a: ["El envío se coordina después de la compra. Como es una tienda de demostración, no se realizan envíos reales."],
-        keywords: "envio entrega domicilio retiro",
+        a: [
+          "Sí, a todo el país: con Correo Argentino a domicilio o a sucursal, con Andreani a domicilio, o retirás sin costo en el local.",
+          "El costo depende de la provincia y lo ves en el checkout antes de pagar. Desde cierto monto de compra el envío es gratis: el checkout te dice cuánto falta.",
+          "Como es una tienda de demostración, los envíos no se despachan de verdad.",
+        ],
+        keywords: "envio entrega domicilio retiro sucursal correo argentino andreani costo gratis",
+      },
+      {
+        id: "seguimiento",
+        q: "¿Cómo sigo mi envío?",
+        a: [
+          "Cuando despachamos la compra te llega un email con el número de seguimiento del transportista. También lo ves en el detalle de la compra, en \"Mis compras\", con un botón para copiarlo y el link al sitio del correo.",
+          "Si elegiste retirar en el local, te avisamos por email cuando está lista, con la dirección y el horario.",
+        ],
+        keywords: "seguimiento tracking numero despacho correo andreani donde esta mi compra",
       },
       {
         id: "garantia",

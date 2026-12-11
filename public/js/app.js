@@ -85,6 +85,8 @@ export const api = async (url, { method = "GET", body } = {}) => {
   if (!res.ok) {
     const error = new Error(data.message || "Ocurrió un error, intenta de nuevo");
     error.status = res.status;
+    // Si el error es de un campo del formulario, el servidor dice cuál.
+    if (typeof data.field === "string") error.field = data.field;
     throw error;
   }
   return data;

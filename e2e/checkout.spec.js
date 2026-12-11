@@ -1,6 +1,7 @@
 // Recorrido de compra completo, en un navegador real:
-// registro → confirmar el email → producto → carrito → checkout → Mercado Pago (de prueba) →
-// compra pagada → email de confirmación → "Mis compras" → la venta en el panel del administrador.
+// registro → confirmar el email → producto → carrito → checkout con envío a domicilio →
+// Mercado Pago (de prueba) → compra pagada → email de confirmación → "Mis compras" → la venta en
+// el panel del administrador → despacho con número de seguimiento → email al comprador.
 import crypto from "node:crypto";
 import { expect, test } from "@playwright/test";
 
@@ -75,6 +76,21 @@ test("una persona nueva se registra, confirma el email, compra, paga y ve su com
     await page.getByRole("link", { name: "Finalizar compra" }).click();
     await expect(page).toHaveURL(/\/checkout$/);
     await expect(page.locator("[data-verify-alert]")).toHaveCount(0);
+    // Sin forma de entrega, el formulario lo pide junto al campo y no crea la compra.
+    await page.getByRole("button", { name: "Pagar con Mercado Pago" }).click();
+    await expect(page.locator("#err-method")).toHaveText("Elegí cómo querés recibir la compra");
+    expect(await stockOf(request, product._id)).toBe(stockBefore);
+
+    await page.getByLabel(/Correo Argentino a domicilio/).check();
+    await page.getByLabel("Nombre de quien recibe").fill("Valentina Ríos");
+    await page.getByLabel("Teléfono").fill("351 555-0000");
+    await page.getByLabel("Provincia").selectOption("cordoba");
+    await page.getByLabel("Localidad").fill("Córdoba");
+    await page.getByLabel("Código postal").fill("5000");
+    await page.getByLabel("Calle").fill("Av. Colón");
+    await page.getByLabel("Altura").fill("1234");
+    // El envío al interior suma su tarifa al total (o es gratis desde el monto configurado).
+    await expect(page.locator("[data-shipping-cost]")).toHaveText(/13\.900|Gratis/);
     await page.getByRole("button", { name: "Pagar con Mercado Pago" }).click();
     // Página de Mercado Pago de prueba.
     await expect(page.getByRole("heading", { name: "Mercado Pago (prueba)" })).toBeVisible();
@@ -85,6 +101,9 @@ test("una persona nueva se registra, confirma el email, compra, paga y ve su com
   await test.step("vuelta a la tienda: la compra quedó pagada", async () => {
     await expect(page).toHaveURL(/\/orders\/[a-f0-9]{24}\?pago=1$/);
     await expect(page.getByText("Mercado Pago aprobó el pago.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("¡Gracias por tu compra!");
+    await expect(page.locator(".ship-steps [aria-current=step]")).toContainText("Despachada con Correo Argentino");
+    await expect(page.locator(".ship-track")).toContainText("Av. Colón 1234, Córdoba (5000), Córdoba");
     await expect(page.locator(".badge", { hasText: "Pagada" }).first()).toBeVisible();
     orderCode = (await page.locator(".eyebrow").first().textContent()).match(/TG-[A-Z0-9]+/)[0];
     // El stock bajó una unidad y el carrito quedó vacío.
@@ -116,6 +135,18 @@ test("una persona nueva se registra, confirma el email, compra, paga y ve su com
     await expect(row).toContainText("Valentina Ríos");
     await expect(row).toContainText("Pagada");
     await expect(row).toContainText("Visa");
+    await expect(row).toContainText("Preparando");
+  });
+
+  await test.step("el administrador despacha la compra y el comprador recibe el seguimiento", async () => {
+    await page.goto("/admin/envios");
+    await page.getByRole("link", { name: orderCode }).click();
+    await page.getByLabel("Número de seguimiento").fill("AB123456789AR");
+    await page.getByRole("button", { name: "Marcar despachado" }).click();
+    await expect(page.locator(".ship-track__number")).toHaveText("AB123456789AR");
+    await expect(page.locator(".order-badges")).toContainText("En camino");
+    const message = await lastEmail(request, email, `Despachamos tu compra ${orderCode}`);
+    expect(message.text).toContain("AB123456789AR");
   });
 });
 

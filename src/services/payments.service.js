@@ -62,13 +62,19 @@ export const startPayment = async ({ orderId, userId, baseUrl }) => {
   // Con cuotas sin interés activas, Mercado Pago no ofrece más cuotas que las anunciadas.
   const { installments } = await getPaymentSettings();
   const preference = await mercadoPago.createPreference({
-    items: order.items.map((item) => ({
-      id: item.product.toString(),
-      title: item.title,
-      quantity: item.quantity,
-      unit_price: item.price,
-      currency_id: "ARS",
-    })),
+    // El envío va como una línea más: así el monto que cobra Mercado Pago es el total de la orden.
+    items: [
+      ...order.items.map((item) => ({
+        id: item.product.toString(),
+        title: item.title,
+        quantity: item.quantity,
+        unit_price: item.price,
+        currency_id: "ARS",
+      })),
+      ...(order.shipping?.cost > 0
+        ? [{ id: "envio", title: `Envío: ${order.shipping.label}`, quantity: 1, unit_price: order.shipping.cost, currency_id: "ARS" }]
+        : []),
+    ],
     external_reference: order._id.toString(),
     statement_descriptor: "TIENDA GAMER",
     back_urls: { success: returnUrl, pending: returnUrl, failure: returnUrl },
@@ -113,8 +119,16 @@ const applyPayment = async (order, payment) => {
   }
   // Transición condicional: si la orden ya no está pendiente (otro aviso llegó antes),
   // no se toca. Un aviso repetido o tardío no cambia nada dos veces.
-  const nextStatus = payment.status === "approved" ? { status: "pagada" } : {};
-  const result = await Order.updateOne({ _id: order._id, status: PAYABLE }, { $set: { ...paymentInfo, ...nextStatus } });
+  const approved = payment.status === "approved";
+  const nextStatus = approved ? { status: "pagada" } : {};
+  // Con el pago aprobado, el envío pasa a "preparando" en la misma operación.
+  const startShipping = approved && order.shipping
+    ? { set: { "shipping.status": "preparando" }, push: { $push: { "shipping.events": { status: "preparando", at: new Date() } } } }
+    : { set: {}, push: {} };
+  const result = await Order.updateOne(
+    { _id: order._id, status: PAYABLE },
+    { $set: { ...paymentInfo, ...nextStatus, ...startShipping.set }, ...startShipping.push },
+  );
   // El email sale solo con la transición a "pagada", que pasa una vez: un aviso repetido o la
   // vuelta del comprador después del webhook no la repiten. Si el email falla, la compra
   // queda pagada igual y el error queda en el log.

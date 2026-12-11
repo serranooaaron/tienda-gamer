@@ -8,7 +8,7 @@ import PasswordReset from "../src/models/passwordReset.model.js";
 import { forgotLimiter, verifyResendLimiter } from "../src/routes/sessions.route.js";
 import { VERIFY_HOURS } from "../src/utils/emailVerification.js";
 import { mailer } from "../src/utils/mailer.js";
-import { createProduct, loginAs, randomPassword, request, userData } from "./helpers.js";
+import { PICKUP, createProduct, loginAs, randomPassword, request, userData } from "./helpers.js";
 
 // Los tests nunca llaman a Brevo: se reemplaza el envío y se guardan los emails.
 const originalSend = mailer.send;
@@ -86,7 +86,7 @@ describe("Confirmar el email", () => {
     it("sin confirmar arma el carrito pero no puede comprar ni pagar", async () => {
       const account = await register();
       const product = await fillCart(account);
-      const res = await account.agent.post("/api/orders").expect(403);
+      const res = await account.agent.post("/api/orders").send(PICKUP).expect(403);
       expect(res.body.code).to.equal("EMAIL_NOT_VERIFIED");
       expect(res.body.message).to.include(account.email);
       await account.agent.post(`/api/orders/${product._id}/pay`).expect(403);
@@ -100,7 +100,7 @@ describe("Confirmar el email", () => {
       expect((await User.findById(account.user._id).lean()).emailVerified).to.equal(undefined);
       const product = await createProduct({ price: 100, stock: 5 });
       await account.agent.post(`/api/carts/${account.cartId}/products/${product._id}`).send({ quantity: 1 }).expect(200);
-      await account.agent.post("/api/orders").expect(201);
+      await account.agent.post("/api/orders").send(PICKUP).expect(201);
       const page = await account.agent.get("/products").expect(200);
       expect(page.text).to.not.include("data-verify-alert");
     });
@@ -134,7 +134,7 @@ describe("Confirmar el email", () => {
       expect(await EmailVerification.countDocuments({ user: account.user._id })).to.equal(0);
 
       await fillCart(account);
-      await account.agent.post("/api/orders").expect(201);
+      await account.agent.post("/api/orders").send(PICKUP).expect(201);
       await verify(account.token).expect(400);
       const page = await request.get(`/verificar?token=${account.token}`).expect(200);
       expect(page.text).to.include("El link venció o ya se usó");

@@ -1471,3 +1471,111 @@ h1, h2 { text-wrap: balance; }
   .price-drop__chip::after, .showcase__slide:not([hidden]), .stock-live__dot::after { animation: none; }
   .promo, .category-banner, .category-banner__media img { transition: none; }
 }
+
+/* ===================== Envíos: checkout, seguimiento y panel ===================== */
+.checkout-main { display: grid; gap: 20px; min-width: 0; }
+.ship-form { display: grid; gap: 14px; padding: 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.ship-form__title { font-size: 1.15rem; }
+.ship-form__free { margin: 0; }
+.ship-form__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ship-form__grid[hidden], .ship-form__note[hidden] { display: none; }
+.ship-form__grid .field { min-width: 0; }
+.ship-form__grid label small { font-weight: 600; }
+.ship-form__note { margin: 0; }
+.ship-options { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ship-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.ship-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.ship-option__body { display: grid; gap: 2px; min-width: 0; }
+.ship-option__body strong { overflow-wrap: anywhere; }
+.ship-option__body small { color: var(--muted); }
+.ship-option__price { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ship-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.ship-option:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ship-option:active { transform: translateY(1px); }
+.field__error { margin: 0; color: var(--danger); font-size: 0.85rem; font-weight: 600; }
+.field__error[hidden] { display: none; }
+.field__error::before { content: "⚠ "; }
+
+.order-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.order-card__badges { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.ship-track { display: grid; gap: 16px; padding: 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); min-width: 0; }
+.ship-track__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.ship-track__head h2 { font-size: 1.15rem; }
+.ship-track__method { color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
+.ship-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ship-steps__item { position: relative; display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--muted); }
+/* Línea que une cada paso con el siguiente */
+.ship-steps__item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: calc(50% + 18px);
+  right: calc(-50% + 18px);
+  height: 2px;
+  background: var(--border);
+}
+.ship-steps__item.is-done:not(:last-child)::after { background: var(--accent); }
+.ship-steps__dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.ship-steps__item.is-done .ship-steps__dot { border-color: var(--accent); background: var(--accent); color: var(--surface); }
+.ship-steps__item.is-current .ship-steps__dot { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.ship-steps__text { display: grid; gap: 2px; font-size: 0.85rem; min-width: 0; overflow-wrap: anywhere; }
+.ship-steps__item.is-done .ship-steps__text strong, .ship-steps__item.is-current .ship-steps__text strong { color: var(--text); }
+.ship-track__eta { margin: 0; font-weight: 600; }
+.ship-track__tracking { display: grid; gap: 6px; padding: 14px; border-radius: var(--radius-sm); background: var(--bg); border: 1px dashed var(--border-strong); }
+.ship-track__tracking > span { color: var(--muted); font-size: 0.85rem; }
+.ship-track__number { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.15rem; letter-spacing: 1px; overflow-wrap: anywhere; }
+.ship-track__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ship-track__actions .btn { min-height: 40px; }
+.ship-track__data { margin: 0; display: grid; gap: 8px; }
+.ship-track__data div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; }
+.ship-track__data dt { color: var(--muted); font-size: 0.9rem; }
+.ship-track__data dd { margin: 0; overflow-wrap: anywhere; }
+.ship-admin { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.ship-admin__form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.ship-admin__form .field { flex: 1 1 200px; }
+
+.ship-queue { margin-top: 24px; }
+.ship-queue__empty { margin: 0; padding: 14px 16px; border-radius: var(--radius); border: 1px dashed var(--border); }
+.ship-settings { margin-top: 32px; }
+.ship-settings__form { display: grid; gap: 16px; }
+.ship-settings__table { min-width: 620px; }
+.ship-settings__table th[scope="row"] { font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 0.9rem; background: transparent; color: var(--text); }
+.ship-settings__rate { width: 120px; margin-left: auto; text-align: right; padding: 8px 10px; }
+.ship-settings__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+
+@media (max-width: 560px) {
+  .ship-form, .ship-track { padding: 16px; }
+  /* El precio baja debajo del nombre: al lado no deja lugar para leerlo */
+  .ship-option { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px 12px; }
+  .ship-option input { margin-top: 3px; }
+  .ship-option__price { grid-column: 2; }
+  /* Pasos en columna: cuatro en fila no entran en un teléfono */
+  .ship-steps { grid-template-columns: 1fr; gap: 0; }
+  .ship-steps__item { grid-template-columns: 28px minmax(0, 1fr); justify-items: start; align-items: start; gap: 12px; text-align: left; padding-bottom: 14px; }
+  .ship-steps__item:not(:last-child)::after { top: 30px; bottom: 0; left: 13px; right: auto; width: 2px; height: auto; }
+  .ship-steps__text { padding-top: 4px; }
+  .ship-track__data div { grid-template-columns: 1fr; gap: 2px; }
+}
