@@ -64,7 +64,7 @@
             {{#if shipping.address}}<div><dt>{{#if (eq shipping.kind "sucursal")}}Sucursal cerca de{{else}}Dirección{{/if}}</dt><dd>{{shipping.address}}</dd></div>{{/if}}
             {{#if shipping.notes}}<div><dt>Indicaciones</dt><dd>{{shipping.notes}}</dd></div>{{/if}}
             {{#if shipping.pickup}}
-              <div><dt>Dónde retirar</dt><dd>{{#if shipping.pickup.address}}{{shipping.pickup.address}}{{#if shipping.pickup.hours}} · {{shipping.pickup.hours}}{{/if}}{{else}}Te mandamos la dirección y el horario por email cuando esté lista.{{/if}}</dd></div>
+              <div><dt>Dónde retirar</dt><dd>{{#if shipping.pickup.address}}{{shipping.pickup.address}}{{#if shipping.pickup.hours}} · {{shipping.pickup.hours}}{{/if}}{{else}}Cuando esté lista te avisamos por email para coordinar el retiro.{{/if}}</dd></div>
             {{/if}}
           </dl>
 

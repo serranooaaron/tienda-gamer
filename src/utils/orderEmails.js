@@ -134,7 +134,7 @@ export const sendShippingEmail = async (order) => {
     subject = `Tu compra ${order.code} está lista para retirar · Tienda Gamer`;
     body = [
       `Tu compra ${order.code} está lista para retirar en el local.`,
-      pickup.address ? `Dirección: ${pickup.address}` : "Respondé este email y te pasamos la dirección del local.",
+      pickup.address ? `Dirección: ${pickup.address}` : "Respondé este email y coordinamos dónde y cuándo retirarla.",
       pickup.hours ? `Horario: ${pickup.hours}` : "",
       `Retira ${shipping.contact.name} con su DNI y el número de compra.`,
     ];
