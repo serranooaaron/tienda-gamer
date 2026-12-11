@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import Order from "../src/models/order.model.js";
 import Product from "../src/models/product.model.js";
 import { mailer } from "../src/utils/mailer.js";
-import { createProduct, loginAs, request } from "./helpers.js";
+import { PICKUP, createProduct, loginAs, request } from "./helpers.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -11,7 +11,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const buy = async ({ agent, cartId }, overrides = {}) => {
   const product = await createProduct({ price: 2500, stock: 5, ...overrides });
   await agent.post(`/api/carts/${cartId}/products/${product._id}`).send({ quantity: 2 }).expect(200);
-  const { body } = await agent.post("/api/orders").expect(201);
+  const { body } = await agent.post("/api/orders").send(PICKUP).expect(201);
   return { order: body.payload, product };
 };
 

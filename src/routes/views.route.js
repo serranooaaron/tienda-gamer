@@ -23,7 +23,9 @@ import { clearInterests, readInterests, recordInterest, topInterest } from "../u
 import { catalogFacets, filtersToMatch, readCatalogFilters } from "../utils/catalogFilters.js";
 import { SALES_PERIODS, SALES_STATUSES, readSalesFilters, salesReport } from "../services/sales.service.js";
 import { methodLabel } from "../utils/paymentMethods.js";
-import { INSTALLMENT_OPTIONS, getPaymentSettings } from "../services/settings.service.js";
+import { INSTALLMENT_OPTIONS, getPaymentSettings, getShippingSettings } from "../services/settings.service.js";
+import { checkoutShipping, orderShipping, shippingBadge } from "../utils/shippingView.js";
+import { SHIPPING_METHODS, ZONES } from "../utils/shipping.js";
 import { priceChart, priceDrop } from "../utils/priceHistory.js";
 import { CATEGORY_BANNERS, PROMO, catalogHref } from "../data/homeBanners.js";
 import { WITHDRAWAL_REASON_MAX, WITHDRAWAL_WINDOW_DAYS, userWithdrawals, withdrawableOrders } from "../services/withdrawal.service.js";
@@ -436,11 +438,19 @@ viewsRouter.get("/checkout", requireAuth, async (req, res) => {
 
     if (items.length === 0) return res.redirect("/cart");
 
+    const subtotal = items.reduce((acc, item) => acc + item.subtotal, 0);
+    // La última compra con envío propone los mismos datos de entrega.
+    const [settings, last] = await Promise.all([
+      getShippingSettings(),
+      Order.findOne({ user: req.user.id, shipping: mongoose.trusted({ $ne: null }) }, { shipping: 1 }).sort({ createdAt: -1 }).lean(),
+    ]);
+
     return res.render("checkout", {
       title: "Revisa tu compra",
       items,
-      totalAmount: items.reduce((acc, item) => acc + item.subtotal, 0),
+      totalAmount: subtotal,
       totalItems: items.reduce((acc, item) => acc + item.quantity, 0),
+      shipping: checkoutShipping({ settings, subtotal, last: last?.shipping }),
       canConfirm: items.length === products.length && items.every((item) => !item.problem),
     });
   } catch (error) {
@@ -457,6 +467,7 @@ viewsRouter.get("/orders", requireAuth, async (req, res) => {
         ...order,
         units: order.items.reduce((acc, item) => acc + item.quantity, 0),
         state: paymentState(order),
+        shippingState: shippingBadge(order),
       })),
     });
   } catch (error) {
@@ -499,9 +510,18 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
     const canSee = order && (req.user.role === "admin" || order.user.toString() === req.user.id);
     if (!canSee) return renderError(res, 404, "Esa compra no existe");
 
+    const shipping = orderShipping(order, await getShippingSettings());
+    const isAdmin = req.user.role === "admin";
     return res.render("orderDetail", {
       title: `Compra ${order.code}`,
       order,
+      shipping,
+      // Acciones del administrador sobre el envío, según el estado y la forma de entrega.
+      shippingActions: isAdmin && shipping && order.status === "pagada" && !order.withdrawal?.code ? {
+        dispatch: shipping.status === "preparando" && shipping.kind !== "retiro",
+        ready: shipping.status === "preparando" && shipping.kind === "retiro",
+        deliver: ["despachado", "listo-para-retirar"].includes(shipping.status),
+      } : null,
       items: order.items.map((item) => ({ ...item, subtotal: item.price * item.quantity })),
       justPlaced: req.query.nueva === "1",
       // El aviso sale del estado guardado, nunca de lo que diga la URL.
@@ -545,11 +565,54 @@ viewsRouter.get("/admin/ventas", requireAdmin, async (req, res) => {
         customer: order.user ? { name: `${order.user.first_name} ${order.user.last_name}`, email: order.user.email } : null,
         units: order.items.reduce((acc, item) => acc + item.quantity, 0),
         state: paymentState(order),
+        shippingState: shippingBadge(order),
         method: methodLabel(order.payment?.method),
       })),
     });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar las ventas");
+  }
+});
+
+// Panel de envíos: compras pagadas por despachar o en camino, y las tarifas de cada forma de entrega.
+const SHIPPING_QUEUE_LIMIT = 50;
+const SHIPPING_QUEUES = [
+  { status: "preparando", title: "Para preparar y despachar", empty: "No hay compras pagadas esperando el despacho." },
+  { status: "listo-para-retirar", title: "Listas para retirar", empty: "Nadie tiene una compra esperando en el local." },
+  { status: "despachado", title: "En camino", empty: "No hay envíos en camino." },
+];
+viewsRouter.get("/admin/envios", requireAdmin, async (req, res) => {
+  try {
+    const [settings, ...queues] = await Promise.all([
+      getShippingSettings(),
+      ...SHIPPING_QUEUES.map(({ status }) =>
+        Order.find({ status: "pagada", "shipping.status": status, "withdrawal.code": null })
+          .sort({ createdAt: 1 })
+          .limit(SHIPPING_QUEUE_LIMIT)
+          .populate("user", "first_name last_name email")
+          .lean()),
+    ]);
+    return res.render("adminShipping", {
+      title: "Envíos",
+      queues: SHIPPING_QUEUES.map((queue, index) => ({
+        ...queue,
+        orders: queues[index].map((order) => ({
+          ...order,
+          customer: order.user ? `${order.user.first_name} ${order.user.last_name}` : "Cuenta borrada",
+          destination: orderShipping(order, settings).address || "Retiro en el local",
+        })),
+        full: queues[index].length === SHIPPING_QUEUE_LIMIT,
+      })),
+      settings,
+      zones: ZONES,
+      methods: SHIPPING_METHODS.map((method) => ({
+        ...method,
+        enabled: settings.methods[method.id].enabled,
+        rates: method.kind === "retiro" ? null : ZONES.map((zone) => ({ ...zone, value: settings.methods[method.id].rates[zone.id] })),
+      })),
+    });
+  } catch (error) {
+    return renderError(res, 500, "No es posible mostrar los envíos");
   }
 });
 

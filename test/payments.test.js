@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import Order from "../src/models/order.model.js";
 import { mercadoPago } from "../src/services/mercadoPago.js";
-import { createProduct, loginAs, request } from "./helpers.js";
+import { PICKUP, createProduct, loginAs, request } from "./helpers.js";
 
 // Los tests nunca llaman a Mercado Pago: se reemplazan las dos funciones del cliente
 // y se guarda qué recibieron.
@@ -12,7 +12,7 @@ let payments;
 const buyOne = async (agent, cartId, overrides = {}) => {
   const product = await createProduct({ price: 1500, stock: 3, ...overrides });
   await agent.post(`/api/carts/${cartId}/products/${product._id}`).send({ quantity: 2 }).expect(200);
-  const { body } = await agent.post("/api/orders").expect(201);
+  const { body } = await agent.post("/api/orders").send(PICKUP).expect(201);
   return { order: body.payload, product };
 };
 

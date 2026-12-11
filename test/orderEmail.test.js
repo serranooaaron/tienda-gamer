@@ -3,7 +3,7 @@ import Order from "../src/models/order.model.js";
 import { mercadoPago } from "../src/services/mercadoPago.js";
 import { cancelOrder, handleNotification } from "../src/services/payments.service.js";
 import { mailer } from "../src/utils/mailer.js";
-import { createProduct, loginAs } from "./helpers.js";
+import { PICKUP, createProduct, loginAs } from "./helpers.js";
 
 // Ni Mercado Pago ni Brevo: se reemplazan las funciones del cliente y se guarda lo enviado.
 const original = { ...mercadoPago };
@@ -15,7 +15,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 const buy = async (agent, cartId, overrides = {}) => {
   const product = await createProduct({ price: 1500, stock: 3, ...overrides });
   await agent.post(`/api/carts/${cartId}/products/${product._id}`).send({ quantity: 2 }).expect(200);
-  const { body } = await agent.post("/api/orders").expect(201);
+  const { body } = await agent.post("/api/orders").send(PICKUP).expect(201);
   return body.payload;
 };
 const pay = (order, overrides = {}) => {

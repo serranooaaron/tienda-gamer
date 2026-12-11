@@ -5,7 +5,7 @@ import Product from "../src/models/product.model.js";
 import { mercadoPago } from "../src/services/mercadoPago.js";
 import { ORDER_TTL_MINUTES, expireStaleOrders } from "../src/services/payments.service.js";
 import { manifestFor } from "../src/utils/webhookSignature.js";
-import { createProduct, loginAs, request } from "./helpers.js";
+import { PICKUP, createProduct, loginAs, request } from "./helpers.js";
 
 // Clave de los tests, generada en cada corrida: en el código no queda ninguna fija.
 const SECRET = crypto.randomBytes(24).toString("hex");
@@ -27,7 +27,7 @@ const buyOne = async () => {
   const { agent, cartId } = await loginAs();
   const product = await createProduct({ price: 1500, stock: 3 });
   await agent.post(`/api/carts/${cartId}/products/${product._id}`).send({ quantity: 2 }).expect(200);
-  const { body } = await agent.post("/api/orders").expect(201);
+  const { body } = await agent.post("/api/orders").send(PICKUP).expect(201);
   return { agent, order: body.payload, product };
 };
 

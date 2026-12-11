@@ -2,7 +2,7 @@ import { expect } from "chai";
 import Product from "../src/models/product.model.js";
 import { mercadoPago } from "../src/services/mercadoPago.js";
 import { PRICE_HISTORY_MAX, priceChangeUpdate, priceChart, priceDrop } from "../src/utils/priceHistory.js";
-import { createProduct, loginAs, productData, request } from "./helpers.js";
+import { PICKUP, createProduct, loginAs, productData, request } from "./helpers.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 // Una fecha fija de referencia: los tests no dependen de "hoy".
@@ -228,7 +228,7 @@ describe("Cuotas sin interés", () => {
     const buy = async (agent, cartId) => {
       const product = await createProduct({ price: 3000, stock: 5 });
       await agent.post(`/api/carts/${cartId}/products/${product._id}`).send({ quantity: 1 }).expect(200);
-      const { body } = await agent.post("/api/orders").expect(201);
+      const { body } = await agent.post("/api/orders").send(PICKUP).expect(201);
       await agent.post(`/api/orders/${body.payload._id}/pay`).expect(201);
     };
 

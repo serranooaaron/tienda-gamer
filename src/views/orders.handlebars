@@ -12,7 +12,10 @@
             <span class="order-card__code">{{code}}</span>
             <time datetime="{{isoDate createdAt}}">{{dateTime createdAt}}</time>
             <span class="order-card__units">{{units}} {{#if (eq units 1)}}unidad{{else}}unidades{{/if}}</span>
-            <span class="badge {{state.badge}}">{{state.label}}</span>
+            <span class="order-card__badges">
+              <span class="badge {{state.badge}}">{{state.label}}</span>
+              {{#if shippingState}}<span class="badge {{shippingState.badge}}">{{shippingState.label}}</span>{{/if}}
+            </span>
             <strong>{{money total}}</strong>
           </a>
         </li>
