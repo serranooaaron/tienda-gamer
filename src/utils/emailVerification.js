@@ -4,7 +4,8 @@ import crypto from "node:crypto";
 import mongoose from "mongoose";
 import EmailVerification from "../models/emailVerification.model.js";
 import User from "../models/user.model.js";
-import { appUrl, escapeHtml, mailer } from "./mailer.js";
+import { appUrl, mailer } from "./mailer.js";
+import { renderEmail } from "./emailLayout.js";
 
 export const VERIFY_HOURS = 48;
 const TOKEN_FORMAT = /^[A-Za-z0-9_-]{43}$/;
@@ -14,6 +15,22 @@ const hashToken = (token) => crypto.createHash("sha256").update(token).digest("h
 // Solo una cuenta creada con emailVerified: false está sin confirmar. Las cuentas que ya
 // existían antes de este cambio no tienen el campo y cuentan como confirmadas.
 export const isEmailVerified = (user) => user?.emailVerified !== false;
+
+// Asunto y contenido del email (sin tocar la base): lo usa también scripts/preview-emails.js.
+export const verificationEmail = ({ user, link, base }) => {
+  const { html, text } = renderEmail({
+    preheader: `Un toque y listo: el link vence en ${VERIFY_HOURS} horas.`,
+    badge: { label: "Falta un paso", tone: "wait" },
+    title: "Confirmá tu email",
+    greeting: `Hola, ${user.first_name}:`,
+    intro: ["Confirmá tu email para poder pagar tus compras."],
+    body: [`El link vence en ${VERIFY_HOURS} horas y sirve una sola vez.`],
+    cta: { label: "Confirmar mi email", url: link },
+    note: "Si no creaste una cuenta en Tienda Gamer, ignorá este email.",
+    siteUrl: base,
+  });
+  return { subject: "Confirma tu email · Tienda Gamer", html, text };
+};
 
 // Crea un link nuevo (borrando los anteriores de esa cuenta) y envía el email.
 export const sendVerificationEmail = async (user) => {
@@ -28,13 +45,10 @@ export const sendVerificationEmail = async (user) => {
   });
 
   const link = `${base}/verificar?token=${token}`;
-  const greeting = `Hola, ${user.first_name}:`;
   await mailer.send({
     to: user.email,
     name: `${user.first_name} ${user.last_name}`,
-    subject: "Confirma tu email · Tienda Gamer",
-    text: `${greeting}\n\nConfirma tu email para poder pagar tus compras. Entra a este link (vence en ${VERIFY_HOURS} horas):\n${link}\n\nSi no creaste una cuenta en Tienda Gamer, ignora este email.`,
-    html: `<p>${escapeHtml(greeting)}</p><p>Confirma tu email para poder pagar tus compras. El link vence en ${VERIFY_HOURS} horas.</p><p><a href="${escapeHtml(link)}">Confirmar mi email</a></p><p>Si no creaste una cuenta en Tienda Gamer, ignora este email.</p>`,
+    ...verificationEmail({ user, link, base }),
   });
 };
 
