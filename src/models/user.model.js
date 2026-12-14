@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { ROLES } from "../utils/roles.js";
 
 const userSchema = new mongoose.Schema({
   first_name: { type: String, required: true, trim: true, maxLength: 50 },
@@ -13,7 +14,8 @@ const userSchema = new mongoose.Schema({
   },
   // select: false evita que el hash viaje en cualquier consulta que no lo pida explicitamente.
   password: { type: String, required: true, select: false },
-  role: { type: String, enum: ["user", "admin"], default: "user" },
+  // Comprador, ventas y despacho, o administrador general (ver utils/roles.js).
+  role: { type: String, enum: ROLES, default: "user" },
   // Versión de las sesiones: cada token guarda la que había al iniciar sesión.
   // Recuperar la contraseña la sube y los tokens anteriores dejan de valer.
   sessionVersion: { type: Number, default: 0, min: 0 },
@@ -23,6 +25,9 @@ const userSchema = new mongoose.Schema({
   emailVerified: { type: Boolean },
   cart: { type: mongoose.Schema.Types.ObjectId, ref: "Cart" }
 }, { timestamps: true });
+
+// Equipo de la tienda en el panel de usuarios: las pocas cuentas con rol de ventas o administrador.
+userSchema.index({ role: 1 });
 
 const User = mongoose.model("User", userSchema);
 

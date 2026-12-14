@@ -1,0 +1,26 @@
+import mongoose from "mongoose";
+
+// Registro de cambios sensibles hechos desde el panel: quién, qué, cuándo y desde dónde.
+// Solo se agregan entradas; ninguna ruta las edita ni las borra.
+export const AUDIT_ACTIONS = ["rol.cambiado"];
+
+const auditLogSchema = new mongoose.Schema({
+  action: { type: String, required: true, enum: AUDIT_ACTIONS },
+  // Quién lo hizo. El email se copia: si la cuenta se borra, el registro sigue diciendo quién fue.
+  actor: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  actorEmail: { type: String, required: true },
+  // Sobre qué: una cuenta, una compra, un ajuste. label es lo que se muestra (email, código).
+  target: {
+    kind: { type: String, required: true, enum: ["usuario"] },
+    id: { type: mongoose.Schema.Types.ObjectId, required: true },
+    label: { type: String, required: true },
+  },
+  before: { type: String, default: null, maxLength: 200 },
+  after: { type: String, default: null, maxLength: 200 },
+  ip: { type: String, default: null, maxLength: 64 },
+}, { timestamps: { createdAt: true, updatedAt: false } });
+
+// Historial del panel: lo más nuevo primero, por tipo de cambio.
+auditLogSchema.index({ action: 1, createdAt: -1 });
+
+export default mongoose.model("AuditLog", auditLogSchema);

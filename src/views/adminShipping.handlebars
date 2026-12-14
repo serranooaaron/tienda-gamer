@@ -44,7 +44,9 @@
     </section>
   {{/each}}
 
-  {{!-- Tarifas propias por forma de entrega y zona. Se aplican a las compras nuevas. --}}
+  {{!-- Tarifas propias por forma de entrega y zona. Se aplican a las compras nuevas.
+       Solo el administrador general las cambia; ventas y despacho no las ve. --}}
+  {{#if isAdmin}}
   <section class="pay-settings ship-settings" aria-labelledby="ship-settings-title">
     <h2 class="pay-settings__title" id="ship-settings-title">Formas de entrega y tarifas</h2>
     <form class="ship-settings__form" data-shipping-settings novalidate>
@@ -95,6 +97,7 @@
     </form>
     <p class="field__hint">Las tarifas aplican a las compras nuevas: las que ya se hicieron conservan el costo con el que se compraron. Sin dirección del local, el email de "lista para retirar" le pide al comprador que responda para coordinar el retiro.</p>
   </section>
+  {{/if}}
 </main>
 
 <script src="/js/adminShipping.js" type="module"></script>
