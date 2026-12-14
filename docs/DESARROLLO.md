@@ -18,12 +18,15 @@ src/
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
+  utils/emailLayout.js      Formato de todos los emails: HTML para clientes de correo y texto plano con los mismos datos
+  utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento
   utils/                    Validación de entradas, límite de intentos, subida de imágenes
   data/                     Catálogo de ejemplo y funciones de seed
   views/                    Plantillas Handlebars
 public/
   js/                       JavaScript del navegador y módulos compartidos con el servidor
   css/styles.css            Estilos con tokens de color en :root
+scripts/preview-emails.js   Escribe todos los emails con datos de ejemplo en .emails/ para verlos sin mandarlos
 test/                       Tests de integración con Mocha, Chai y Supertest sobre MongoDB en memoria
 e2e/                        Tests de punta a punta con Playwright (scripts/e2e-server.js)
 ```
@@ -86,6 +89,55 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 - una cuenta vieja sin el campo `role` sigue entrando como comprador.
 
 `e2e/roles.spec.js` (escritorio y celular): el administrador busca una cuenta nueva, le da el rol con la confirmación y lo ve en el historial; esa persona entra al panel de ventas desde el menú de la cuenta, ve Ventas y Envíos sin las tarifas, y `/admin` le responde 403.
+
+---
+
+## Emails con el formato de la tienda (14/12/2026)
+
+### Qué cambió
+
+- Los seis emails de la tienda salen con la identidad visual del sitio: confirmar el email, crear una contraseña nueva, compra confirmada, compra despachada, lista para retirar y arrepentimiento.
+- Cada uno tiene la franja ciruela con el nombre en menta, una etiqueta de estado con color ("Pago aprobado", "En camino", "Falta un paso"), un título grande, el detalle de la compra cuando corresponde, una caja con el dato que hay que guardar (número de operación, de seguimiento, de trámite, dirección del local) y un botón verde para ir a la compra.
+- El número de pago de Mercado Pago ahora se llama "N.º de operación", como en el comprobante de Mercado Pago.
+- `npm run emails:preview` escribe todos los emails con datos de ejemplo en `.emails/` (fuera del repo) para revisarlos en el navegador sin mandar nada.
+
+### Cómo funciona
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| `renderEmail` | `src/utils/emailLayout.js` | Recibe los datos del email (etiqueta, título, saludo, párrafos, detalle, total, caja destacada, botón, aclaración) y devuelve `{ html, text }` |
+| Armados por email | `orderPaidEmail`, `shippingEmail`, `withdrawalEmail` en `src/utils/orderEmails.js`; `verificationEmail` y `resetEmail` | Asunto y contenido de cada email, sin tocar la base |
+| Envíos | `sendOrderPaidEmail`, `sendShippingEmail`, `sendWithdrawalEmail`, `sendVerificationEmail`, `sendResetEmail` | Buscan a quien recibe y llaman a `mailer.send`, igual que antes |
+| Vista previa | `scripts/preview-emails.js` | Llama a los armados con una compra de ejemplo y escribe `.html` y `.txt` |
+
+1. Cada email describe su contenido como datos; `renderEmail` arma con ellos el HTML y el texto plano. Las dos versiones salen del mismo objeto, así no pueden decir cosas distintas.
+2. El HTML es una tabla de 600 px con los estilos en línea. En pantallas de menos de 620 px ocupa todo el ancho con menos margen.
+3. Los colores son los tokens de `public/css/styles.css`: ciruela, verde, menta y los neutros del tema claro; los del tema oscuro (grafito) van en un `@media (prefers-color-scheme: dark)`.
+4. Los envíos no cambiaron: siguen saliendo una sola vez en la misma transición que antes (pago aprobado, envío que avanza, pedido de arrepentimiento).
+
+### Por qué
+
+- **Tablas y estilos en línea:** Gmail y Outlook descartan buena parte del CSS de un `<style>`, y Outlook de escritorio no entiende flexbox ni grid. Lo que está en línea se ve igual en todos.
+- **Sin imágenes:** el nombre de la tienda es texto. Muchos clientes bloquean las imágenes hasta que la persona las habilita, y Gmail no muestra SVG.
+- **Modo oscuro:** Apple Mail, Mail de iOS y Outlook aplican el `@media`; Outlook.com usa los selectores `[data-ogsc]`. Gmail no lee esas reglas e invierte los colores por su cuenta: por eso la franja de arriba ya es oscura y el botón es verde con texto ciruela, que se lee bien invertido o no.
+- **Botón "a prueba de balas":** una celda con fondo verde y un link con relleno, en lugar de un `<button>` o un link con `display:block`, que Outlook de escritorio dibuja como texto suelto.
+- **Contraste medido:** texto del botón y de las etiquetas 10,1:1; texto secundario 7,7:1 en claro y 6,8:1 en oscuro; total 5,9:1 y 11,8:1. Las etiquetas de estado llevan además un ícono, así el color no es la única señal.
+- **Sin MJML ni plantillas nuevas:** el formato es una sola función de unas 190 líneas. Una dependencia para compilar emails no se justifica con seis emails.
+- **Escapado:** todo texto pasa por `escapeHtml` en el HTML (títulos de productos, nombres, direcciones, links). El texto plano no se escapa porque no se interpreta.
+- **Armado separado del envío:** se puede probar y previsualizar cada email sin base ni Brevo.
+
+### Tests
+
+`test/emailLayout.test.js` (8 tests):
+- los seis emails salen en HTML con el formato, preparados para el modo oscuro, y con texto plano;
+- ninguno carga imágenes, hojas de estilo ni scripts de afuera;
+- el texto plano trae el detalle, el total, el número de operación y el link;
+- el dato clave de cada aviso va destacado (seguimiento, dirección del local, trámite, link de confirmación);
+- un título, nombre o link con `<script>` sale escapado en el HTML;
+- sin `APP_URL` el email sale sin botón; una compra vieja sin envío ni número de operación no lo rompe;
+- el texto plano no deja líneas vacías de más.
+
+Los tests de cada email (`orderEmail`, `shipping`, `emailVerification`, `passwordReset`) siguen pasando sin cambios, salvo el texto "N.º de operación".
 
 ---
 
