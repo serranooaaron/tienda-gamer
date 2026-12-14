@@ -9,9 +9,11 @@ Para instalar y ejecutar el proyecto, ver el [README](../readme.md).
 src/
   app.js                    Arma Express: cabeceras, rutas y vistas (sin abrir el puerto, para los tests)
   server.js                 Conecta la base, abre el puerto y apaga de forma ordenada
-  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado)
+  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios)
   routes/                   API (/api/...) y vistas renderizadas en el servidor
   middlewares/              Sesión (rol, nombre y email leídos de la base), permisos y cabeceras de seguridad
+  utils/roles.js            Roles (comprador, ventas y despacho, administrador general) y qué ve cada uno
+  services/users.service.js   Usuarios y roles: dar o quitar el rol de ventas, con registro de cambios
   services/orders.service.js  Checkout: convierte el carrito en una orden, con su envío
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
@@ -27,6 +29,63 @@ e2e/                        Tests de punta a punta con Playwright (scripts/e2e-s
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Tres roles: comprador, ventas y despacho, administrador general (14/12/2026)
+
+### Qué cambió
+
+- Hay un rol nuevo, **ventas y despacho**, entre el comprador y el administrador:
+  - ve **Ventas** y **Envíos** en el panel, el detalle de cualquier compra y despacha (número de seguimiento, lista para retirar, entregada);
+  - no ve **Productos** ni **Usuarios**, ni las tarifas de envío, y la API le responde 403 si intenta cambiar productos, ajustes o roles.
+- El **administrador general** (el `admin` de siempre) tiene una pantalla nueva, **Usuarios y roles** (`/admin/usuarios`):
+  - qué puede hacer cada rol, en tres tarjetas;
+  - el equipo de la tienda y una búsqueda por el principio del email;
+  - un botón para dar o quitar el rol de ventas, con confirmación;
+  - los últimos 20 cambios de rol: cuándo, a quién, de qué a qué y quién lo hizo.
+- En el encabezado, ventas ve "Panel de ventas" y el administrador "Administrar".
+- `npm run dev:memory` crea también `ventas@tienda.test`.
+
+### Cómo funciona
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Roles | `src/utils/roles.js` | `ROLES`, nombres para mostrar, `isStaff`, roles que se asignan desde el panel y la primera página del panel de cada uno |
+| Permisos | `requireRole(...roles)`, `requireAdmin`, `requireStaff` en `src/middlewares/auth.middleware.js` | `requireStaff` deja pasar a ventas y al administrador; las vistas reciben `isAdmin`, `isStaff` y `panelHome` |
+| Cambio de rol | `changeRole` en `src/services/users.service.js`, `PATCH /api/users/:uid/role` | Valida, cambia y registra |
+| Registro de cambios | `src/models/auditLog.model.js` | Quién, qué, sobre quién, antes, después, IP y fecha |
+| Pantalla | `src/views/adminUsers.handlebars`, `partials/userRoleTable.handlebars`, `public/js/adminUsers.js` | Equipo, búsqueda, botones e historial |
+
+1. El valor de `role` sigue siendo `"user"` o `"admin"` para las cuentas que ya existían, y se suma `"ventas"`. No hay migración: las cuentas de Atlas quedan como estaban.
+2. `changeRole` acepta solo `"user"` o `"ventas"`, rechaza la propia cuenta y las de administradores, y cambia el rol con un `findOneAndUpdate` condicionado al rol que leyó. Si dos pedidos llegan a la vez, el segundo no encuentra el rol viejo y no escribe un segundo registro.
+3. El rol se lee de la base en cada pedido (`attachUser`), así que dar o quitar el rol aplica en el siguiente clic de esa persona, sin que tenga que volver a iniciar sesión.
+4. Ventas no se cuenta como visita en las estadísticas de productos, igual que el administrador.
+
+### Por qué
+
+- **Valores de siempre para los roles viejos:** cambiar `"admin"` por otro nombre obligaba a migrar las cuentas de Atlas y abría una ventana en la que un deploy a medias dejaba sin panel al administrador.
+- **El administrador general no se crea desde el panel:** una sesión robada de un administrador no puede crear otro administrador para quedarse, ni sacar al dueño. Se crea con `npm run seed` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`), que exige acceso a la base.
+- **Ventas no ve las tarifas ni el catálogo:** despachar no necesita cambiar precios, y un error en una tarifa o en un precio se cobra en todas las compras siguientes.
+- **Registro aparte y sin rutas para editarlo:** un cambio de permisos tiene que poder reconstruirse después. El email del que hizo el cambio se copia para que el registro siga teniendo sentido aunque esa cuenta se borre.
+- **Búsqueda por el principio del email:** usa el índice único de `email` en vez de recorrer todas las cuentas; el texto se escapa, así una búsqueda como `(a+)+$` no cuelga la base. Se suma un índice en `role` para listar el equipo.
+- **En celular** las tablas de usuarios pasan a tarjetas (nombre, rol y botón uno debajo del otro) y la barra del panel ajusta el relleno para que las cuatro secciones entren en 320 px.
+
+### Tests
+
+`test/roles.test.js` (13 tests):
+- ventas ve ventas, envíos y el detalle de cualquier compra, y despacha;
+- ventas recibe 403 en el catálogo, los ajustes, los roles y la pantalla de usuarios, sin cambiar nada;
+- el panel de envíos no le muestra las tarifas ni las secciones del administrador;
+- el encabezado lleva a ventas a su panel; el comprador no ve ninguno, ni compras ajenas, ni puede despachar;
+- dar el rol aplica sin volver a iniciar sesión, queda registrado y se puede quitar; repetir un rol no registra nada;
+- no se crea ni se quita un administrador general desde el panel, ni se cambia el rol propio;
+- roles inválidos, operadores de Mongo, arrays, textos de 10.000 caracteres, ids rotos y campos extra (`email`, `sessionVersion`) no cambian nada;
+- tres cambios a la vez dejan un solo registro;
+- la pantalla escapa los nombres y las búsquedas con caracteres de regex no rompen;
+- una cuenta vieja sin el campo `role` sigue entrando como comprador.
+
+`e2e/roles.spec.js` (escritorio y celular): el administrador busca una cuenta nueva, le da el rol con la confirmación y lo ve en el historial; esa persona entra al panel de ventas desde el menú de la cuenta, ve Ventas y Envíos sin las tarifas, y `/admin` le responde 403.
 
 ---
 
