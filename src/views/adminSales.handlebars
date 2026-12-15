@@ -7,6 +7,30 @@
     </div>
   </header>
 
+  {{!-- Transferencias con comprobante: se confirman desde el detalle de cada compra. --}}
+  <section class="ship-queue transfer-queue" aria-labelledby="transfer-queue-title">
+    <div class="sales-list-head">
+      <h2 id="transfer-queue-title">Transferencias por confirmar</h2>
+      <p class="field__hint">{{transfers.length}} {{#if (eq transfers.length 1)}}compra{{else}}compras{{/if}}</p>
+    </div>
+    {{#if transfers.length}}
+      <ul class="transfer-queue__list">
+        {{#each transfers}}
+          <li class="transfer-queue__item">
+            <a class="sales-table__code" href="/orders/{{_id}}">{{code}}</a>
+            <span class="transfer-queue__who">{{customer}}</span>
+            <strong class="transfer-queue__amount">{{money total}}</strong>
+            <small>{{#if transfer.operationNumber}}Op. {{transfer.operationNumber}} · {{/if}}{{transfer.receipts.length}} {{#if (eq transfer.receipts.length 1)}}comprobante{{else}}comprobantes{{/if}} · <time datetime="{{isoDate transfer.submittedAt}}">{{dateTime transfer.submittedAt}}</time></small>
+            {{#if hasDuplicates}}<span class="badge badge--out">Posible comprobante reusado</span>{{/if}}
+            <a class="btn btn--sm btn--primary" href="/orders/{{_id}}">Revisar</a>
+          </li>
+        {{/each}}
+      </ul>
+    {{else}}
+      <p class="ship-queue__empty field__hint">No hay comprobantes esperando. Cuando un comprador mande uno, aparece acá y les llega un email a ventas y al administrador.</p>
+    {{/if}}
+  </section>
+
   <form class="toolbar sales-filters" method="GET" action="/admin/ventas" role="search" aria-label="Filtrar ventas">
     <div class="field">
       <label for="sales-period">Período</label>

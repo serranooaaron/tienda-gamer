@@ -2,7 +2,14 @@ import mongoose from "mongoose";
 
 // Registro de cambios sensibles hechos desde el panel: quién, qué, cuándo y desde dónde.
 // Solo se agregan entradas; ninguna ruta las edita ni las borra.
-export const AUDIT_ACTIONS = ["rol.cambiado"];
+export const AUDIT_ACTIONS = [
+  "rol.cambiado",
+  // Datos bancarios: pedido de cambio (antes de confirmar por email), cambio aplicado y
+  // transferencia ofrecida o no en el checkout.
+  "banco.pedido", "banco.cambiado", "banco.activado",
+  // Transferencias revisadas por ventas o el administrador.
+  "pago.confirmado", "pago.rechazado",
+];
 
 const auditLogSchema = new mongoose.Schema({
   action: { type: String, required: true, enum: AUDIT_ACTIONS },
@@ -11,7 +18,7 @@ const auditLogSchema = new mongoose.Schema({
   actorEmail: { type: String, required: true },
   // Sobre qué: una cuenta, una compra, un ajuste. label es lo que se muestra (email, código).
   target: {
-    kind: { type: String, required: true, enum: ["usuario"] },
+    kind: { type: String, required: true, enum: ["usuario", "ajuste", "compra"] },
     id: { type: mongoose.Schema.Types.ObjectId, required: true },
     label: { type: String, required: true },
   },

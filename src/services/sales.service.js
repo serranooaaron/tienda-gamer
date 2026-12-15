@@ -22,6 +22,7 @@ export const SALES_STATUSES = [
   { value: "", label: "Todos los estados" },
   { value: "pagada", label: "Pagadas" },
   { value: "pendiente", label: "Pendientes" },
+  { value: "por-confirmar", label: "Esperando confirmación" },
   { value: "cancelada", label: "Canceladas" },
   { value: "demo", label: "Demostración" },
 ];
@@ -86,7 +87,8 @@ const summaryOf = async (match) => {
               orders: { $sum: 1 },
               paid: { $sum: { $cond: [{ $eq: ["$status", "pagada"] }, 1, 0] } },
               revenue: { $sum: { $cond: [{ $eq: ["$status", "pagada"] }, "$total", 0] } },
-              pending: { $sum: { $cond: [{ $eq: ["$status", "pendiente"] }, 1, 0] } },
+              // Pendientes de pago: las que esperan el pago y las transferencias por confirmar.
+              pending: { $sum: { $cond: [{ $in: ["$status", ["pendiente", "por-confirmar"]] }, 1, 0] } },
               cancelled: { $sum: { $cond: [{ $eq: ["$status", "cancelada"] }, 1, 0] } },
             },
           },

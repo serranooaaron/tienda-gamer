@@ -8,6 +8,16 @@ import { CheckoutError, createOrderFromCart } from "../services/orders.service.j
 import { startPayment } from "../services/payments.service.js";
 import { PaymentError } from "../services/mercadoPago.js";
 import { WithdrawalError, requestWithdrawal } from "../services/withdrawal.service.js";
+import { TransferError, confirmTransfer, rejectTransfer, submitTransfer } from "../services/transfer.service.js";
+import { receiveReceipts } from "../utils/receiptUpload.js";
+
+const transferFailure = (res, error, fallback) => {
+  if (error instanceof TransferError) {
+    return res.status(error.status).json({ status: "error", message: error.message, ...(error.field ? { field: error.field } : {}) });
+  }
+  console.error(fallback, error);
+  return res.status(500).json({ status: "error", message: fallback });
+};
 
 // Tope de órdenes por consulta: el listado no crece sin límite.
 export const ORDERS_LIMIT = 50;
@@ -75,6 +85,37 @@ ordersRouter.patch("/:oid/shipping", requireStaff, async (req, res) => {
   } catch (error) {
     if (error instanceof ShippingError) return res.status(error.status).json({ status: "error", message: error.message });
     return res.status(500).json({ status: "error", message: "No pudimos actualizar el envío" });
+  }
+});
+
+// Transferencia: el comprador manda el comprobante (campo "receipts", hasta 3 archivos) y/o el
+// número de operación (campo "operationNumber"), en un formulario multipart.
+ordersRouter.post("/:oid/transfer", requireVerifiedEmail, receiveReceipts, async (req, res) => {
+  try {
+    const order = await submitTransfer({ orderId: req.params.oid, userId: req.user.id, files: req.receipts, operationNumber: req.body?.operationNumber });
+    return res.status(201).json({ status: "success", message: "Recibimos tu comprobante: te avisamos cuando confirmemos el pago", payload: { status: order.status } });
+  } catch (error) {
+    return transferFailure(res, error, "No pudimos guardar el comprobante. Probá de nuevo");
+  }
+});
+
+// Ventas o el administrador: la plata está en la cuenta.
+ordersRouter.post("/:oid/transfer/confirm", requireStaff, async (req, res) => {
+  try {
+    const order = await confirmTransfer({ orderId: req.params.oid, actor: req.user, ip: req.ip });
+    return res.json({ status: "success", message: `Pago de ${order.code} confirmado: ya podés prepararla`, payload: { status: order.status } });
+  } catch (error) {
+    return transferFailure(res, error, "No pudimos confirmar el pago");
+  }
+});
+
+// Ventas o el administrador: el comprobante no alcanza. { reason } le llega al comprador.
+ordersRouter.post("/:oid/transfer/reject", requireStaff, async (req, res) => {
+  try {
+    const order = await rejectTransfer({ orderId: req.params.oid, actor: req.user, reason: req.body?.reason, ip: req.ip });
+    return res.json({ status: "success", message: `Le avisamos al comprador de ${order.code} qué falta`, payload: { status: order.status } });
+  } catch (error) {
+    return transferFailure(res, error, "No pudimos rechazar el comprobante");
   }
 });
 

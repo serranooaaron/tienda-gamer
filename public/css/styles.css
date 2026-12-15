@@ -1560,6 +1560,45 @@ h1, h2 { text-wrap: balance; }
 
 .ship-queue { margin-top: 24px; }
 
+/* ===================== Transferencia bancaria ===================== */
+.bank-settings__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.bank-data { display: grid; gap: 6px 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin: 0; }
+.bank-data > div { display: grid; gap: 2px; min-width: 0; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.bank-data dt { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.bank-data dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; overflow-wrap: anywhere; }
+.bank-data__number { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.02rem; font-weight: 700; letter-spacing: 0.02em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.bank-data--copy dd .btn { min-height: 32px; }
+.bank-change > summary { list-style: none; width: fit-content; cursor: pointer; }
+.bank-change > summary::-webkit-details-marker { display: none; }
+.bank-change__form { display: grid; gap: 14px; margin-top: 14px; }
+.bank-change__grid { display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.bank-history summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.bank-history ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.88rem; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.bank-confirm { max-width: 860px; }
+.bank-compare { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin: 16px 0; }
+.bank-compare__old { opacity: 0.85; }
+.bank-confirm__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.transfer { display: grid; gap: 14px; margin-bottom: 20px; padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--warn-fill); }
+.transfer h3 { font-size: 1rem; margin: 0; }
+.transfer__lead { margin: 0; }
+.transfer__form, .transfer__reject { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.transfer__form .btn, .transfer__reject .btn { justify-self: start; }
+.transfer__files { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.transfer__files a { color: var(--accent-2); font-weight: 600; text-decoration: underline; }
+.transfer__review { display: grid; gap: 12px; padding: 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.transfer__review .field__hint { margin: 0; }
+.notice--warn { border-color: color-mix(in srgb, var(--warn) 40%, transparent); background: var(--warn-soft); color: var(--text); }
+.pay-choice__title { margin-top: 20px; }
+
+.transfer-queue { margin-bottom: 24px; }
+.transfer-queue__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.transfer-queue__item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--warn-fill); }
+.transfer-queue__who { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.transfer-queue__amount { font-variant-numeric: tabular-nums; }
+.transfer-queue__item small { flex-basis: 100%; color: var(--muted); overflow-wrap: anywhere; }
+.transfer-queue__item .btn { margin-left: auto; }
+
 /* ===================== Usuarios y roles ===================== */
 .roles-guide__list { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .roles-guide__item { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); min-width: 0; }

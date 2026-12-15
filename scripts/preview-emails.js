@@ -8,6 +8,8 @@ import { orderPaidEmail, shippingEmail, withdrawalEmail } from "../src/utils/ord
 import { verificationEmail } from "../src/utils/emailVerification.js";
 import { resetEmail } from "../src/utils/passwordReset.js";
 import { escapeHtml } from "../src/utils/mailer.js";
+import { transferInstructionsEmail, transferReceivedEmail, transferRejectedEmail, transferToReviewEmail } from "../src/utils/transferEmails.js";
+import { bankChangeConfirmEmail, bankChangedEmail } from "../src/utils/bankEmails.js";
 
 const outDir = path.resolve(process.argv[2] || path.join(__dirname, ".emails"));
 const base = "https://tienda-gamer.example";
@@ -32,6 +34,14 @@ const order = {
   },
 };
 const pickupOrder = { ...order, shipping: { ...order.shipping, method: "retiro-local", label: "Retiro en el local", cost: 0, address: null, status: "listo-para-retirar" } };
+// Cuenta de ejemplo con dígitos verificadores válidos (no es de nadie en particular).
+const bank = { holder: "Tienda Gamer SRL", bankName: "Banco de Prueba", cbu: "2850590940090418135201", alias: "tienda.gamer.demo", cuit: "30500010912" };
+const transferOrder = {
+  ...order,
+  payment: { provider: "transferencia" },
+  transfer: { bank, deadline: new Date("2026-12-16T18:42:00Z"), operationNumber: "84512377", receipts: [{}], duplicates: [], rejectReason: "El monto transferido es $ 1.200.000 y el total es $ 1.264.800" },
+};
+const paidByTransfer = { ...transferOrder, payment: { provider: "transferencia", id: "84512377", method: "transferencia" } };
 const pickup = { address: "Av. Rivadavia 5000, Caballito, CABA", hours: "Lunes a viernes de 10 a 19, sábados de 10 a 14" };
 
 const emails = {
@@ -42,6 +52,13 @@ const emails = {
   "lista-para-retirar": shippingEmail({ order: pickupOrder, user, base, pickup }),
   "arrepentimiento-pagada": withdrawalEmail({ order, user, base, code: "ARR-58D21C", cancelled: false }),
   "arrepentimiento-pendiente": withdrawalEmail({ order, user, base, code: "ARR-58D21C", cancelled: true }),
+  "transferencia-datos": transferInstructionsEmail({ order: transferOrder, user, base }),
+  "transferencia-recibida": transferReceivedEmail({ order: transferOrder, user, base }),
+  "transferencia-para-revisar": transferToReviewEmail({ order: transferOrder, user: { first_name: "Martín" }, base }),
+  "transferencia-rechazada": transferRejectedEmail({ order: transferOrder, user, base }),
+  "transferencia-confirmada": orderPaidEmail({ order: paidByTransfer, user, base }),
+  "banco-confirmar": bankChangeConfirmEmail({ user: { first_name: "Admin" }, base, data: bank, minutes: 30, link: `${base}/admin/datos-bancarios/confirmar?token=ejemplo` }),
+  "banco-aviso": bankChangedEmail({ user: { first_name: "Admin" }, base, actorEmail: "admin@tienda-gamer.example", before: { ...bank, cbu: "0170099220000067797370", holder: "Tienda Gamer SRL" }, after: bank, at: createdAt, ip: "190.0.0.1" }),
 };
 
 fs.mkdirSync(outDir, { recursive: true });
