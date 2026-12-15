@@ -16,7 +16,7 @@ import { MAX_RECEIPTS_PER_ORDER, TRANSFER_HOURS, findReceipt, transferQueue } fr
 import { formatCuit, maskCbu } from "../utils/bankAccount.js";
 import { EXTENSIONS, MAX_RECEIPTS_PER_SUBMIT } from "../utils/receiptUpload.js";
 import { CATEGORY_LABELS } from "../utils/handlebars.js";
-import { listUploadedImages } from "../utils/uploader.js";
+import { listProductImages } from "../services/productImages.service.js";
 import { passwordChecks } from "../../public/js/passwordPolicy.js";
 import { findValidReset } from "../utils/passwordReset.js";
 import { VERIFY_HOURS, findValidVerification } from "../utils/emailVerification.js";
@@ -833,6 +833,20 @@ viewsRouter.get("/admin/usuarios", requireAdmin, async (req, res) => {
   }
 });
 
+// Fotos que vienen con el código: las de public/image y las del catálogo de ejemplo.
+const IMAGE_FILE = /\.(png|jpe?g|webp|gif)$/i;
+const factoryImages = async () => {
+  const [root, products] = await Promise.all([
+    readdir(path.join(__dirname, "public", "image")).catch(() => []),
+    readdir(path.join(__dirname, "public", "image", "productos")).catch(() => []),
+  ]);
+  return [
+    ...products.filter((file) => IMAGE_FILE.test(file)).map((file) => `/image/productos/${file}`),
+    ...root.filter((file) => IMAGE_FILE.test(file)).map((file) => `/image/${file}`),
+  ];
+};
+const uploadedLabel = new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" });
+
 // Panel de administracion: lista todos los productos (incluso pausados) para gestionarlos.
 viewsRouter.get("/admin", requireAdmin, async (req, res) => {
   try {
@@ -857,8 +871,8 @@ viewsRouter.get("/admin", requireAdmin, async (req, res) => {
 
     const [products, images, uploaded, stats] = await Promise.all([
       Product.find(filter).sort({ title: 1 }).lean(),
-      readdir(path.join(__dirname, "public", "image")).catch(() => []),
-      listUploadedImages(),
+      factoryImages(),
+      listProductImages(),
       Product.aggregate([
         {
           $group: {
@@ -889,10 +903,17 @@ viewsRouter.get("/admin", requireAdmin, async (req, res) => {
       },
       categories: CATEGORIES,
       // Primero las subidas desde el panel (las más nuevas arriba) y después las de fábrica.
-      images: [
-        ...uploaded,
-        ...images.filter((file) => /\.(png|jpe?g|webp|gif)$/i.test(file)).map((file) => `/image/${file}`),
-      ],
+      imageGroups: [
+        {
+          label: "Subidas desde el panel",
+          images: uploaded.map((image) => ({
+            url: image.url,
+            id: image._id,
+            label: `${uploadedLabel.format(new Date(image.createdAt))} · ${image.width} × ${image.height} · ${Math.max(1, Math.round(image.size / 1024))} KB${image.source?.kind === "link" ? " · de un link" : ""}`,
+          })),
+        },
+        { label: "De fábrica", images: images.map((url) => ({ url, label: url.replace(/^\/image\//, "") })) },
+      ].filter((group) => group.images.length),
     });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar el panel");

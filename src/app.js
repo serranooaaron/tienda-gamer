@@ -8,6 +8,7 @@ import sessionsRouter from "./routes/sessions.route.js";
 import paymentsRouter from "./routes/payments.route.js";
 import assistantRouter from "./routes/assistant.route.js";
 import settingsRouter from "./routes/settings.route.js";
+import productImagesRouter from "./routes/productImages.route.js";
 import usersRouter from "./routes/users.route.js";
 import { engine } from "express-handlebars";
 import viewsRouter from "./routes/views.route.js";
@@ -35,6 +36,8 @@ app.use("/api/products/import", express.json({ limit: "1mb" }));
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 app.use(express.static(__dirname + "/public"));
+// Fotos de productos subidas desde el panel (guardadas en la base).
+app.use("/image/subidas", productImagesRouter);
 app.use(attachUser);
 
 //handlebars config

@@ -257,13 +257,37 @@
         <div class="thumb-picker">
           <img id="f-thumbnail-preview" alt="" />
           <select id="f-thumbnail" name="thumbnail">
-            {{#each images}}<option value="{{this}}">{{this}}</option>{{/each}}
+            {{#each imageGroups}}
+              <optgroup label="{{label}}">
+                {{#each images}}<option value="{{url}}" {{#if id}}data-image-id="{{id}}"{{/if}}>{{label}}</option>{{/each}}
+              </optgroup>
+            {{/each}}
           </select>
         </div>
-        <div class="thumb-upload">
-          <input class="sr-only" id="f-image-file" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="f-image-hint" data-image-upload />
-          <label class="btn btn--ghost btn--sm" for="f-image-file" data-image-upload-label>Subir imagen nueva</label>
-          <span class="field__hint" id="f-image-hint" data-image-upload-status>PNG, JPG o WebP de hasta 2 MB.</span>
+        <button class="btn btn--sm btn--danger thumb-delete" type="button" data-image-delete hidden>Borrar esta imagen subida</button>
+
+        {{!-- Foto nueva: elegirla, arrastrarla, pegarla o traerla de un link. El navegador la achica
+             antes de subirla; el servidor vuelve a comprobar formato y tamaño. --}}
+        <div class="thumb-drop" data-image-drop>
+          <p class="thumb-drop__rules" id="f-image-hint">
+            <strong>Formato pedido:</strong> JPG, PNG o WebP, con el lado más corto de al menos 400 px. Mejor con fondo blanco o liso y el producto centrado.
+            La achicamos a 1200 px y la guardamos en WebP.
+          </p>
+          <div class="thumb-upload">
+            <input class="sr-only" id="f-image-file" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="f-image-hint" data-image-upload />
+            <label class="btn btn--ghost btn--sm" for="f-image-file" data-image-upload-label>Elegir de la compu</label>
+            <span class="field__hint">o arrastrala acá, o pegala con Ctrl+V</span>
+          </div>
+          <div class="thumb-link">
+            <label for="f-image-url">O pegá el link de una imagen de otro sitio</label>
+            <input class="input" id="f-image-url" type="url" inputmode="url" autocomplete="off" placeholder="https://…/foto.jpg" aria-describedby="f-image-url-hint" />
+            <div class="thumb-link__actions">
+              <button class="btn btn--sm btn--primary" type="button" data-image-fetch>Traer y guardar</button>
+              <button class="btn btn--sm btn--ghost" type="button" data-image-link>Usar el link sin copiar</button>
+            </div>
+            <p class="field__hint" id="f-image-url-hint">"Traer y guardar" hace una copia en la tienda y no depende del otro sitio. "Usar el link" la muestra desde allá: si la borran o la cambian, el producto se queda sin foto. Usá imágenes que tengas permiso de usar.</p>
+          </div>
+          <p class="thumb-status" data-image-upload-status role="status" aria-live="polite"></p>
         </div>
       </div>
       <section class="spec-form field--wide" aria-labelledby="spec-form-title">
