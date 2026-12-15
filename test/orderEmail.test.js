@@ -65,7 +65,7 @@ describe("Email de compra confirmada", () => {
     expect(mail.subject).to.equal(`Compra ${order.code} confirmada · Tienda Gamer`);
     // Intl separa el signo del monto con un espacio de no separación, como en la página.
     expect(mail.text).to.include("2 × Mouse M601RGB").and.match(/Mouse M601RGB: \$\s3\.000/).and.match(/Total: \$\s3\.000/);
-    expect(mail.text).to.include("Pagaste con Visa (pago N.º 987654321)");
+    expect(mail.text).to.include("Pagaste con Visa · N.º de operación: 987654321");
     expect(mail.text).to.include(`https://tienda.example/orders/${order._id}`);
   });
 
@@ -97,7 +97,7 @@ describe("Email de compra confirmada", () => {
     await handleNotification({ type: "payment", paymentId: "333" });
     await settle();
     expect(sent).to.have.length(1);
-    expect(sent[0].text).to.include("pago N.º 333");
+    expect(sent[0].text).to.include("N.º de operación: 333");
   });
 
   it("una compra vencida que se paga tarde no se revive ni envía el email", async () => {
