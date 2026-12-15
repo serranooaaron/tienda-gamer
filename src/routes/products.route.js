@@ -3,7 +3,10 @@ import mongoose from "mongoose";
 import Product from "../models/product.model.js";
 import { requireAdmin } from "../middlewares/auth.middleware.js";
 import { escapeRegex } from "../utils/regex.js";
-import { uploadProductImage } from "../utils/uploader.js";
+import { receiveProductImage } from "../utils/uploader.js";
+import { ProductImageError, deleteProductImage, saveProductImage } from "../services/productImages.service.js";
+import { RemoteImageError, fetchRemoteImage, readImageUrl } from "../utils/remoteImage.js";
+import { sizeProblem } from "../../public/js/imageRules.js";
 import { ProductInputError, applyCatalogRules, pickProductFields } from "../utils/productInput.js";
 import { applyImport, planImport, previewOf } from "../services/catalogImport.js";
 import { priceChangeUpdate, priceEntry } from "../utils/priceHistory.js";
@@ -65,9 +68,58 @@ const buildPageLink = (baseUrl, currentQuery, page) => {
   return `${baseUrl}?${params.toString()}`;
 };
 
-// Sube una imagen para usar como foto de un producto y devuelve su dirección pública.
-productsRouter.post("/images", requireAdmin, uploadProductImage, (req, res) => {
-  res.status(201).json({ status: "success", payload: { url: req.imageUrl } });
+// Fotos de productos, solo el administrador.
+const imageFailure = (res, error, fallback) => {
+  if (error instanceof ProductImageError || error instanceof RemoteImageError) {
+    return res.status(error.status).json({ status: "error", message: error.message });
+  }
+  console.error(fallback, error);
+  return res.status(500).json({ status: "error", message: fallback });
+};
+
+// Guarda una foto (ya achicada por el panel) y devuelve su dirección pública. Si vino de un
+// link, el campo "sourceUrl" lo deja anotado.
+productsRouter.post("/images", requireAdmin, receiveProductImage, async (req, res) => {
+  try {
+    const sourceUrl = req.body?.sourceUrl ? readImageUrl(req.body.sourceUrl).toString() : null;
+    const { image, url, created } = await saveProductImage({ buffer: req.file.buffer, actor: req.user, sourceUrl });
+    res.status(created ? 201 : 200).json({
+      status: "success",
+      payload: { url, width: image.width, height: image.height, size: image.size, created },
+    });
+  } catch (error) {
+    imageFailure(res, error, "No fue posible guardar la imagen");
+  }
+});
+
+// Trae una imagen de otro sitio y se la devuelve al panel, que la achica y la sube como
+// cualquier otra. La descarga la hace el servidor (el navegador no puede leer imágenes de otros
+// sitios) con los controles de utils/remoteImage.js.
+productsRouter.post("/images/fetch", requireAdmin, async (req, res) => {
+  try {
+    const image = await fetchRemoteImage(req.body?.url);
+    const problem = sizeProblem(image.width, image.height);
+    if (problem) return res.status(422).json({ status: "error", message: problem });
+    res.set({
+      "Content-Type": image.contentType,
+      "Cache-Control": "no-store",
+      "X-Image-Source": image.url,
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+    });
+    return res.send(image.buffer);
+  } catch (error) {
+    return imageFailure(res, error, "No pudimos traer la imagen de ese link");
+  }
+});
+
+// Borra una foto subida que no use ningún producto ni ninguna compra.
+productsRouter.delete("/images/:iid", requireAdmin, async (req, res) => {
+  try {
+    const url = await deleteProductImage(req.params.iid);
+    res.json({ status: "success", message: "Imagen borrada", payload: { url } });
+  } catch (error) {
+    imageFailure(res, error, "No pudimos borrar la imagen");
+  }
 });
 
 // Importar productos desde un JSON: { products: [ ... ] }.

@@ -1163,6 +1163,22 @@ h1, h2 { text-wrap: balance; }
 .thumb-upload .btn:active { transform: translateY(1px); }
 .thumb-upload input:focus-visible + .btn { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 .thumb-upload .btn.is-busy { opacity: 0.5; cursor: progress; pointer-events: none; }
+.thumb-picker select { min-width: 0; }
+.thumb-delete { align-self: flex-start; margin-top: 8px; }
+/* Recuadro para una foto nueva: elegir, arrastrar, pegar o traer de un link. */
+.thumb-drop { display: grid; gap: 12px; margin-top: 12px; padding: 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); transition: border-color .15s, background-color .15s; min-width: 0; }
+.thumb-drop.is-over { border-color: var(--accent-2); background: var(--accent-soft); }
+.thumb-drop.is-busy { cursor: progress; }
+.thumb-drop__rules { margin: 0; font-size: 0.88rem; color: var(--text-soft); overflow-wrap: anywhere; }
+.thumb-drop .thumb-upload { margin-top: 0; }
+.thumb-link { display: grid; gap: 6px; min-width: 0; }
+.thumb-link label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.thumb-link__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.thumb-link__actions .btn { min-height: 40px; }
+.thumb-link .field__hint { margin: 0; overflow-wrap: anywhere; }
+.thumb-status { margin: 0; font-size: 0.88rem; color: var(--ok-text); overflow-wrap: anywhere; }
+.thumb-status:empty { display: none; }
+.thumb-status.is-error { color: var(--danger); }
 
 /* ===================== Responsive base ===================== */
 /* ===================== Compras ===================== */

@@ -9,7 +9,7 @@ Para instalar y ejecutar el proyecto, ver el [README](../readme.md).
 src/
   app.js                    Arma Express: cabeceras, rutas y vistas (sin abrir el puerto, para los tests)
   server.js                 Conecta la base, abre el puerto y apaga de forma ordenada
-  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios)
+  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios, foto de producto)
   routes/                   API (/api/...) y vistas renderizadas en el servidor
   middlewares/              Sesión (rol, nombre y email leídos de la base), permisos y cabeceras de seguridad
   utils/roles.js            Roles (comprador, ventas y despacho, administrador general) y qué ve cada uno
@@ -20,7 +20,8 @@ src/
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
   utils/emailLayout.js      Formato de todos los emails: HTML para clientes de correo y texto plano con los mismos datos
   utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento
-  utils/                    Validación de entradas, límite de intentos, subida de imágenes
+  utils/                    Validación de entradas, límite de intentos, formato de imágenes y descarga segura de links
+  services/productImages.service.js  Fotos de productos guardadas en la base: guardar, listar, servir y borrar
   data/                     Catálogo de ejemplo y funciones de seed
   views/                    Plantillas Handlebars
 public/
@@ -67,6 +68,68 @@ El token `--ciruela` se quitó de `public/css/styles.css`; la paleta de los emai
 `test/theme.test.js` mide cada par de colores contra los valores reales del CSS en los dos temas. Ahora también comprueba que no quede ningún ciruela en la hoja de estilos y que los botones verdes y los rótulos de categoría usen el índigo.
 
 Revisado en el navegador: inicio, categorías, catálogo, detalle de producto y checkout, en 1280 y 375 px, en claro y en oscuro.
+
+---
+
+## Fotos de productos en la base, achicadas en el navegador (15/12/2026)
+
+### Qué cambió
+
+- Las fotos que sube el administrador ya no van al disco (`public/image/uploads/`), que Render borra en cada deploy o reinicio: se guardan en MongoDB y se sirven en `/image/subidas/<id>.webp`.
+- El formulario del producto pide el formato a la vista: JPG, PNG o WebP, con el lado más corto de al menos 400 px. El navegador la achica a 1200 px como máximo y la convierte a WebP (o JPG si no sabe hacer WebP) antes de subirla: una foto de celular de varios MB queda en unos 100 a 200 KB.
+- Una foto nueva se puede **elegir** de la compu, **arrastrar** al recuadro, **pegar** con Ctrl+V (por ejemplo, copiada de otro sitio o una captura) o **traer de un link**:
+  - "Traer y guardar": el servidor la descarga, el navegador la achica y queda una copia en la tienda;
+  - "Usar el link sin copiar": la dirección `https` queda tal cual como foto del producto.
+- Al elegir una foto subida aparece "Borrar esta imagen subida", que no deja borrarla si la usa un producto o una compra.
+- El selector muestra las fotos subidas (fecha, medidas, peso y si vinieron de un link) y todas las de fábrica, incluidas las del catálogo de ejemplo (`/image/productos/`).
+- **Corregido:** al editar un producto con una foto que no estaba en la lista (las del catálogo de ejemplo, o un link), el selector quedaba vacío. Ahora la foto actual aparece elegida.
+
+### Cómo funciona
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Reglas | `public/js/imageRules.js` | Formatos, lado mínimo, 1200 px, calidad y tope de 1 MB, iguales para el panel y el servidor |
+| Achicar | `public/js/imageResize.js` | `createImageBitmap` + canvas → WebP (o JPG con fondo blanco), una segunda pasada si quedó pesada |
+| Panel | `public/js/admin.js`, `src/views/admin.handlebars` | Elegir, arrastrar, pegar, link, borrar y la foto actual en el selector |
+| Formato y medidas | `src/utils/imageInfo.js` | Lee tipo, ancho y alto del encabezado de PNG, JPEG y WebP, sin librerías |
+| Guardar y servir | `src/models/productImage.model.js`, `src/services/productImages.service.js`, `src/routes/productImages.route.js` | Archivo, medidas, huella SHA-256 y origen; listado del panel; borrado protegido |
+| Traer de un link | `src/utils/remoteImage.js`, `POST /api/products/images/fetch` | Descarga con los controles de abajo y se la devuelve al panel |
+
+1. El panel lee la foto con `createImageBitmap`, comprueba el formato y el lado mínimo, la dibuja en un canvas a 1200 px y la exporta en WebP con calidad 0,85.
+2. `POST /api/products/images` la recibe en memoria (hasta 1 MB), vuelve a leer tipo y medidas desde los bytes (no el tipo que declara el navegador) y la guarda. Si la misma foto ya estaba (misma huella), devuelve esa en lugar de guardar otra copia; un índice único resuelve dos subidas iguales a la vez.
+3. `GET /image/subidas/<id>.<ext>` responde con `Cache-Control: public, max-age=31536000, immutable` y un `ETag` con la huella: cada foto tiene su propio id y nunca cambia, así que el navegador la pide una sola vez. Va antes de leer la sesión, porque una imagen no la necesita.
+4. "Traer y guardar" llama a `POST /api/products/images/fetch`, que descarga la imagen y se la devuelve al panel; el panel la achica y la sube como cualquier otra, con el link anotado como origen. Traerla no guarda nada por sí sola.
+
+### Por qué
+
+- **En la base y no en un servicio de archivos:** no suma cuentas, claves ni dependencias, y alcanza para el tamaño de la tienda. Achicadas, las fotos pesan unos 100 KB: entran miles en los 512 MB de Atlas gratis. Si algún día el catálogo crece mucho, cambiar a Cloudinary o R2 toca el servicio de imágenes y la ruta que las sirve, no el panel ni los productos.
+- **Las de fábrica siguen en el repo:** no se pierden en los deploys (están en git), el seed y los tests las necesitan como archivos, y servirlas desde la carpeta no le suma consultas ni transferencia a Atlas.
+- **Achicar en el navegador:** el servidor no necesita una librería de imágenes (las buenas, como sharp, traen binarios nativos), y la foto viaja ya liviana. El servidor igual comprueba tipo, medidas y peso, porque al endpoint se lo puede llamar sin el panel.
+- **Traer de un link desde el servidor:** el navegador no puede leer los píxeles de una imagen de otro sitio (CORS). Que el servidor pida una dirección escrita por alguien abre la puerta a usarlo para llegar a la red interna (SSRF). Por eso `remoteImage.js`:
+  - acepta solo `https` en el puerto 443, sin usuario ni contraseña en el link;
+  - resuelve cada nombre y rechaza si alguna dirección es privada, local, reservada o de metadatos de la nube (`169.254.169.254`); la conexión usa esa misma resolución (`lookup` propio), así no hay una segunda consulta que se pueda cambiar en el medio;
+  - sigue hasta 3 redirecciones revisando cada una;
+  - corta a los 10 segundos y a los 15 MB, y exige que sea una imagen PNG, JPEG o WebP de verdad.
+- **"Usar el link sin copiar" sigue existiendo:** ya se podía, y sirve para fotos del fabricante que se actualizan. El panel avisa que si el otro sitio la borra, el producto se queda sin foto.
+- **Borrado protegido:** las compras guardan la foto que tenía el producto al comprarse. Borrar una foto en uso rompería "Mis compras".
+
+### Tests
+
+`test/uploads.test.js` (15 tests, reemplaza a los de la carpeta):
+- lectura de tipo y medidas de PNG, JPG y WebP; SVG y GIF no pasan;
+- subir guarda en la base, sirve con caché inmutable y responde 304 con el ETag;
+- JPG y PNG también; la misma foto dos veces (o tres a la vez) queda una sola;
+- el link de origen se anota y uno interno se rechaza;
+- fotos chicas, sin achicar, falsas, SVG o de más de 1 MB se rechazan sin guardar nada; solo el administrador sube, trae o borra;
+- un producto con la foto subida la muestra; una dirección inventada da 404;
+- el selector del panel ofrece las subidas y las de fábrica, y pide el formato;
+- borrar protege las fotos de productos y de compras;
+- traer de un link sigue redirecciones y no guarda nada; rechaza páginas, fotos chicas, redirecciones a direcciones internas, bucles y links `http`, a IP privadas, `localhost`, con usuario o con otro puerto;
+- `isPublicAddress` y la resolución bloquean las direcciones internas; las fotos de fábrica se siguen sirviendo.
+
+`e2e/productImages.spec.js` (escritorio y celular): el administrador abre un producto nuevo, una foto de 300 × 200 se rechaza con el motivo, una de 2400 × 1800 queda en 1200 × 900, elegida en el selector y servida con caché inmutable.
+
+Revisado a mano en el navegador: una imagen de 11,3 MB quedó en 408 KB; una pegada con Ctrl+V, una arrastrada y una traída de un link real (219 KB en PNG → 71 KB en WebP, con la transparencia) se subieron y quedaron elegidas.
 
 ---
 
