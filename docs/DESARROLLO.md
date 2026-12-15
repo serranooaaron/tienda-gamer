@@ -9,11 +9,13 @@ Para instalar y ejecutar el proyecto, ver el [README](../readme.md).
 src/
   app.js                    Arma Express: cabeceras, rutas y vistas (sin abrir el puerto, para los tests)
   server.js                 Conecta la base, abre el puerto y apaga de forma ordenada
-  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios)
+  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios, comprobante, cambio bancario pendiente)
   routes/                   API (/api/...) y vistas renderizadas en el servidor
   middlewares/              Sesión (rol, nombre y email leídos de la base), permisos y cabeceras de seguridad
   utils/roles.js            Roles (comprador, ventas y despacho, administrador general) y qué ve cada uno
   services/users.service.js   Usuarios y roles: dar o quitar el rol de ventas, con registro de cambios
+  services/bank.service.js    Datos bancarios: cambio con contraseña y confirmación por email, aviso y registro
+  services/transfer.service.js  Pago por transferencia: comprobante, confirmación, rechazo y cola del panel
   services/orders.service.js  Checkout: convierte el carrito en una orden, con su envío
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
@@ -32,6 +34,75 @@ e2e/                        Tests de punta a punta con Playwright (scripts/e2e-s
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Pago por transferencia bancaria (14/12/2026)
+
+### Qué cambió
+
+- **Checkout:** si el administrador la activó, aparece "¿Cómo querés pagar?" con Mercado Pago y **transferencia bancaria**. Con transferencia, el botón pasa a "Reservar y ver los datos para transferir" y la compra se crea sin ir a Mercado Pago.
+- **Compra:** muestra la cuenta (titular, banco, CBU/CVU, alias, CUIT y monto, con botones para copiar) y un formulario para mandar **el comprobante y/o el número de operación**: al menos uno es obligatorio. Los productos quedan reservados 48 horas.
+- **Estados:** "Esperando tu transferencia" → (comprobante) "Esperando confirmación" → (ventas o el administrador ve la plata) "Pagada" y el envío pasa a "Preparando". Si el comprobante no alcanza, vuelve a "Falta un dato" con el motivo y 24 horas más.
+- **Panel de ventas:** arriba, la cola "Transferencias por confirmar" con monto, número de operación y aviso si el comprobante parece reusado. En el detalle, ventas o el administrador abre los comprobantes y confirma o rechaza con un motivo que le llega al comprador.
+- **Panel del administrador → Transferencia bancaria:** los datos de la cuenta, el interruptor para ofrecer o no la transferencia, el formulario para cambiarlos y los últimos movimientos.
+- **Emails nuevos:** datos para transferir, comprobante recibido, aviso a la tienda de un comprobante para revisar, comprobante rechazado, confirmar el cambio de datos bancarios y aviso de que cambiaron. El de compra confirmada dice "Confirmamos tu transferencia" y el número de operación.
+- **Mercado Pago:** el número de operación es el id del pago que informa su API; se muestra con ese nombre en la compra, el panel y los emails.
+
+### Cómo funciona
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Validación de la cuenta | `src/utils/bankAccount.js` | CBU/CVU (22 dígitos, dos dígitos verificadores), CUIT (módulo 11), alias, texto del titular y del banco |
+| Datos bancarios | `src/services/bank.service.js`, `src/models/bankChange.model.js` | Pedido del cambio con contraseña, link de confirmación, aplicar, avisar y registrar |
+| Comprobantes | `src/models/receipt.model.js`, `src/utils/receiptUpload.js` | Archivos en MongoDB, tipo confirmado por los primeros bytes, borrado a los 90 días |
+| Transferencia | `src/services/transfer.service.js` | Crear con la copia de la cuenta, mandar el comprobante, confirmar, rechazar, cola del panel y ver un comprobante |
+| Orden | `src/models/order.model.js` | Estado `por-confirmar`, `payment.provider` y el subdocumento `transfer` |
+| Emails | `src/utils/transferEmails.js`, `src/utils/bankEmails.js` | Con el formato de la tienda (`renderEmail`) |
+| Rutas | `POST /api/orders/:oid/transfer`, `.../transfer/confirm`, `.../transfer/reject`; `GET /api/settings/bank`, `POST /api/settings/bank/change`, `POST /api/settings/bank/confirm`, `PUT /api/settings/bank/enabled`; `GET /orders/:oid/comprobantes/:rid`, `GET /admin/datos-bancarios/confirmar` | |
+
+**Cambiar los datos bancarios** (solo el administrador general):
+1. Carga los datos y su contraseña. El servidor valida CBU y CUIT con sus dígitos verificadores, comprueba la contraseña (5 intentos cada 15 minutos, como el ingreso) y guarda el pedido con el hash de un token que vence a los 30 minutos.
+2. Le llega un email con los datos y un link. Abrir el link muestra la cuenta nueva junto a la actual y un botón; **abrirlo no cambia nada**.
+3. El botón confirma con un `findOneAndDelete` del pedido atado a quien lo hizo: el link sirve una vez y no lo puede usar otro administrador. Se aplica, se registra y se manda un aviso a todos los administradores con el CBU viejo y el nuevo enmascarados, quién y desde qué IP.
+4. Activar la transferencia es aparte y también queda registrado. Apagarla no pide nada.
+
+**Pagar con transferencia:**
+1. `createOrderFromCart` lee `paymentMethod`. Con transferencia (y la tienda ofreciéndola) guarda una **copia de la cuenta** en la orden y un plazo de 48 horas.
+2. `submitTransfer` recibe hasta 3 archivos de 2 MB (JPG, PNG, WebP o PDF) en memoria y/o el número de operación. Guarda cada archivo con su SHA-256, busca el mismo número o el mismo archivo en otras compras, y pasa la orden a `por-confirmar` con un `findOneAndUpdate` condicionado a `pendiente`. Si otro envío ganó, borra los archivos que acaba de guardar.
+3. `confirmTransfer` (ventas o administrador) pasa de `por-confirmar` a `pagada` de forma condicional, arranca el envío, registra quién confirmó y manda el email de compra confirmada. Los comprobantes quedan con `deleteAfter` a 90 días y un índice TTL los borra.
+4. `rejectTransfer` vuelve a `pendiente` con el motivo y 24 horas de plazo.
+5. `expireStaleOrders` cancela las transferencias sin comprobante pasado su plazo; las de Mercado Pago siguen con sus 2 horas. Las que esperan confirmación no vencen.
+
+### Por qué
+
+- **Datos bancarios en el panel y no en variables de entorno:** el encargado los cambia sin depender del desarrollador ni reiniciar la tienda, y queda un registro propio (el plan gratuito de Render no guarda historial de variables). El riesgo es que una sesión robada cambie el CBU para desviar pagos; por eso el cambio pide la contraseña **y** la casilla de email, avisa a todos los administradores y cada compra guarda la cuenta que vio el comprador.
+- **Dígitos verificadores:** un CBU mal copiado manda la plata a otra cuenta o la hace rebotar. El mismo cálculo que hace el home banking ataja el error antes de mostrarlo a los compradores.
+- **Comprobantes en MongoDB:** el disco de Render se borra en cada deploy, y un servicio de archivos (Cloudinary, S3) sumaba otra cuenta y más claves. Con 2 MB por archivo y borrado a los 90 días entra en los 512 MB del plan gratuito de Atlas. Si el volumen crece, el paso siguiente es moverlos a almacenamiento de objetos.
+- **Tipo por los primeros bytes:** el navegador declara el tipo que quiera. Un "PNG" que no empieza con la firma de PNG se rechaza; SVG no se acepta porque puede llevar scripts.
+- **Ver un comprobante:** ruta con sesión (dueño, ventas o administrador), `Cache-Control: private, no-store`, `nosniff` y una política de contenido `sandbox` sin nada permitido. Los PDF se descargan en vez de abrirse, porque el visor de PDF del navegador no funciona con esa política.
+- **Confirmar por la plata y no por el comprobante:** un comprobante se puede editar. La pantalla y el email a la tienda lo dicen, y el aviso de número o archivo repetido ayuda a detectar uno reusado.
+- **Estado propio `por-confirmar`:** así la compra no vence mientras espera a la tienda, no entra en la cola de despacho (que solo lista pagadas) y se distingue en el panel de ventas y en "Mis compras".
+- **Arrepentimiento:** con el comprobante sin revisar la compra se cancela y el email aclara que, si la transferencia se acreditó, se devuelve a la cuenta de origen. Con la compra pagada, el reintegro es por transferencia.
+
+### Tests
+
+`test/transfer.test.js` (25 tests):
+- CBU, CVU y CUIT válidos e inválidos;
+- el cambio de datos se aplica recién con el link, avisa a todos los administradores, queda registrado y el link sirve una vez;
+- contraseña incorrecta (y bloqueo a los 5 intentos), CBU o CUIT mal copiados, campos extra y operadores no guardan nada;
+- ventas y compradores reciben 403; el link no sirve a otro administrador ni vencido; tres confirmaciones a la vez aplican una;
+- no se activa sin cuenta; activar y apagar queda registrado;
+- el checkout no ofrece la transferencia apagada, guarda la copia de la cuenta (aunque después cambie), reserva 48 horas y manda los datos por email; Mercado Pago no puede pagar esa compra;
+- el comprobante pasa a "esperando confirmación", avisa a ventas y al administrador y ya no vence; alcanza con el número o con un PDF;
+- envíos vacíos, archivos falsos, SVG, de más de 2 MB, más de 3 archivos y números inválidos se rechazan sin guardar nada; compras ajenas, de Mercado Pago o ya enviadas también;
+- dos envíos a la vez dejan una transición y ningún archivo suelto; el número o archivo repetido se marca y solo lo ve la tienda;
+- confirmar deja la compra pagada, arranca el envío, registra y avisa; el comprador no puede confirmar; dos confirmaciones a la vez aplican una;
+- rechazar exige motivo, lo escapa en el email, da 24 horas y permite reenviar;
+- el comprobante lo ven solo el dueño y la tienda, con las cabeceras de aislamiento; los PDF se descargan; borrado responde 410;
+- vencimiento a las 48 horas sin tocar la regla de 2 horas; arrepentimiento con el comprobante enviado; compras viejas sin forma de pago siguen como antes.
+
+`e2e/transfer.spec.js` (escritorio y celular): registro, checkout con transferencia, cuenta en pantalla y por email, error junto al campo sin comprobante, subida del comprobante, el administrador lo ve en la cola y confirma, y el comprador recibe la confirmación con el número de operación.
 
 ---
 
