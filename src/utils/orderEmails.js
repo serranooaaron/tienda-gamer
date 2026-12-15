@@ -1,22 +1,29 @@
-// Email de compra confirmada: sale una sola vez, cuando la orden pasa a "pagada".
+// Emails de una compra: confirmada, arrepentimiento y avisos de envío.
+// El de compra confirmada sale una sola vez, cuando la orden pasa a "pagada".
 // El detalle sale de la orden guardada (productos, precios y total de la compra), nunca de lo
-// que informe la URL ni del catálogo actual.
+// que informe la URL ni del catálogo actual. El formato lo arma renderEmail.
 import User from "../models/user.model.js";
-import { appUrl, escapeHtml, mailer } from "./mailer.js";
+import { appUrl, mailer } from "./mailer.js";
+import { renderEmail } from "./emailLayout.js";
 import { methodLabel } from "./paymentMethods.js";
 import { CARRIERS, formatAddress } from "./shipping.js";
 import { getShippingSettings } from "../services/settings.service.js";
 
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
-const dateTime = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Argentina/Buenos_Aires" });
+const dateTime = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" });
+
+const DEMO_PAYMENT = "Tienda de demostración: el pago es de prueba y no se cobra dinero real.";
+const DEMO_SHIPPING = "Tienda de demostración: los envíos no se despachan de verdad.";
 
 // Línea del envío en el detalle: "Envío (Andreani a domicilio)" y "$ 8.900", o "Retiro en el local" y "sin costo".
 const shippingLine = (shipping) => (shipping.method === "retiro-local"
-  ? { label: "Retiro en el local", value: "sin costo" }
-  : { label: `Envío (${shipping.label})`, value: shipping.cost ? money.format(shipping.cost) : "gratis" });
+  ? { label: "Retiro en el local", value: "sin costo", muted: true }
+  : { label: `Envío (${shipping.label})`, value: shipping.cost ? money.format(shipping.cost) : "gratis", muted: true });
+
+const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 
 // Qué sigue con la entrega, para el email de compra confirmada.
-const deliveryLine = async (order) => {
+const deliveryLine = (order) => {
   const shipping = order.shipping;
   if (!shipping) return "El envío se coordina después de la compra.";
   if (shipping.method === "retiro-local") return "Te avisamos por email cuando la compra esté lista para retirar en el local.";
@@ -26,131 +33,133 @@ const deliveryLine = async (order) => {
   return `La preparamos para enviarla ${where}. Te mandamos el número de seguimiento cuando la despachemos.`;
 };
 
-export const sendOrderPaidEmail = async (order) => {
-  const user = await User.findById(order.user).select("first_name last_name email").lean();
-  if (!user) return false;
-  const base = appUrl();
-  const link = base ? `${base}/orders/${order._id}` : null;
-  const method = methodLabel(order.payment?.method);
-  const lines = order.items.map((item) => ({
-    text: `${item.quantity} × ${item.title}: ${money.format(item.price * item.quantity)}`,
-    html: `<tr><td style="padding:4px 12px 4px 0">${item.quantity} × ${escapeHtml(item.title)}</td><td style="padding:4px 0;text-align:right">${money.format(item.price * item.quantity)}</td></tr>`,
-  }));
-  const paidWith = method ? `Pagaste con ${method}${order.payment?.id ? ` (pago N.º ${order.payment.id})` : ""}.` : "";
-  const greeting = `Hola, ${user.first_name}:`;
-  const delivery = await deliveryLine(order);
-  const shipping = order.shipping ? shippingLine(order.shipping) : null;
+// Saludo y link a la compra para los armados de abajo.
+const context = (order, user, base) => ({
+  base,
+  link: base ? `${base}/orders/${order._id}` : null,
+  greeting: `Hola, ${user.first_name}:`,
+});
 
-  await mailer.send({
-    to: user.email,
-    name: `${user.first_name} ${user.last_name}`,
-    subject: `Compra ${order.code} confirmada · Tienda Gamer`,
-    text: [
-      greeting,
-      "",
-      `Mercado Pago aprobó el pago de tu compra ${order.code} del ${dateTime.format(new Date(order.createdAt))}.`,
-      "",
-      ...lines.map((line) => line.text),
-      ...(shipping ? [`${shipping.label}: ${shipping.value}`] : []),
-      `Total: ${money.format(order.total)}`,
-      paidWith,
-      "",
-      delivery,
-      link ? `Ver la compra: ${link}` : "",
-      "",
-      "Tienda de demostración: el pago es de prueba y no se cobra dinero real.",
-    ].filter((line, i, all) => line !== "" || all[i - 1] !== "").join("\n"),
-    html: `<p>${escapeHtml(greeting)}</p>`
-      + `<p>Mercado Pago aprobó el pago de tu compra <strong>${escapeHtml(order.code)}</strong> del ${dateTime.format(new Date(order.createdAt))}.</p>`
-      + `<table style="border-collapse:collapse">${lines.map((line) => line.html).join("")}`
-      + (shipping ? `<tr><td style="padding:4px 12px 4px 0">${escapeHtml(shipping.label)}</td><td style="padding:4px 0;text-align:right">${escapeHtml(shipping.value)}</td></tr>` : "")
-      + `<tr><td style="padding:8px 12px 0 0"><strong>Total</strong></td><td style="padding:8px 0 0;text-align:right"><strong>${money.format(order.total)}</strong></td></tr></table>`
-      + (paidWith ? `<p>${escapeHtml(paidWith)}</p>` : "")
-      + `<p>${escapeHtml(delivery)}</p>`
-      + (link ? `<p><a href="${escapeHtml(link)}">Ver la compra</a></p>` : "")
-      + "<p><small>Tienda de demostración: el pago es de prueba y no se cobra dinero real.</small></p>",
+const findBuyer = (order) => User.findById(order.user).select("first_name last_name email").lean();
+
+// Asunto, HTML y texto plano listos para enviar.
+const build = (subject, mail) => ({ subject, ...renderEmail(mail) });
+
+const deliver = (user, email) => mailer.send({
+  to: user.email,
+  name: `${user.first_name} ${user.last_name}`,
+  ...email,
+});
+
+// ----- Armados: devuelven asunto y contenido sin tocar la base. Los usa el envío y
+// scripts/preview-emails.js para ver cómo quedan.
+
+export const orderPaidEmail = ({ order, user, base }) => {
+  const { link, greeting } = context(order, user, base);
+  const method = methodLabel(order.payment?.method);
+  const operation = order.payment?.id ?? null;
+  const total = money.format(order.total);
+  const next = order.shipping?.method === "retiro-local" ? "Te avisamos cuando esté lista para retirar." : "Te avisamos cuando la despachemos.";
+  return build(`Compra ${order.code} confirmada · Tienda Gamer`, {
+    preheader: `Pagaste ${total}${method ? ` con ${method}` : ""}. ${next}`,
+    badge: { label: "Pago aprobado", tone: "ok" },
+    title: "¡Tu compra está confirmada!",
+    greeting,
+    intro: [["Mercado Pago aprobó el pago de tu compra ", { strong: order.code }, ` del ${dateTime.format(new Date(order.createdAt))}.`]],
+    items: [
+      ...order.items.map((item) => ({ label: `${item.quantity} × ${item.title}`, value: money.format(item.price * item.quantity) })),
+      ...(order.shipping ? [shippingLine(order.shipping)] : []),
+    ],
+    total: { label: "Total", value: total },
+    // El número de operación es el id del pago que informa la API de Mercado Pago.
+    facts: operation ? [{ label: `${method ? `Pagaste con ${method}` : "Mercado Pago"} · N.º de operación`, value: operation }] : [],
+    body: [[{ strong: "Qué sigue: " }, lowerFirst(deliveryLine(order))]],
+    cta: link ? { label: "Ver mi compra", url: link } : null,
+    note: DEMO_PAYMENT,
+    siteUrl: base,
   });
+};
+
+export const withdrawalEmail = ({ order, user, base, code, cancelled }) => {
+  const { link, greeting } = context(order, user, base);
+  const outcome = cancelled
+    ? "Como la compra todavía no estaba pagada, la cancelamos y los productos volvieron al stock. No tenés que hacer nada más."
+    : "Vamos a gestionar el reintegro del pago por Mercado Pago y a escribirte con los pasos para devolver el producto. La devolución no tiene costo para vos.";
+  return build(`Arrepentimiento de la compra ${order.code} · trámite ${code}`, {
+    preheader: `Guardá el número de trámite ${code}.`,
+    badge: { label: "Arrepentimiento recibido", tone: "info" },
+    title: "Recibimos tu pedido de arrepentimiento",
+    greeting,
+    intro: [["Recibimos tu pedido de arrepentimiento de la compra ", { strong: order.code }, ` del ${dateTime.format(new Date(order.createdAt))}.`]],
+    facts: [{ label: "Número de trámite", value: code }],
+    body: [outcome],
+    cta: link ? { label: "Ver la compra", url: link } : null,
+    note: DEMO_PAYMENT,
+    siteUrl: base,
+  });
+};
+
+// Despachado (con el número de seguimiento) o listo para retirar en el local.
+export const shippingEmail = ({ order, user, base, pickup }) => {
+  const { link, greeting } = context(order, user, base);
+  const shipping = order.shipping;
+  if (shipping.status === "despachado") {
+    const carrier = CARRIERS[shipping.carrier];
+    return build(`Despachamos tu compra ${order.code} · Tienda Gamer`, {
+      preheader: `Ya está en camino con ${shipping.label}. Seguimiento: ${shipping.trackingNumber}.`,
+      badge: { label: "En camino", tone: "ok" },
+      title: "Tu compra ya está en camino",
+      greeting,
+      intro: [["Despachamos tu compra ", { strong: order.code }, ` con ${shipping.label}.`]],
+      facts: [{ label: "Número de seguimiento", value: shipping.trackingNumber }],
+      body: carrier ? [`Podés seguirlo en ${carrier.site} con ese número.`] : [],
+      cta: link ? { label: "Seguir mi compra", url: link } : null,
+      note: DEMO_SHIPPING,
+      siteUrl: base,
+    });
+  }
+  return build(`Tu compra ${order.code} está lista para retirar · Tienda Gamer`, {
+    preheader: pickup.address ? `Retirala en ${pickup.address}.` : "Ya podés retirarla en el local.",
+    badge: { label: "Lista para retirar", tone: "ok" },
+    title: "Tu compra está lista para retirar",
+    greeting,
+    intro: [["Tu compra ", { strong: order.code }, " ya te espera en el local."]],
+    facts: [
+      ...(pickup.address ? [{ label: "Dirección", value: pickup.address }] : []),
+      ...(pickup.hours ? [{ label: "Horario", value: pickup.hours }] : []),
+    ],
+    body: [
+      ...(pickup.address ? [] : ["Respondé este email y coordinamos dónde y cuándo retirarla."]),
+      `Retira ${shipping.contact.name} con su DNI y el número de compra.`,
+    ],
+    cta: link ? { label: "Ver la compra", url: link } : null,
+    note: DEMO_SHIPPING,
+    siteUrl: base,
+  });
+};
+
+// ----- Envíos: buscan a quien compró y mandan el email. false si la cuenta ya no existe.
+
+export const sendOrderPaidEmail = async (order) => {
+  const user = await findBuyer(order);
+  if (!user) return false;
+  await deliver(user, orderPaidEmail({ order, user, base: appUrl() }));
   return true;
 };
 
 // Constancia del botón de arrepentimiento: el número de trámite y qué pasa con la compra.
 export const sendWithdrawalEmail = async (order, { code, cancelled }) => {
-  const user = await User.findById(order.user).select("first_name last_name email").lean();
+  const user = await findBuyer(order);
   if (!user) return false;
-  const base = appUrl();
-  const link = base ? `${base}/orders/${order._id}` : null;
-  const greeting = `Hola, ${user.first_name}:`;
-  const outcome = cancelled
-    ? "Como la compra todavía no estaba pagada, la cancelamos y los productos volvieron al stock. No tenés que hacer nada más."
-    : "Vamos a gestionar el reintegro del pago por Mercado Pago y a escribirte con los pasos para devolver el producto. La devolución no tiene costo para vos.";
-
-  await mailer.send({
-    to: user.email,
-    name: `${user.first_name} ${user.last_name}`,
-    subject: `Arrepentimiento de la compra ${order.code} · trámite ${code}`,
-    text: [
-      greeting,
-      "",
-      `Recibimos tu pedido de arrepentimiento de la compra ${order.code} del ${dateTime.format(new Date(order.createdAt))}.`,
-      `Número de trámite: ${code}`,
-      "",
-      outcome,
-      link ? `Ver la compra: ${link}` : "",
-      "",
-      "Tienda de demostración: el pago es de prueba y no se cobra dinero real.",
-    ].filter((line, i, all) => line !== "" || all[i - 1] !== "").join("\n"),
-    html: `<p>${escapeHtml(greeting)}</p>`
-      + `<p>Recibimos tu pedido de arrepentimiento de la compra <strong>${escapeHtml(order.code)}</strong> del ${dateTime.format(new Date(order.createdAt))}.</p>`
-      + `<p>Número de trámite: <strong>${escapeHtml(code)}</strong></p>`
-      + `<p>${escapeHtml(outcome)}</p>`
-      + (link ? `<p><a href="${escapeHtml(link)}">Ver la compra</a></p>` : "")
-      + "<p><small>Tienda de demostración: el pago es de prueba y no se cobra dinero real.</small></p>",
-  });
+  await deliver(user, withdrawalEmail({ order, user, base: appUrl(), code, cancelled }));
   return true;
 };
 
-// Aviso de envío: despachado (con el número de seguimiento) o listo para retirar en el local.
 export const sendShippingEmail = async (order) => {
-  const shipping = order.shipping;
-  if (!shipping || !["despachado", "listo-para-retirar"].includes(shipping.status)) return false;
-  const user = await User.findById(order.user).select("first_name last_name email").lean();
+  if (!order.shipping || !["despachado", "listo-para-retirar"].includes(order.shipping.status)) return false;
+  const user = await findBuyer(order);
   if (!user) return false;
-  const base = appUrl();
-  const link = base ? `${base}/orders/${order._id}` : null;
-  const greeting = `Hola, ${user.first_name}:`;
-
-  let subject;
-  let body;
-  if (shipping.status === "despachado") {
-    const carrier = CARRIERS[shipping.carrier];
-    subject = `Despachamos tu compra ${order.code} · Tienda Gamer`;
-    body = [
-      `Tu compra ${order.code} ya está en camino con ${shipping.label}.`,
-      `Número de seguimiento: ${shipping.trackingNumber}`,
-      carrier ? `Podés seguirlo en ${carrier.site} con ese número.` : "",
-    ];
-  } else {
-    const { pickup } = await getShippingSettings();
-    subject = `Tu compra ${order.code} está lista para retirar · Tienda Gamer`;
-    body = [
-      `Tu compra ${order.code} está lista para retirar en el local.`,
-      pickup.address ? `Dirección: ${pickup.address}` : "Respondé este email y coordinamos dónde y cuándo retirarla.",
-      pickup.hours ? `Horario: ${pickup.hours}` : "",
-      `Retira ${shipping.contact.name} con su DNI y el número de compra.`,
-    ];
-  }
-  body = body.filter(Boolean);
-
-  await mailer.send({
-    to: user.email,
-    name: `${user.first_name} ${user.last_name}`,
-    subject,
-    text: [greeting, "", ...body, "", link ? `Ver la compra: ${link}` : "", "", "Tienda de demostración: los envíos no se despachan de verdad."]
-      .filter((line, i, all) => line !== "" || all[i - 1] !== "").join("\n"),
-    html: `<p>${escapeHtml(greeting)}</p>`
-      + body.map((line) => `<p>${escapeHtml(line)}</p>`).join("")
-      + (link ? `<p><a href="${escapeHtml(link)}">Ver la compra</a></p>` : "")
-      + "<p><small>Tienda de demostración: los envíos no se despachan de verdad.</small></p>",
-  });
+  const pickup = order.shipping.status === "listo-para-retirar" ? (await getShippingSettings()).pickup : null;
+  await deliver(user, shippingEmail({ order, user, base: appUrl(), pickup }));
   return true;
 };
