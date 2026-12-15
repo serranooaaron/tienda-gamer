@@ -1,0 +1,84 @@
+<main class="container">
+  {{> adminNav current="usuarios"}}
+  <header class="page-head admin-head">
+    <div>
+      <p class="eyebrow">Administración</p>
+      <h1>Usuarios y roles</h1>
+    </div>
+  </header>
+
+  {{!-- Qué puede hacer cada rol, para decidir antes de darlo. --}}
+  <section class="roles-guide" aria-labelledby="roles-guide-title">
+    <h2 class="sr-only" id="roles-guide-title">Qué puede hacer cada rol</h2>
+    <ul class="roles-guide__list">
+      <li class="roles-guide__item"><span class="badge">Comprador</span><p>Compra, ve sus compras y pide el arrepentimiento.</p></li>
+      <li class="roles-guide__item"><span class="badge badge--ok">Ventas y despacho</span><p>Ve todas las ventas y el detalle de cada compra, y avanza los envíos. No cambia productos, precios ni ajustes.</p></li>
+      <li class="roles-guide__item"><span class="badge badge--featured">Administrador general</span><p>Todo lo anterior, más el catálogo, las cuotas, las tarifas de envío y quién tiene el rol de ventas. Se crea con <code>npm run seed</code>.</p></li>
+    </ul>
+  </section>
+
+  <form class="toolbar" method="GET" action="/admin/usuarios" role="search" aria-label="Buscar cuentas">
+    <div class="field toolbar__search">
+      <label for="users-q">Buscar por email</label>
+      <input class="input" id="users-q" name="q" type="search" inputmode="email" autocomplete="off" value="{{query}}" placeholder="Empieza con… (ej. juan@)" maxlength="80" />
+    </div>
+    <button class="btn btn--primary" type="submit">Buscar</button>
+    {{#if query}}<a class="btn btn--ghost" href="/admin/usuarios">Limpiar</a>{{/if}}
+  </form>
+
+  {{#if query}}
+    <section class="ship-queue" aria-labelledby="users-results-title">
+      <div class="sales-list-head">
+        <h2 id="users-results-title">Resultados</h2>
+        <p class="field__hint" aria-live="polite">{{results.length}}{{#if searchFull}}+{{/if}} {{#if (eq results.length 1)}}cuenta{{else}}cuentas{{/if}}</p>
+      </div>
+      {{#if results.length}}
+        {{> userRoleTable users=results}}
+      {{else}}
+        <p class="ship-queue__empty field__hint">Ninguna cuenta tiene un email que empiece con “{{query}}”.</p>
+      {{/if}}
+    </section>
+  {{/if}}
+
+  <section class="ship-queue" aria-labelledby="users-staff-title">
+    <div class="sales-list-head">
+      <h2 id="users-staff-title">Equipo de la tienda</h2>
+      <p class="field__hint">{{staff.length}} {{#if (eq staff.length 1)}}persona{{else}}personas{{/if}}</p>
+    </div>
+    {{> userRoleTable users=staff}}
+  </section>
+
+  <section class="ship-queue" aria-labelledby="users-history-title">
+    <div class="sales-list-head">
+      <h2 id="users-history-title">Últimos cambios de rol</h2>
+    </div>
+    {{#if history.length}}
+      <div class="table-wrap">
+        <table class="table table--compact sales-table users-table">
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Cuenta</th>
+              <th scope="col">Cambio</th>
+              <th scope="col">Lo hizo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each history}}
+              <tr>
+                <td><time datetime="{{isoDate createdAt}}">{{dateTime createdAt}}</time></td>
+                <td class="sales-table__customer">{{target.label}}</td>
+                <td>{{beforeLabel}} → <strong>{{afterLabel}}</strong></td>
+                <td class="sales-table__customer"><small>por {{actorEmail}}</small></td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="ship-queue__empty field__hint">Todavía nadie cambió un rol desde el panel.</p>
+    {{/if}}
+  </section>
+</main>
+
+<script src="/js/adminUsers.js" type="module"></script>

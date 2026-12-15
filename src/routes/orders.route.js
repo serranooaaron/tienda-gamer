@@ -1,7 +1,8 @@
 import express from "express";
 import mongoose from "mongoose";
 import Order from "../models/order.model.js";
-import { requireAdmin, requireAuth, requireVerifiedEmail } from "../middlewares/auth.middleware.js";
+import { requireAuth, requireStaff, requireVerifiedEmail } from "../middlewares/auth.middleware.js";
+import { isStaff } from "../utils/roles.js";
 import { ShippingError, advanceShipping } from "../services/shipping.service.js";
 import { CheckoutError, createOrderFromCart } from "../services/orders.service.js";
 import { startPayment } from "../services/payments.service.js";
@@ -66,8 +67,8 @@ ordersRouter.post("/:oid/arrepentimiento", async (req, res) => {
   }
 });
 
-// Avance del envío, solo el administrador: { status, trackingNumber }.
-ordersRouter.patch("/:oid/shipping", requireAdmin, async (req, res) => {
+// Avance del envío, ventas y despacho o el administrador: { status, trackingNumber }.
+ordersRouter.patch("/:oid/shipping", requireStaff, async (req, res) => {
   try {
     const order = await advanceShipping({ orderId: req.params.oid, status: req.body?.status, trackingNumber: req.body?.trackingNumber });
     return res.status(200).json({ status: "success", payload: { shipping: order.shipping } });
@@ -82,7 +83,7 @@ ordersRouter.get("/:oid", async (req, res) => {
   try {
     const { oid } = req.params;
     const order = mongoose.Types.ObjectId.isValid(oid) ? await Order.findById(oid).lean() : null;
-    const canSee = order && (req.user.role === "admin" || order.user.toString() === req.user.id);
+    const canSee = order && (isStaff(req.user.role) || order.user.toString() === req.user.id);
     if (!canSee) return res.status(404).json({ status: "error", message: "Compra no encontrada" });
     return res.status(200).json({ status: "success", payload: order });
   } catch (error) {

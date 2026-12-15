@@ -3,6 +3,7 @@ import { COOKIE_NAME, verifyToken } from "../utils/auth.js";
 import RevokedToken from "../models/revokedToken.model.js";
 import User from "../models/user.model.js";
 import { isEmailVerified } from "../utils/emailVerification.js";
+import { STAFF_ROLES, isAdminRole, isStaff, panelHome, roleLabel } from "../utils/roles.js";
 
 const readToken = (token) => {
   try {
@@ -38,7 +39,11 @@ export const attachUser = async (req, res, next) => {
       else res.clearCookie(COOKIE_NAME);
     }
     res.locals.user = req.user || null;
-    res.locals.isAdmin = req.user?.role === "admin";
+    res.locals.isAdmin = isAdminRole(req.user?.role);
+    // Ventas y despacho o administrador: ven el panel (cada uno sus secciones).
+    res.locals.isStaff = isStaff(req.user?.role);
+    res.locals.panelHome = panelHome(req.user?.role);
+    res.locals.roleLabel = req.user ? roleLabel(req.user.role) : null;
     // Aviso "confirma tu email" en todas las páginas mientras falte.
     res.locals.needsVerification = Boolean(req.user && !req.user.emailVerified);
     next();
@@ -57,14 +62,18 @@ export const requireAuth = (req, res, next) => {
   return res.status(401).json({ status: "error", message: "Debes iniciar sesion" });
 };
 
-export const requireRole = (role) => (req, res, next) => {
+// Deja pasar a cualquiera de los roles indicados.
+export const requireRole = (...roles) => (req, res, next) => {
   if (!req.user) return requireAuth(req, res, next);
-  if (req.user.role === role) return next();
+  if (roles.includes(req.user.role)) return next();
   if (wantsHtml(req)) return res.status(403).render("error", { code: 403, message: "No tienes permiso para ver esta pagina" });
   return res.status(403).json({ status: "error", message: "No tienes permiso para esta accion" });
 };
 
+// Administrador general: catálogo, ajustes de la tienda y roles.
 export const requireAdmin = requireRole("admin");
+// Ventas y despacho, o administrador: ventas, envíos y detalle de cualquier compra.
+export const requireStaff = requireRole(...STAFF_ROLES);
 
 // Comprar y pagar necesitan el email confirmado (las cuentas anteriores a la verificación
 // cuentan como confirmadas). Va después de requireAuth.

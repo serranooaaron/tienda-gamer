@@ -8,6 +8,7 @@ import sessionsRouter from "./routes/sessions.route.js";
 import paymentsRouter from "./routes/payments.route.js";
 import assistantRouter from "./routes/assistant.route.js";
 import settingsRouter from "./routes/settings.route.js";
+import usersRouter from "./routes/users.route.js";
 import { engine } from "express-handlebars";
 import viewsRouter from "./routes/views.route.js";
 import { attachUser } from "./middlewares/auth.middleware.js";
@@ -57,6 +58,7 @@ app.use("/api/payments", paymentsRouter);
 app.use("/api/assistant", assistantRouter);
 // Ajustes de la tienda que cambia el administrador (por ahora, las cuotas sin interés).
 app.use("/api/settings", settingsRouter);
+app.use("/api/users", usersRouter);
 app.use("/", viewsRouter);
 
 app.use((req, res) => {

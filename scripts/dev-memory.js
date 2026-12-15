@@ -12,6 +12,7 @@ const randomPassword = () => crypto.randomBytes(9).toString("base64url");
 
 const DEV_ACCOUNTS = [
   { email: "admin@tienda.test", password: randomPassword(), role: "admin", first_name: "Admin", last_name: "Demo" },
+  { email: "ventas@tienda.test", password: randomPassword(), role: "ventas", first_name: "Ventas", last_name: "Demo" },
   { email: "cliente@tienda.test", password: randomPassword(), role: "user", first_name: "Cliente", last_name: "Demo" }
 ];
 
@@ -28,7 +29,7 @@ for (const account of DEV_ACCOUNTS) await seedUser(account);
 await mongoose.disconnect();
 
 console.log("🧪 MongoDB en memoria listo. Cuentas de prueba:");
-for (const { email, password, role } of DEV_ACCOUNTS) console.log(`   ${role.padEnd(5)}  ${email} / ${password}`);
+for (const { email, password, role } of DEV_ACCOUNTS) console.log(`   ${role.padEnd(6)}  ${email} / ${password}`);
 
 await import("../src/server.js");
 

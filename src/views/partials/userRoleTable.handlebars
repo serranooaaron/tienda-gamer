@@ -1,0 +1,31 @@
+{{!-- Tabla de cuentas con su rol y el botón para dar o quitar el rol de ventas. users: lista de usersPanel. --}}
+<div class="table-wrap">
+  <table class="table table--compact sales-table users-table">
+    <thead>
+      <tr>
+        <th scope="col">Cuenta</th>
+        <th scope="col">Rol</th>
+        <th scope="col"><span class="sr-only">Acción</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#each users}}
+        <tr data-user-row="{{_id}}">
+          <td class="sales-table__customer"><strong>{{name}}</strong><small>{{email}}</small></td>
+          <td><span class="badge {{#if (eq role "ventas")}}badge--ok{{/if}}{{#if (eq role "admin")}}badge--featured{{/if}}" data-role-label>{{roleLabel}}</span>{{#if isSelf}} <small>(vos)</small>{{/if}}</td>
+          <td class="users-table__action">
+            {{#if canChange}}
+              {{#if (eq role "ventas")}}
+                <button class="btn btn--sm btn--danger" type="button" data-set-role="user" data-user="{{_id}}" data-email="{{email}}">Quitar rol de ventas</button>
+              {{else}}
+                <button class="btn btn--sm" type="button" data-set-role="ventas" data-user="{{_id}}" data-email="{{email}}">Dar rol de ventas</button>
+              {{/if}}
+            {{else}}
+              <span class="field__hint">{{#if isSelf}}Tu cuenta{{else}}Se cambia con el seed{{/if}}</span>
+            {{/if}}
+          </td>
+        </tr>
+      {{/each}}
+    </tbody>
+  </table>
+</div>
