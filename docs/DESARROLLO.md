@@ -24,9 +24,47 @@ public/
   css/styles.css            Estilos con tokens de color en :root
 test/                       Tests de integración con Mocha, Chai y Supertest sobre MongoDB en memoria
 e2e/                        Tests de punta a punta con Playwright (scripts/e2e-server.js)
+scripts/mongo-memoria.js    MongoDB en memoria para dev:memory, tests y e2e, y limpieza de bases abandonadas
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Limpieza de bases en memoria abandonadas (15/12/2026)
+
+### Qué cambió
+
+- `npm run dev:memory`, `npm test` y el servidor de punta a punta ya no dejan basura en el disco cuando se cortan a la mitad. Antes, cada corrida interrumpida dejaba una carpeta `mongo-mem-*` de unos 200 MB en la carpeta temporal del sistema; se habían juntado más de 6 GB.
+- Al arrancar, `dev:memory` avisa cuántas bases abandonadas borró.
+
+### Piezas
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `limpiarBasesAbandonadas()` | `scripts/mongo-memoria.js` | Recorre la carpeta temporal y borra las `mongo-mem-*` cuyo `mongod` ya no corre |
+| `iniciarMongoEnMemoria()` | `scripts/mongo-memoria.js` | Limpia y después levanta la instancia nueva; la usan `dev-memory.js`, `e2e-server.js` y `test/setup.js` |
+| Cierre único | `scripts/dev-memory.js`, `scripts/e2e-server.js` | Un segundo Ctrl+C no vuelve a ejecutar el cierre |
+
+### Cómo funciona
+
+1. `mongodb-memory-server` crea una carpeta temporal por instancia y la borra en `mongod.stop()`. Si el proceso de Node muere antes (Ctrl+C que npm corta sin esperar, una terminal cerrada, un `taskkill`), el `stop()` nunca corre y la carpeta queda.
+2. Mientras corre, `mongod` escribe su PID en `mongod.lock` dentro de esa carpeta, y lo vacía al cerrarse bien.
+3. Antes de levantar una base nueva, `limpiarBasesAbandonadas()` mira cada carpeta `mongo-mem-*`:
+   - si el lock tiene un PID y ese proceso existe (`process.kill(pid, 0)`), la base está en uso y no se toca;
+   - si el lock no se puede leer, también se deja (en Windows un archivo bloqueado es señal de que algo lo usa);
+   - si no hay PID (lock vacío o inexistente) y la carpeta tiene más de 10 minutos, se borra; si es más nueva, puede estar arrancando y se deja.
+4. Los errores al borrar se ignoran: lo que no se pudo borrar queda para la próxima vez.
+
+### Por qué así
+
+- **El cierre ordenado no alcanza:** los manejadores de `SIGINT` ya existían, pero en Windows no siempre llegan a correr. Limpiar al arrancar cubre todos los casos, también un proceso matado a la fuerza.
+- **Por PID y no por antigüedad:** una corrida de tests de otra app (o la biblioteca en paralelo) puede tener su base abierta hace horas. Solo se borra lo que no tiene un proceso vivo detrás.
+- **Sin dependencias nuevas:** son unas líneas con `node:fs`.
+
+### Tests
+
+`test/mongoMemoria.test.js` arma carpetas falsas en un directorio temporal propio: borra la de un PID que ya terminó y respeta la del proceso actual, borra las viejas sin PID y deja la que recién arranca, no toca carpetas con otro nombre y no falla si la carpeta no existe. Además se probó a mano matando con `taskkill /F` un proceso con su base levantada: la carpeta quedó y la limpieza siguiente la borró.
 
 ---
 
