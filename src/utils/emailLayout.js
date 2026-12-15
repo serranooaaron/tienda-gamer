@@ -5,23 +5,23 @@
 // estilos en línea (Gmail y Outlook descartan buena parte del CSS), sin imágenes (el nombre de la
 // tienda es texto y se ve aunque el cliente las bloquee) y con los colores de public/css/styles.css.
 // El modo oscuro lo activan Apple Mail, Mail de iOS y Outlook con prefers-color-scheme; Gmail
-// invierte por su cuenta, por eso la franja de arriba ya es oscura y el botón lleva texto ciruela
-// sobre verde, que se lee en los dos casos.
+// invierte por su cuenta, por eso la franja de arriba ya es oscura (índigo, como el pie del sitio) y
+// el botón lleva texto índigo sobre verde, que se lee en los dos casos.
 import { escapeHtml } from "./mailer.js";
 
 // Tokens de la tienda (tema claro y oscuro de styles.css).
 const C = {
-  bg: "#f5f1f4", surface: "#fcfafb", surface2: "#ede6ec", border: "#ddd2db",
-  text: "#1c0b19", muted: "#5e4b5b", price: "#11703f", link: "#1f6f63",
-  ciruela: "#1c0b19", indigo: "#140d4f", verde: "#2dd881", menta: "#6fedb7", bandText: "#f4eef3",
+  bg: "#f3f2f8", surface: "#fbfbfe", surface2: "#ecebf5", border: "#d9d7e8",
+  text: "#140d4f", muted: "#56527a", price: "#11703f", link: "#1f6f63",
+  indigo: "#140d4f", verde: "#2dd881", menta: "#6fedb7", bandText: "#f4f3fb",
   warnFill: "#f5b83d", danger: "#b42318",
   dark: { bg: "#0f1216", surface: "#181c22", surface2: "#20252c", border: "#2a313a", text: "#eef1f4", muted: "#9aa4b1", accent: "#6fedb7" },
 };
 
 // Color de la etiqueta de estado. Cada una trae su propio fondo: se lee igual en claro y en oscuro.
 const BADGES = {
-  ok: { bg: C.verde, fg: C.ciruela, icon: "✓" },
-  wait: { bg: C.warnFill, fg: C.ciruela, icon: "◷" },
+  ok: { bg: C.verde, fg: C.indigo, icon: "✓" },
+  wait: { bg: C.warnFill, fg: C.indigo, icon: "◷" },
   alert: { bg: C.danger, fg: "#ffffff", icon: "!" },
   info: { bg: C.indigo, fg: C.bandText, icon: "→" },
 };
@@ -92,7 +92,7 @@ const boxHtml = (facts) => {
 // Botón que se ve igual en Outlook de escritorio: celda con fondo y link con relleno.
 const buttonHtml = (cta) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>`
   + `<td style="background:${C.verde};border-radius:10px">`
-  + `<a href="${escapeHtml(cta.url)}" target="_blank" style="display:inline-block;padding:14px 28px;font:700 16px/1 ${FONT};color:${C.ciruela};text-decoration:none;border-radius:10px">${escapeHtml(cta.label)} &rarr;</a>`
+  + `<a href="${escapeHtml(cta.url)}" target="_blank" style="display:inline-block;padding:14px 28px;font:700 16px/1 ${FONT};color:${C.indigo};text-decoration:none;border-radius:10px">${escapeHtml(cta.label)} &rarr;</a>`
   + `</td></tr></table>`;
 
 /**
@@ -176,7 +176,7 @@ export const renderEmail = ({ preheader = "", badge = null, title, greeting = ""
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="em-bg" style="background:${C.bg}">
 <tr><td class="em-outer" align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="em-card" style="width:600px;max-width:600px;background:${C.surface};border:1px solid ${C.border};border-radius:16px;overflow:hidden">
-<tr><td class="em-pad" style="background:${C.ciruela};padding:20px 32px"><span style="font:800 20px/1 ${FONT};letter-spacing:.08em;color:${C.menta}">TIENDA<span style="color:${C.bandText}"> GAMER</span></span></td></tr>
+<tr><td class="em-pad" style="background:${C.indigo};padding:20px 32px"><span style="font:800 20px/1 ${FONT};letter-spacing:.08em;color:${C.menta}">TIENDA<span style="color:${C.bandText}"> GAMER</span></span></td></tr>
 <tr><td style="height:4px;line-height:4px;font-size:0;background:${C.verde};background-image:linear-gradient(90deg,${C.verde},${C.menta})">&nbsp;</td></tr>
 ${parts.join("\n")}
 </table>
