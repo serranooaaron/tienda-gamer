@@ -26,6 +26,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Registro e ingreso; el carrito queda guardado en la cuenta
 - Carrito con cambio de cantidades, quitar productos y vaciar, con totales al instante
 - Checkout con revisión de la compra, orden con número propio y descuento de stock
+- Pago con Mercado Pago o por transferencia bancaria: la tienda muestra la cuenta, el comprador manda el comprobante y/o el número de operación, y ventas confirma el pago antes de despachar
 - Página "Mis compras" con el historial y el detalle de cada orden
 
 **Roles**
@@ -37,6 +38,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Resumen del catálogo (productos, unidades, sin stock, pausados)
 - Alta, edición, borrado y pausa de productos
 - Fotos de productos: elegirlas, arrastrarlas, pegarlas o traerlas de un link de otro sitio; el panel las achica a 1200 px en WebP y se guardan en la base (o se usa el link tal cual)
+- Datos de la cuenta para transferencias: se cambian con la contraseña y un link de confirmación por email, y cada cambio avisa a todos los administradores
 
 ## Seguridad
 
@@ -140,6 +142,7 @@ A tener en cuenta:
 | `/checkout` | Revisión y confirmación de la compra (requiere sesión) |
 | `/orders` | Mis compras (requiere sesión) |
 | `/orders/:oid` | Detalle de una compra (dueño, ventas o administrador) |
+| `/orders/:oid/comprobantes/:rid` | Comprobante de una transferencia (dueño, ventas o administrador) |
 | `/login`, `/register` | Ingreso y registro |
 | `/admin` | Panel de productos (administrador general) |
 | `/admin/ventas`, `/admin/envios` | Ventas y despacho (ventas o administrador) |
@@ -160,6 +163,9 @@ A tener en cuenta:
 | `POST` `GET` | `/api/orders` (compra el carrito propio; lista las compras propias) | Con sesión |
 | `GET` | `/api/orders/:oid` | Dueño de la compra, ventas o administrador |
 | `PATCH` | `/api/orders/:oid/shipping` (avanzar el envío) | Ventas o administrador |
+| `POST` | `/api/orders/:oid/transfer` (comprobante y/o número de operación, multipart) | Dueño de la compra |
+| `POST` | `/api/orders/:oid/transfer/confirm` · `/transfer/reject` | Ventas o administrador |
+| `GET` `POST` `PUT` | `/api/settings/bank` · `/bank/change` · `/bank/confirm` · `/bank/enabled` (datos para transferir) | Administrador general |
 | `PATCH` | `/api/users/:uid/role` (dar o quitar el rol de ventas) | Administrador general |
 | `GET` `PUT` | `/api/settings/payments` (cuotas sin interés) | Administrador |
 | `POST` | `/api/orders/:oid/arrepentimiento` (botón de arrepentimiento) | Dueño de la compra |

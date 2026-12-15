@@ -56,7 +56,8 @@ const deliver = (user, email) => mailer.send({
 
 export const orderPaidEmail = ({ order, user, base }) => {
   const { link, greeting } = context(order, user, base);
-  const method = methodLabel(order.payment?.method);
+  const byTransfer = order.payment?.provider === "transferencia";
+  const method = byTransfer ? "transferencia" : methodLabel(order.payment?.method);
   const operation = order.payment?.id ?? null;
   const total = money.format(order.total);
   const next = order.shipping?.method === "retiro-local" ? "Te avisamos cuando esté lista para retirar." : "Te avisamos cuando la despachemos.";
@@ -65,13 +66,14 @@ export const orderPaidEmail = ({ order, user, base }) => {
     badge: { label: "Pago aprobado", tone: "ok" },
     title: "¡Tu compra está confirmada!",
     greeting,
-    intro: [["Mercado Pago aprobó el pago de tu compra ", { strong: order.code }, ` del ${dateTime.format(new Date(order.createdAt))}.`]],
+    intro: [[byTransfer ? "Confirmamos tu transferencia para la compra " : "Mercado Pago aprobó el pago de tu compra ", { strong: order.code }, ` del ${dateTime.format(new Date(order.createdAt))}.`]],
     items: [
       ...order.items.map((item) => ({ label: `${item.quantity} × ${item.title}`, value: money.format(item.price * item.quantity) })),
       ...(order.shipping ? [shippingLine(order.shipping)] : []),
     ],
     total: { label: "Total", value: total },
-    // El número de operación es el id del pago que informa la API de Mercado Pago.
+    // El número de operación es el id del pago que informa la API de Mercado Pago, o el de la
+    // transferencia que escribió el comprador.
     facts: operation ? [{ label: `${method ? `Pagaste con ${method}` : "Mercado Pago"} · N.º de operación`, value: operation }] : [],
     body: [[{ strong: "Qué sigue: " }, lowerFirst(deliveryLine(order))]],
     cta: link ? { label: "Ver mi compra", url: link } : null,
@@ -80,11 +82,14 @@ export const orderPaidEmail = ({ order, user, base }) => {
   });
 };
 
-export const withdrawalEmail = ({ order, user, base, code, cancelled }) => {
+export const withdrawalEmail = ({ order, user, base, code, cancelled, wasSubmitted = false }) => {
   const { link, greeting } = context(order, user, base);
+  const byTransfer = order.payment?.provider === "transferencia";
   const outcome = cancelled
-    ? "Como la compra todavía no estaba pagada, la cancelamos y los productos volvieron al stock. No tenés que hacer nada más."
-    : "Vamos a gestionar el reintegro del pago por Mercado Pago y a escribirte con los pasos para devolver el producto. La devolución no tiene costo para vos.";
+    ? (wasSubmitted
+      ? "Cancelamos la compra y los productos volvieron al stock. Como ya nos mandaste el comprobante, si la transferencia se acreditó te la devolvemos a la cuenta de origen y te escribimos cuando la hagamos."
+      : "Como la compra todavía no estaba pagada, la cancelamos y los productos volvieron al stock. No tenés que hacer nada más.")
+    : `Vamos a gestionar el reintegro del pago ${byTransfer ? "con una transferencia a la cuenta de origen" : "por Mercado Pago"} y a escribirte con los pasos para devolver el producto. La devolución no tiene costo para vos.`;
   return build(`Arrepentimiento de la compra ${order.code} · trámite ${code}`, {
     preheader: `Guardá el número de trámite ${code}.`,
     badge: { label: "Arrepentimiento recibido", tone: "info" },
@@ -148,10 +153,10 @@ export const sendOrderPaidEmail = async (order) => {
 };
 
 // Constancia del botón de arrepentimiento: el número de trámite y qué pasa con la compra.
-export const sendWithdrawalEmail = async (order, { code, cancelled }) => {
+export const sendWithdrawalEmail = async (order, { code, cancelled, wasSubmitted = false }) => {
   const user = await findBuyer(order);
   if (!user) return false;
-  await deliver(user, withdrawalEmail({ order, user, base: appUrl(), code, cancelled }));
+  await deliver(user, withdrawalEmail({ order, user, base: appUrl(), code, cancelled, wasSubmitted }));
   return true;
 };
 

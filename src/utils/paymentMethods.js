@@ -3,6 +3,7 @@
 const METHOD_LABELS = {
   master: "Mastercard", visa: "Visa", amex: "American Express", naranja: "Naranja", cabal: "Cabal",
   maestro: "Maestro", debmaster: "Mastercard débito", debvisa: "Visa débito", debcabal: "Cabal débito",
+  transferencia: "Transferencia",
   account_money: "Dinero en cuenta", consumer_credits: "Mercado Crédito", rapipago: "Rapipago", pagofacil: "Pago Fácil",
 };
 

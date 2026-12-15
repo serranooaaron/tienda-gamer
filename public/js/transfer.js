@@ -1,0 +1,91 @@
+import { api, confirmDialog, toast } from "./app.js";
+
+// Transferencia en el detalle de la compra: el comprador manda el comprobante; ventas o el
+// administrador confirma o rechaza el pago. El servidor vuelve a validar todo.
+const MAX_BYTES = 2 * 1024 * 1024;
+const TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+
+const fieldError = (form, field, message) => {
+  form.querySelectorAll("[aria-invalid]").forEach((input) => input.removeAttribute("aria-invalid"));
+  form.querySelectorAll("[data-error-for]").forEach((out) => { out.hidden = true; out.textContent = ""; });
+  if (!field) return false;
+  const input = form.elements[field];
+  const out = form.querySelector(`[data-error-for="${field}"]`);
+  if (!input || !out) return false;
+  input.setAttribute("aria-invalid", "true");
+  out.textContent = message;
+  out.hidden = false;
+  input.focus();
+  return true;
+};
+
+// Comprador: comprobante y/o número de operación.
+const form = document.querySelector("[data-transfer-form]");
+form?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const files = [...form.elements.receipts.files];
+  const operation = form.elements.operationNumber.value.trim();
+  const maxFiles = Number(form.elements.receipts.dataset.maxFiles) || 1;
+  if (!files.length && !operation) return fieldError(form, "receipts", "Subí el comprobante o escribí el número de operación");
+  if (files.length > maxFiles) return fieldError(form, "receipts", `Podés subir hasta ${maxFiles} ${maxFiles === 1 ? "archivo" : "archivos"}`);
+  if (files.some((file) => !TYPES.includes(file.type))) return fieldError(form, "receipts", "Usá una imagen JPG, PNG o WebP, o un PDF");
+  if (files.some((file) => file.size > MAX_BYTES)) return fieldError(form, "receipts", "Cada archivo puede pesar hasta 2 MB");
+  if (operation && !/^[A-Za-z0-9-]{4,30}$/.test(operation.replace(/\s+/g, ""))) {
+    return fieldError(form, "operationNumber", "Entre 4 y 30 letras, números o guiones");
+  }
+  fieldError(form, null);
+
+  const body = new FormData();
+  files.forEach((file) => body.append("receipts", file));
+  if (operation) body.append("operationNumber", operation);
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "Mandando…";
+  try {
+    const result = await api(`/api/orders/${form.dataset.order}/transfer`, { method: "POST", body });
+    toast(result.message);
+    setTimeout(() => window.location.reload(), 800);
+  } catch (error) {
+    if (!fieldError(form, error.field, error.message)) toast(error.message, { type: "error" });
+    button.disabled = false;
+    button.textContent = "Mandar el comprobante";
+  }
+});
+
+// Ventas o el administrador: confirmar que la plata está en la cuenta.
+const confirmButton = document.querySelector("[data-transfer-confirm]");
+confirmButton?.addEventListener("click", async () => {
+  const ok = await confirmDialog(`¿Viste ${confirmButton.dataset.total} acreditados en la cuenta? Al confirmar, la compra pasa a pagada y se puede preparar.`, { confirmLabel: "Sí, está acreditado" });
+  if (!ok) return;
+  confirmButton.disabled = true;
+  confirmButton.textContent = "Confirmando…";
+  try {
+    const result = await api(`/api/orders/${confirmButton.dataset.transferConfirm}/transfer/confirm`, { method: "POST" });
+    toast(result.message);
+    setTimeout(() => window.location.reload(), 800);
+  } catch (error) {
+    toast(error.message, { type: "error" });
+    confirmButton.disabled = false;
+    confirmButton.textContent = "Confirmar el pago";
+  }
+});
+
+// Ventas o el administrador: el comprobante no alcanza; el motivo le llega al comprador.
+const rejectForm = document.querySelector("[data-transfer-reject]");
+rejectForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const reason = rejectForm.elements.reason.value.trim();
+  if (reason.length < 5) return fieldError(rejectForm, "reason", "Contale qué falta en al menos 5 caracteres");
+  const ok = await confirmDialog("El comprador recibe tu mensaje por email y tiene 24 horas para mandar otro comprobante. ¿Rechazás este?", { confirmLabel: "Rechazar", danger: true });
+  if (!ok) return;
+  const button = rejectForm.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const result = await api(`/api/orders/${rejectForm.dataset.transferReject}/transfer/reject`, { method: "POST", body: { reason } });
+    toast(result.message);
+    setTimeout(() => window.location.reload(), 800);
+  } catch (error) {
+    if (!fieldError(rejectForm, error.field, error.message)) toast(error.message, { type: "error" });
+    button.disabled = false;
+  }
+});

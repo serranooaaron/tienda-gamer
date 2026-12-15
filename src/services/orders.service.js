@@ -4,6 +4,11 @@ import Cart from "../models/cart.model.js";
 import Order from "../models/order.model.js";
 import Product from "../models/product.model.js";
 import { getShippingSettings } from "./settings.service.js";
+import { getBankSettings } from "./bank.service.js";
+import { newTransfer } from "./transfer.service.js";
+import User from "../models/user.model.js";
+import { appUrl, mailer } from "../utils/mailer.js";
+import { transferInstructionsEmail } from "../utils/transferEmails.js";
 import { ShippingInputError, readShippingInput, shippingCost } from "../utils/shipping.js";
 
 export class CheckoutError extends Error {
@@ -38,10 +43,28 @@ const readShipping = async (body) => {
   return { input, settings };
 };
 
+const sendTransferInstructions = async (order) => {
+  const user = await User.findById(order.user).select("first_name last_name email").lean();
+  if (!user) return;
+  await mailer.send({ to: user.email, name: `${user.first_name} ${user.last_name}`, ...transferInstructionsEmail({ order, user, base: appUrl() }) });
+};
+
+// Cómo va a pagar: Mercado Pago (lo de siempre) o transferencia, si la tienda la ofrece.
+// Va antes de tocar el carrito, como el envío.
+const readPayment = async (body) => {
+  const method = body?.paymentMethod ?? "mercadopago";
+  if (method === "mercadopago") return { provider: "mercadopago", transfer: null };
+  if (method !== "transferencia") throw new CheckoutError(400, "Elegí cómo pagar: Mercado Pago o transferencia", "paymentMethod");
+  const bank = await getBankSettings();
+  if (!bank.enabled) throw new CheckoutError(400, "La transferencia no está disponible ahora. Elegí Mercado Pago", "paymentMethod");
+  return { provider: "transferencia", transfer: newTransfer(bank.account) };
+};
+
 // Convierte el carrito en una orden. Sin transacciones: cada paso es atómico y, si algo
 // falla, se deshace lo hecho. Precio, envío y total salen siempre de la base, nunca del cliente.
 export const createOrderFromCart = async ({ userId, cartId, body }) => {
   const shipping = await readShipping(body);
+  const payment = await readPayment(body);
 
   // Tomar el carrito vaciándolo en una sola operación: de dos pedidos simultáneos, gana uno.
   const claimed = cartId
@@ -82,7 +105,7 @@ export const createOrderFromCart = async ({ userId, cartId, body }) => {
     const cost = shippingCost(input.method, input.zone, subtotal, settings);
     if (cost === null) throw new CheckoutError(400, `${input.method.label} no está disponible para esa zona`, "method");
 
-    return await Order.create({
+    const order = await Order.create({
       code: newOrderCode(),
       user: userId,
       items,
@@ -98,7 +121,12 @@ export const createOrderFromCart = async ({ userId, cartId, body }) => {
         address: input.address,
         notes: input.notes,
       },
+      payment: { provider: payment.provider },
+      transfer: payment.transfer,
     });
+    // Con transferencia, los datos de la cuenta llegan también por email. Si falla, están en la compra.
+    if (payment.transfer) sendTransferInstructions(order.toObject()).catch((error) => console.error(`No se pudieron enviar los datos para transferir de ${order.code}: ${error.message}`));
+    return order;
   } catch (error) {
     await Promise.all([releaseStock(reserved), restoreCart(cartId, claimed.products)]);
     throw error;

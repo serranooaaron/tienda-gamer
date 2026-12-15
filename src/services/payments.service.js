@@ -12,6 +12,7 @@ import Product from "../models/product.model.js";
 import { PaymentError, mercadoPago } from "./mercadoPago.js";
 import { appUrl } from "../utils/mailer.js";
 import { sendOrderPaidEmail } from "../utils/orderEmails.js";
+import { closeReceipts } from "./transfer.service.js";
 
 const PAYABLE = "pendiente";
 // Una orden reserva su stock por 2 horas. La preferencia de Mercado Pago vence al mismo tiempo,
@@ -25,7 +26,10 @@ const IN_PROCESS = ["pending", "in_process", "authorized"];
 const UNDO = ["cancelled", "refunded", "charged_back"];
 
 const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60 * 1000);
-const isExpired = (order) => order.status === PAYABLE && !IN_PROCESS.includes(order.payment?.status) && order.createdAt < minutesAgo(ORDER_TTL_MINUTES);
+const byTransfer = (order) => order.payment?.provider === "transferencia";
+const isExpired = (order) => order.status === PAYABLE && (byTransfer(order)
+  ? order.transfer?.deadline < new Date()
+  : !IN_PROCESS.includes(order.payment?.status) && order.createdAt < minutesAgo(ORDER_TTL_MINUTES));
 
 const findOwnOrder = async (orderId, userId) => {
   const order = mongoose.Types.ObjectId.isValid(orderId) ? await Order.findById(orderId).lean() : null;
@@ -42,7 +46,11 @@ export const cancelOrder = async (orderId, fromStatuses = [PAYABLE], reason = "v
     { returnDocument: "after" },
   ).lean();
   if (!cancelled) return null;
-  await Promise.all(cancelled.items.map((item) => Product.updateOne({ _id: item.product }, { $inc: { stock: item.quantity } })));
+  await Promise.all([
+    ...cancelled.items.map((item) => Product.updateOne({ _id: item.product }, { $inc: { stock: item.quantity } })),
+    // Si tenía comprobantes de transferencia, se borran solos a los 90 días.
+    closeReceipts(cancelled._id),
+  ]);
   return cancelled;
 };
 
@@ -53,6 +61,7 @@ export const startPayment = async ({ orderId, userId, baseUrl }) => {
     throw new PaymentError(409, "La compra venció y los productos volvieron al stock. Puedes armar el carrito de nuevo");
   }
   if (order.status !== PAYABLE) throw new PaymentError(409, "Esta compra no está pendiente de pago");
+  if (byTransfer(order)) throw new PaymentError(409, "Esta compra se paga por transferencia: mandá el comprobante desde la compra");
 
   // La dirección pública sale de APP_URL; sin ella (desarrollo) se usa la del pedido.
   const site = appUrl() && process.env.APP_URL ? appUrl() : baseUrl;
@@ -117,6 +126,8 @@ const applyPayment = async (order, payment) => {
     // Pagó una orden que ya había vencido: no se revive (el stock pudo venderse a otro).
     console.error(`Pago ${payment.id} aprobado para la orden cancelada ${order.code}: requiere reintegro manual`);
   }
+  // Un pago de Mercado Pago no puede aprobar una compra que eligió transferencia.
+  if (byTransfer(order)) throw new PaymentError(409, "Esta compra se paga por transferencia");
   // Transición condicional: si la orden ya no está pendiente (otro aviso llegó antes),
   // no se toca. Un aviso repetido o tardío no cambia nada dos veces.
   const approved = payment.status === "approved";
@@ -163,12 +174,17 @@ export const handleNotification = async ({ type, paymentId }) => {
 
 // Cancela las órdenes pendientes que vencieron y devuelve su stock. Corre al iniciar el
 // servidor y cada 10 minutos (mientras el servicio está despierto).
+// Mercado Pago: 2 horas (3 días si el pago está en proceso). Transferencia: su propio plazo
+// (48 horas, o 24 después de un comprobante rechazado). Las que esperan confirmación
+// ("por-confirmar") no vencen: la tienda tiene que revisarlas.
 export const expireStaleOrders = async () => {
+  const notTransfer = { "payment.provider": mongoose.trusted({ $ne: "transferencia" }) };
   const stale = await Order.find({
     status: PAYABLE,
     $or: [
-      { "payment.status": mongoose.trusted({ $nin: IN_PROCESS }), createdAt: mongoose.trusted({ $lt: minutesAgo(ORDER_TTL_MINUTES) }) },
-      { createdAt: mongoose.trusted({ $lt: minutesAgo(IN_PROCESS_TTL_MINUTES) }) },
+      { ...notTransfer, "payment.status": mongoose.trusted({ $nin: IN_PROCESS }), createdAt: mongoose.trusted({ $lt: minutesAgo(ORDER_TTL_MINUTES) }) },
+      { ...notTransfer, createdAt: mongoose.trusted({ $lt: minutesAgo(IN_PROCESS_TTL_MINUTES) }) },
+      { "payment.provider": "transferencia", "transfer.deadline": mongoose.trusted({ $lt: new Date() }) },
     ],
   }, { _id: 1 }).lean();
   const results = await Promise.all(stale.map((order) => cancelOrder(order._id)));

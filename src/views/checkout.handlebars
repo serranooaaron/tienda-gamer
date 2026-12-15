@@ -109,6 +109,27 @@
           {{#if shipping.pickup.address}}Retirás en {{shipping.pickup.address}}{{#if shipping.pickup.hours}} ({{shipping.pickup.hours}}){{/if}}.{{else}}Cuando esté lista te avisamos por email para coordinar el retiro.{{/if}}
           Llevá tu DNI y el número de compra.
         </p>
+
+        {{#if transferAvailable}}
+          <h2 class="ship-form__title pay-choice__title">¿Cómo querés pagar?</h2>
+          <fieldset class="ship-options pay-choice">
+            <legend class="sr-only">Forma de pago</legend>
+            <label class="ship-option">
+              <input type="radio" name="paymentMethod" value="mercadopago" checked />
+              <span class="ship-option__body">
+                <strong>Mercado Pago</strong>
+                <small>Tarjeta, débito o dinero en cuenta. Se acredita en el momento.</small>
+              </span>
+            </label>
+            <label class="ship-option">
+              <input type="radio" name="paymentMethod" value="transferencia" />
+              <span class="ship-option__body">
+                <strong>Transferencia bancaria</strong>
+                <small>Te mostramos la cuenta, transferís y nos mandás el comprobante. Reservamos los productos {{transferHours}} horas; la preparamos cuando confirmamos el pago.</small>
+              </span>
+            </label>
+          </fieldset>
+        {{/if}}
       </form>
     </div>
 
@@ -129,7 +150,7 @@
         <p class="notice" role="alert">Hay productos sin stock suficiente. Ajusta tu carrito para continuar.</p>
       {{/if}}
       <a class="btn btn--block" href="/cart">Volver al carrito</a>
-      <p class="demo-note">Pago de prueba con Mercado Pago: no se cobra dinero real y los envíos no se despachan de verdad. Al pagar, tus productos quedan reservados.</p>
+      <p class="demo-note">Pago de prueba: no se cobra dinero real{{#if transferAvailable}} ni hace falta transferir de verdad{{/if}}, y los envíos no se despachan. Al confirmar, tus productos quedan reservados.</p>
     </aside>
   </div>
 </main>

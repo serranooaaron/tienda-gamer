@@ -11,6 +11,9 @@ import RevokedToken from "../src/models/revokedToken.model.js";
 import Setting from "../src/models/setting.model.js";
 import AuditLog from "../src/models/auditLog.model.js";
 import ProductImage from "../src/models/productImage.model.js";
+import Receipt from "../src/models/receipt.model.js";
+import BankChange from "../src/models/bankChange.model.js";
+import { bankPasswordLimiter, clearBankCache } from "../src/services/bank.service.js";
 import { clearSettingsCache } from "../src/services/settings.service.js";
 import { loginLimiter, registerLimiter } from "../src/utils/loginLimiter.js";
 
@@ -23,15 +26,17 @@ export const mochaHooks = {
     mongod = await MongoMemoryServer.create();
     await mongoose.connect(mongod.getUri("tienda-test"));
     // Espera los índices únicos: sin esto, los tests de duplicados podrían pasar de largo.
-    await Promise.all([Product.init(), User.init(), Cart.init(), Order.init(), RevokedToken.init(), Setting.init(), AuditLog.init(), ProductImage.init()]);
+    await Promise.all([Product.init(), User.init(), Cart.init(), Order.init(), RevokedToken.init(), Setting.init(), AuditLog.init(), ProductImage.init(), Receipt.init(), BankChange.init()]);
   },
   async afterEach() {
     // Todos los tests llegan desde la misma IP: cada uno arranca sin intentos fallidos acumulados.
     loginLimiter.clear();
     registerLimiter.clear();
-    await Promise.all([Product.deleteMany({}), User.deleteMany({}), Cart.deleteMany({}), Order.deleteMany({}), RevokedToken.deleteMany({}), Setting.deleteMany({}), AuditLog.deleteMany({}), ProductImage.deleteMany({})]);
+    await Promise.all([Product.deleteMany({}), User.deleteMany({}), Cart.deleteMany({}), Order.deleteMany({}), RevokedToken.deleteMany({}), Setting.deleteMany({}), AuditLog.deleteMany({}), ProductImage.deleteMany({}), Receipt.deleteMany({}), BankChange.deleteMany({})]);
     // Los ajustes se guardan unos segundos en memoria: cada test arranca leyendo la base.
     clearSettingsCache();
+    clearBankCache();
+    bankPasswordLimiter.clear();
   },
   async afterAll() {
     await mongoose.disconnect();

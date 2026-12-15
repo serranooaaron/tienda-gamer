@@ -25,6 +25,10 @@ process.env.BREVO_API_KEY = "";
 
 await mongoose.connect(process.env.URI_MONGODB, dbOptions());
 await seedProducts();
+// Transferencia activa con una cuenta de ejemplo (dígitos verificadores válidos, no es real),
+// para probar el checkout y el panel sin pasar por el email de confirmación.
+const { default: Setting } = await import("../src/models/setting.model.js");
+await Setting.create({ key: "banco", bank: { enabled: true, holder: "Tienda Gamer SRL", bankName: "Banco de Prueba", cbu: "2850590940090418135201", alias: "tienda.gamer.demo", cuit: "30500010912" } });
 for (const account of DEV_ACCOUNTS) await seedUser(account);
 await mongoose.disconnect();
 

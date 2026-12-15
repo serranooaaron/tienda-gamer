@@ -11,6 +11,10 @@ import __dirname from "../../dirname.js";
 import { requireAdmin, requireAuth, requireStaff } from "../middlewares/auth.middleware.js";
 import { isStaff } from "../utils/roles.js";
 import { usersPanel } from "../services/users.service.js";
+import { bankHistory, findPendingChange, getBankSettings } from "../services/bank.service.js";
+import { MAX_RECEIPTS_PER_ORDER, TRANSFER_HOURS, findReceipt, transferQueue } from "../services/transfer.service.js";
+import { formatCuit, maskCbu } from "../utils/bankAccount.js";
+import { EXTENSIONS, MAX_RECEIPTS_PER_SUBMIT } from "../utils/receiptUpload.js";
 import { CATEGORY_LABELS } from "../utils/handlebars.js";
 import { listProductImages } from "../services/productImages.service.js";
 import { passwordChecks } from "../../public/js/passwordPolicy.js";
@@ -442,8 +446,9 @@ viewsRouter.get("/checkout", requireAuth, async (req, res) => {
 
     const subtotal = items.reduce((acc, item) => acc + item.subtotal, 0);
     // La última compra con envío propone los mismos datos de entrega.
-    const [settings, last] = await Promise.all([
+    const [settings, bank, last] = await Promise.all([
       getShippingSettings(),
+      getBankSettings(),
       Order.findOne({ user: req.user.id, shipping: mongoose.trusted({ $ne: null }) }, { shipping: 1 }).sort({ createdAt: -1 }).lean(),
     ]);
 
@@ -454,6 +459,9 @@ viewsRouter.get("/checkout", requireAuth, async (req, res) => {
       totalItems: items.reduce((acc, item) => acc + item.quantity, 0),
       shipping: checkoutShipping({ settings, subtotal, last: last?.shipping }),
       canConfirm: items.length === products.length && items.every((item) => !item.problem),
+      // Formas de pago: Mercado Pago siempre; transferencia si el administrador la activó.
+      transferAvailable: bank.enabled,
+      transferHours: TRANSFER_HOURS,
     });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar tu compra");
@@ -478,18 +486,45 @@ viewsRouter.get("/orders", requireAuth, async (req, res) => {
 });
 
 // Estado de una compra para mostrar: etiqueta, estilo del badge y mensaje.
+const deadlineFormat = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" });
 const paymentState = (order) => {
+  const byTransfer = order.payment?.provider === "transferencia";
   if (!order.status) return { label: "Demostración", badge: "", message: "Compra hecha antes de los pagos: no tuvo cobro." };
-  if (order.status === "pagada") return { label: "Pagada", badge: "badge--ok", message: "Mercado Pago aprobó el pago." };
+  if (order.status === "pagada") return { label: "Pagada", badge: "badge--ok", message: byTransfer ? "Confirmamos tu transferencia." : "Mercado Pago aprobó el pago." };
+  if (order.status === "por-confirmar") {
+    return { label: "Esperando confirmación", badge: "badge--warn", message: "Recibimos tu comprobante. Lo revisamos contra la cuenta y te avisamos por email cuando confirmemos el pago." };
+  }
   if (order.status === "cancelada") {
-    const why = order.cancelReason === "vencida" ? `Venció sin pagarse (la reserva dura ${ORDER_TTL_MINUTES / 60} horas)` : "Mercado Pago canceló o reintegró el pago";
+    const why = order.cancelReason === "vencida"
+      ? (byTransfer ? "Venció el plazo sin comprobante de la transferencia" : `Venció sin pagarse (la reserva dura ${ORDER_TTL_MINUTES / 60} horas)`)
+      : order.cancelReason === "arrepentimiento" ? "La cancelaste con el botón de arrepentimiento" : "Mercado Pago canceló o reintegró el pago";
     return { label: "Cancelada", badge: "badge--out", message: `${why}: los productos volvieron al stock.` };
+  }
+  if (byTransfer) {
+    const until = order.transfer?.deadline ? deadlineFormat.format(new Date(order.transfer.deadline)) : "";
+    if (order.transfer?.rejectReason) {
+      return { label: "Falta un dato", badge: "badge--out", message: `No pudimos confirmar tu transferencia: ${order.transfer.rejectReason}. Mandanos otro comprobante antes del ${until}.` };
+    }
+    return { label: "Esperando tu transferencia", badge: "badge--warn", message: `Reservamos tus productos hasta el ${until}. Transferí el total y mandanos el comprobante.` };
   }
   if (order.payment?.status === "rejected") return { label: "Pago rechazado", badge: "badge--out", message: "Mercado Pago rechazó el pago. Puedes intentarlo de nuevo con otro medio." };
   if (["pending", "in_process", "authorized"].includes(order.payment?.status)) {
     return { label: "Pago en proceso", badge: "badge--warn", message: "Mercado Pago todavía está procesando el pago. Te avisamos acá cuando se acredite." };
   }
   return { label: "Pendiente de pago", badge: "badge--warn", message: `Reservamos tus productos por ${ORDER_TTL_MINUTES / 60} horas. Falta pagar la compra.` };
+};
+
+// El mismo estado contado para ventas o el administrador cuando miran una compra ajena.
+const staffPaymentState = (order) => {
+  const state = paymentState(order);
+  if (order.payment?.provider !== "transferencia") return state;
+  if (order.status === "por-confirmar") return { ...state, message: "El comprador mandó el comprobante. Confirmalo cuando veas la plata acreditada en la cuenta." };
+  if (order.status === "pagada") return { ...state, message: "Transferencia confirmada." };
+  if (order.status === "pendiente") {
+    const until = deadlineFormat.format(new Date(order.transfer.deadline));
+    return { ...state, message: `Esperando que el comprador transfiera y mande el comprobante (plazo: ${until}).` };
+  }
+  return state;
 };
 
 // Vuelta desde Mercado Pago. De la URL solo se toma el id del pago; el estado se consulta a
@@ -514,6 +549,28 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
     if (!canSee) return renderError(res, 404, "Esa compra no existe");
 
     const shipping = orderShipping(order, await getShippingSettings());
+    const byTransfer = order.payment?.provider === "transferencia";
+    const isOwner = order.user.toString() === req.user.id;
+    const transfer = byTransfer && order.transfer ? {
+      bank: { ...order.transfer.bank, cuit: formatCuit(order.transfer.bank.cuit) },
+      operationNumber: order.transfer.operationNumber,
+      receipts: order.transfer.receipts.map((item, index) => ({
+        url: `/orders/${order._id}/comprobantes/${item.receipt}`,
+        label: `Comprobante ${index + 1} (${EXTENSIONS[item.contentType]?.toUpperCase() ?? "archivo"}, ${Math.max(1, Math.round(item.size / 1024))} KB)`,
+        isPdf: item.contentType === "application/pdf",
+        uploadedAt: item.uploadedAt,
+      })),
+      // El comprador manda el comprobante mientras la compra espera el pago y no venció.
+      canSubmit: isOwner && order.status === "pendiente" && new Date(order.transfer.deadline) > new Date()
+        && order.transfer.receipts.length < MAX_RECEIPTS_PER_ORDER,
+      maxFiles: Math.min(MAX_RECEIPTS_PER_SUBMIT, MAX_RECEIPTS_PER_ORDER - order.transfer.receipts.length),
+      showBank: order.status === "pendiente",
+      // Revisión: ventas o el administrador, con el comprobante esperando.
+      canReview: staff && order.status === "por-confirmar",
+      duplicates: staff ? order.transfer.duplicates : [],
+      reviewedByEmail: staff ? order.transfer.reviewedByEmail : null,
+      reviewedAt: order.transfer.reviewedAt,
+    } : null;
     return res.render("orderDetail", {
       title: `Compra ${order.code}`,
       order,
@@ -527,12 +584,57 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
       items: order.items.map((item) => ({ ...item, subtotal: item.price * item.quantity })),
       justPlaced: req.query.nueva === "1",
       // El aviso sale del estado guardado, nunca de lo que diga la URL.
-      paymentState: paymentState(order),
+      paymentState: isOwner ? paymentState(order) : staffPaymentState(order),
       justReturned: req.query.pago === "1",
-      canPay: order.status === "pendiente" && paymentsConfigured(),
+      canPay: order.status === "pendiente" && !byTransfer && paymentsConfigured(),
+      transfer,
     });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar esta compra");
+  }
+});
+
+// Comprobante de una transferencia: lo ven quien compró, ventas y el administrador.
+// Las imágenes se muestran; los PDF se descargan (el visor de PDF del navegador no corre con la
+// política de contenido cerrada). Nunca se guardan en caché.
+viewsRouter.get("/orders/:oid/comprobantes/:rid", requireAuth, async (req, res) => {
+  try {
+    const found = await findReceipt({ orderId: req.params.oid, receiptId: req.params.rid, user: req.user, staff: isStaff(req.user.role) });
+    if (found.status === 404) return renderError(res, 404, "Ese comprobante no existe");
+    if (found.status === 410) return renderError(res, 410, "El comprobante se borró: se guardan 90 días después de cerrar la compra");
+    const { receipt, name } = found;
+    const isPdf = receipt.contentType === "application/pdf";
+    // Con lean(), el archivo llega como Binary de BSON: su .buffer es el Buffer de Node.
+    const body = Buffer.isBuffer(receipt.data) ? receipt.data : Buffer.from(receipt.data.buffer);
+    res.set({
+      "Content-Type": receipt.contentType,
+      "Content-Length": String(body.length),
+      "Content-Disposition": `${isPdf ? "attachment" : "inline"}; filename="${name}.${EXTENSIONS[receipt.contentType]}"`,
+      "Cache-Control": "private, no-store",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    });
+    return res.send(body);
+  } catch (error) {
+    return renderError(res, 500, "No es posible mostrar el comprobante");
+  }
+});
+
+// Confirmar un cambio de datos bancarios con el link del email: muestra los datos nuevos y un
+// botón. Abrir el link no cambia nada (un GET nunca modifica datos); el botón hace el POST.
+viewsRouter.get("/admin/datos-bancarios/confirmar", requireAdmin, async (req, res) => {
+  try {
+    const pending = await findPendingChange({ token: req.query.token, actorId: req.user.id });
+    const current = (await getBankSettings()).account;
+    return res.render("bankConfirm", {
+      title: "Confirmar datos bancarios",
+      token: pending ? String(req.query.token) : null,
+      data: pending ? { ...pending.data, cuit: formatCuit(pending.data.cuit) } : null,
+      current: current ? { ...current, cuit: formatCuit(current.cuit) } : null,
+      requestedAt: pending?.createdAt ?? null,
+    });
+  } catch (error) {
+    return renderError(res, 500, "No es posible mostrar esta página");
   }
 });
 
@@ -540,7 +642,7 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
 viewsRouter.get("/admin/ventas", requireStaff, async (req, res) => {
   try {
     const filters = readSalesFilters(req.query);
-    const { summary, orders, total, page, totalPages } = await salesReport(filters);
+    const [{ summary, orders, total, page, totalPages }, transfers] = await Promise.all([salesReport(filters), transferQueue()]);
     // Los links de página conservan los filtros; los valores ya están validados.
     const pageLink = (number) => {
       const params = new URLSearchParams({ periodo: filters.period });
@@ -551,6 +653,12 @@ viewsRouter.get("/admin/ventas", requireStaff, async (req, res) => {
     };
     return res.render("adminSales", {
       title: "Ventas",
+      // Transferencias con el comprobante esperando que alguien confirme el pago.
+      transfers: transfers.map((order) => ({
+        ...order,
+        customer: order.user ? `${order.user.first_name} ${order.user.last_name}` : "Cuenta borrada",
+        hasDuplicates: Boolean(order.transfer?.duplicates?.length),
+      })),
       filters,
       periods: SALES_PERIODS,
       statuses: SALES_STATUSES,
@@ -779,8 +887,11 @@ viewsRouter.get("/admin", requireAdmin, async (req, res) => {
       ]),
     ]);
 
+    const [bank, history] = await Promise.all([getBankSettings(), bankHistory()]);
     return res.render("admin", {
       title: "Administrar productos",
+      bank: { ...bank, account: bank.account ? { ...bank.account, cuit: formatCuit(bank.account.cuit), masked: maskCbu(bank.account.cbu) } : null },
+      bankHistory: history,
       installmentOptions: INSTALLMENT_OPTIONS.map((value) => ({ value, selected: value === res.locals.payments.installments.max })),
       products,
       q,
