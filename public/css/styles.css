@@ -1,52 +1,53 @@
 /* ===================== Tokens ===================== */
 :root {
   color-scheme: light;
-  /* Claro: blanco roto con un toque ciruela (sin blanco puro en grandes superficies), texto ciruela
-     y verdes oscurecidos para que los precios y links se lean (los verdes de la paleta no llegan). */
-  --bg: #f5f1f4;
-  --bg-2: #ece8f4;
-  --surface: #fcfafb;
-  --surface-2: #ede6ec;
-  --border: #ddd2db;
-  --border-hover: #bfafbc;
-  --border-strong: #85738a;
-  --text: #1c0b19;
-  --text-soft: #3f2d3c;
-  --muted: #5e4b5b;
+  /* Claro: blanco roto con un toque índigo, el mismo azul de la franja de arriba y el pie (sin
+     blanco puro en grandes superficies), texto índigo y verdes oscurecidos para que los precios y
+     links se lean (los verdes de la paleta no llegan). Contraste medido sobre bg, bg-2, surface y
+     surface-2: texto 14,5:1 o más, secundario 6:1 o más, bordes de campos 3,8:1 o más. */
+  --bg: #f3f2f8;
+  --bg-2: #eae8f4;
+  --surface: #fbfbfe;
+  --surface-2: #ecebf5;
+  --border: #d9d7e8;
+  --border-hover: #b9b5d3;
+  --border-strong: #75719a;
+  --text: #140d4f;
+  --text-soft: #353160;
+  --muted: #56527a;
   --accent: #1f6f63;
   --accent-2: #11703f;
   --focus: #140d4f;
   --ok-text: #146c3a;
   --warn: #8a5a00;
   --danger: #b42318;
-  --flag-out-bg: #4a3a48;
-  --flag-out-text: #fcfafb;
-  --header-bg: rgb(245 241 244 / 0.88);
-  --showcase-tag-bg: rgb(28 11 25 / 0.88);
-  --backdrop: rgb(28 11 25 / 0.45);
-  --shadow-color: 28 11 25;
+  --flag-out-bg: #3a3566;
+  --flag-out-text: #fbfbfe;
+  --header-bg: rgb(243 242 248 / 0.88);
+  --showcase-tag-bg: rgb(20 13 79 / 0.88);
+  --backdrop: rgb(20 13 79 / 0.45);
+  --shadow-color: 20 13 79;
   --glow-1: rgb(78 166 153 / 0.14);
   --glow-2: rgb(20 13 79 / 0.08);
-  /* Paleta de la tienda: https://coolors.co/1c0b19-140d4f-4ea699-2dd881-6fedb7 */
-  --ciruela: #1c0b19;
+  /* Paleta de la tienda: índigo, teal, verde y menta. */
   --indigo: #140d4f;
   --teal: #4ea699;
   --verde: #2dd881;
   --menta: #6fedb7;
-  /* Rellenos de los botones principales y marcas: verde a menta con texto ciruela, en los dos temas. */
+  /* Rellenos de los botones principales y marcas: verde a menta con texto índigo (9,4:1), en los dos temas. */
   --accent-strong: var(--verde);
   --accent-strong-2: var(--menta);
-  --on-accent: var(--ciruela);
+  --on-accent: var(--indigo);
   /* Banda índigo: beneficios, etiqueta del destacado. Texto claro en los dos temas. */
   --band: var(--indigo);
   /* Franja del rótulo de cada categoría, sobre la foto. */
-  --caption-bg: var(--ciruela);
-  --band-text: #f4eef3;
+  --caption-bg: var(--indigo);
+  --band-text: #f4f3fb;
   --band-muted: #c9c0e6;
   --warn-fill: #f5b83d;
   /* Fondo de las fotos de producto: centro blanco como las fotos, borde suave. */
   --photo-1: #ffffff;
-  --photo-2: #e7e2ea;
+  --photo-2: #e6e5ef;
   /* Derivados: se recalculan con el tema activo. */
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --ok-soft: color-mix(in srgb, var(--ok-text) 10%, transparent);
@@ -90,12 +91,12 @@
     --shadow-color: 0 0 0;
     --glow-1: rgb(78 166 153 / 0.12);
     --glow-2: rgb(32 37 44 / 0.6);
-    --on-accent: #0f1216;
+    --on-accent: var(--indigo);
     --band: #0a0c0f;
     --band-text: #eef1f4;
     --band-muted: #a3adb9;
     --caption-bg: #0a0c0f;
-    /* Fondo de las fotos: blanco a gris neutro, sin el tinte ciruela del claro. */
+    /* Fondo de las fotos: blanco a gris neutro, sin el tinte índigo del claro. */
     --photo-2: #e4e7eb;
   }
 }
@@ -131,12 +132,12 @@
   --shadow-color: 0 0 0;
   --glow-1: rgb(78 166 153 / 0.12);
   --glow-2: rgb(32 37 44 / 0.6);
-  --on-accent: #0f1216;
+  --on-accent: var(--indigo);
   --band: #0a0c0f;
   --band-text: #eef1f4;
   --band-muted: #a3adb9;
   --caption-bg: #0a0c0f;
-  /* Fondo de las fotos: blanco a gris neutro, sin el tinte ciruela del claro. */
+  /* Fondo de las fotos: blanco a gris neutro, sin el tinte índigo del claro. */
   --photo-2: #e4e7eb;
 }
 

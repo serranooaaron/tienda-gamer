@@ -107,6 +107,41 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Tema claro en la familia del índigo (15/12/2026)
+
+### Qué cambió
+
+- El tema claro tenía la franja de arriba y el pie en índigo, pero el resto seguía en ciruela (un tono vino): los rótulos de las categorías, las etiquetas de la vitrina del inicio, el texto de los botones verdes, los títulos y el texto general, y un tinte rosado en fondos, tarjetas y bordes. Ahora todo va en la familia del índigo `#140d4f`.
+- Los botones principales siguen verdes, con el texto en índigo en lugar de ciruela, en claro y en oscuro.
+- También cambian el fondo del encabezado, la etiqueta "sin stock", la sombra y el fondo detrás de los diálogos, el color de la barra del navegador en celular (`theme-color`), el favicon y los emails (franja, botón y textos).
+- El tema oscuro (grafito) no tenía ciruela: solo cambia el texto de los botones verdes.
+
+### Cómo funciona
+
+| Token (claro) | Antes | Ahora |
+|---|---|---|
+| `--bg` / `--bg-2` | `#f5f1f4` / `#ece8f4` | `#f3f2f8` / `#eae8f4` |
+| `--surface` / `--surface-2` | `#fcfafb` / `#ede6ec` | `#fbfbfe` / `#ecebf5` |
+| `--border` / `--border-hover` / `--border-strong` | `#ddd2db` / `#bfafbc` / `#85738a` | `#d9d7e8` / `#b9b5d3` / `#75719a` |
+| `--text` / `--text-soft` / `--muted` | `#1c0b19` / `#3f2d3c` / `#5e4b5b` | `#140d4f` / `#353160` / `#56527a` |
+| `--on-accent`, `--caption-bg` | `var(--ciruela)` | `var(--indigo)` |
+
+El token `--ciruela` se quitó de `public/css/styles.css`; la paleta de los emails (`src/utils/emailLayout.js`) usa los mismos valores.
+
+### Por qué
+
+- **Una sola familia de color:** el índigo ya era el color de la franja y el pie. Con el ciruela en el resto, la página tenía dos oscuros distintos peleando, y los neutros rosados se veían sucios junto al azul.
+- **Verde con índigo y no todo índigo:** el verde es lo más reconocible de la tienda y marca la acción principal. Con texto índigo se lee igual de bien que con ciruela (9,4:1 sobre verde, 12:1 sobre menta) y queda en la misma familia que el pie.
+- **Contraste medido** sobre fondo, campos, tarjeta y superficie 2: texto 14,5:1 o más, secundario 6:1 o más, precios y links 4,9:1 o más, bordes de campos 3,8:1 o más.
+
+### Tests
+
+`test/theme.test.js` mide cada par de colores contra los valores reales del CSS en los dos temas. Ahora también comprueba que no quede ningún ciruela en la hoja de estilos y que los botones verdes y los rótulos de categoría usen el índigo.
+
+Revisado en el navegador: inicio, categorías, catálogo, detalle de producto y checkout, en 1280 y 375 px, en claro y en oscuro.
+
+---
+
 ## Fotos de productos en la base, achicadas en el navegador (15/12/2026)
 
 ### Qué cambió
