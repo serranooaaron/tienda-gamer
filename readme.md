@@ -36,7 +36,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 **Para el administrador general** (`/admin`)
 - Resumen del catálogo (productos, unidades, sin stock, pausados)
 - Alta, edición, borrado y pausa de productos
-- Subida de imágenes de productos (PNG, JPG o WebP de hasta 2 MB)
+- Fotos de productos: elegirlas, arrastrarlas, pegarlas o traerlas de un link de otro sitio; el panel las achica a 1200 px en WebP y se guardan en la base (o se usa el link tal cual)
 
 ## Seguridad
 
@@ -52,7 +52,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Límite de intentos: 5 logins fallidos por cuenta y conexión cada 15 minutos, y hasta 10 registros por conexión por hora
 - Operadores de MongoDB enviados por el cliente se toman como texto (`sanitizeFilter`)
 - Cabeceras de seguridad: política de contenido sin scripts en línea, protección contra clickjacking y HSTS en producción
-- Imágenes subidas: solo administradores, nombre generado por el servidor y contenido verificado
+- Fotos subidas: solo administradores, tipo y medidas comprobados con los bytes del archivo, y los links de otros sitios se traen solo desde direcciones públicas (sin acceso a la red interna)
 - Redirección tras el login solo a rutas internas
 
 ## Ejecución local
@@ -128,7 +128,6 @@ El repo trae un [`render.yaml`](render.yaml): en Render, **New > Blueprint** y e
 A tener en cuenta:
 - En el plan gratuito el servicio se duerme tras 15 minutos sin visitas: la primera carga tarda unos segundos.
 - Render no tiene IP fija en ese plan, así que Atlas queda abierto a `0.0.0.0/0`; lo compensa un usuario de mínimo privilegio con contraseña larga.
-- El disco de Render se borra en cada deploy: las imágenes subidas desde el panel no se conservan entre deploys.
 
 ## Vistas
 
@@ -154,7 +153,8 @@ A tener en cuenta:
 | `GET` | `/api/sessions/current` | Con sesión |
 | `GET` | `/api/products` · `/api/products/:pid` · `/api/products/:pid/stock` (solo el stock, sin caché) | Público |
 | `POST` `PUT` `DELETE` | `/api/products` | Administrador |
-| `POST` | `/api/products/images` (subir una imagen) | Administrador |
+| `POST` | `/api/products/images` (subir una foto ya achicada) · `/api/products/images/fetch` (traerla de un link) | Administrador |
+| `DELETE` | `/api/products/images/:iid` (borrar una foto sin uso) | Administrador |
 | `POST` | `/api/carts` (devuelve el carrito propio) | Con sesión |
 | `GET` `PUT` `DELETE` | `/api/carts/:cid` y `/api/carts/:cid/products/:pid` | Dueño del carrito |
 | `POST` `GET` | `/api/orders` (compra el carrito propio; lista las compras propias) | Con sesión |
