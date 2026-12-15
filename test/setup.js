@@ -9,6 +9,7 @@ import Product from "../src/models/product.model.js";
 import User from "../src/models/user.model.js";
 import RevokedToken from "../src/models/revokedToken.model.js";
 import Setting from "../src/models/setting.model.js";
+import AuditLog from "../src/models/auditLog.model.js";
 import ProductImage from "../src/models/productImage.model.js";
 import { clearSettingsCache } from "../src/services/settings.service.js";
 import { loginLimiter, registerLimiter } from "../src/utils/loginLimiter.js";
@@ -22,13 +23,13 @@ export const mochaHooks = {
     mongod = await MongoMemoryServer.create();
     await mongoose.connect(mongod.getUri("tienda-test"));
     // Espera los índices únicos: sin esto, los tests de duplicados podrían pasar de largo.
-    await Promise.all([Product.init(), User.init(), Cart.init(), Order.init(), RevokedToken.init(), Setting.init(), ProductImage.init()]);
+    await Promise.all([Product.init(), User.init(), Cart.init(), Order.init(), RevokedToken.init(), Setting.init(), AuditLog.init(), ProductImage.init()]);
   },
   async afterEach() {
     // Todos los tests llegan desde la misma IP: cada uno arranca sin intentos fallidos acumulados.
     loginLimiter.clear();
     registerLimiter.clear();
-    await Promise.all([Product.deleteMany({}), User.deleteMany({}), Cart.deleteMany({}), Order.deleteMany({}), RevokedToken.deleteMany({}), Setting.deleteMany({}), ProductImage.deleteMany({})]);
+    await Promise.all([Product.deleteMany({}), User.deleteMany({}), Cart.deleteMany({}), Order.deleteMany({}), RevokedToken.deleteMany({}), Setting.deleteMany({}), AuditLog.deleteMany({}), ProductImage.deleteMany({})]);
     // Los ajustes se guardan unos segundos en memoria: cada test arranca leyendo la base.
     clearSettingsCache();
   },

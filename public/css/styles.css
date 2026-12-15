@@ -1069,6 +1069,7 @@ h1, h2 { text-wrap: balance; }
 .admin-nav a:hover { color: var(--text); }
 .admin-nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent-2); }
 .admin-nav + .page-head { padding-top: 24px; }
+@media (max-width: 420px) { .admin-nav { gap: 0; } .admin-nav a { padding: 8px 8px; font-size: 0.88rem; } }
 /* Ventas: filtros, lo más vendido y la tabla de compras */
 .sales-filters { align-items: flex-end; margin-bottom: 16px; }
 .sales-filters .field { flex: 1 1 170px; min-width: 0; }
@@ -1574,6 +1575,22 @@ h1, h2 { text-wrap: balance; }
 .ship-admin__form .field { flex: 1 1 200px; }
 
 .ship-queue { margin-top: 24px; }
+
+/* ===================== Usuarios y roles ===================== */
+.roles-guide__list { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.roles-guide__item { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); min-width: 0; }
+.roles-guide__item p { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.users-table__action { text-align: right; white-space: nowrap; }
+.users-table__action .btn { min-height: 36px; }
+/* En pantallas angostas cada cuenta es una tarjeta: nombre, rol y botón uno debajo del otro. */
+@media (max-width: 560px) {
+  .users-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .users-table, .users-table tbody, .users-table tr, .users-table td { display: block; width: 100%; min-width: 0; }
+  .users-table tr { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .users-table tr:last-child { border-bottom: 0; }
+  .users-table td { padding: 2px 0; border: 0; max-width: none; }
+  .users-table .users-table__action { text-align: left; padding-top: 8px; white-space: normal; }
+}
 .ship-queue__empty { margin: 0; padding: 14px 16px; border-radius: var(--radius); border: 1px dashed var(--border); }
 .ship-settings { margin-top: 32px; }
 .ship-settings__form { display: grid; gap: 16px; }

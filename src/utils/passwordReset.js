@@ -3,12 +3,29 @@
 import crypto from "node:crypto";
 import mongoose from "mongoose";
 import PasswordReset from "../models/passwordReset.model.js";
-import { appUrl, escapeHtml, mailer } from "./mailer.js";
+import { appUrl, mailer } from "./mailer.js";
+import { renderEmail } from "./emailLayout.js";
 
 export const RESET_MINUTES = 30;
 const TOKEN_FORMAT = /^[A-Za-z0-9_-]{43}$/;
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+
+// Asunto y contenido del email (sin tocar la base): lo usa también scripts/preview-emails.js.
+export const resetEmail = ({ user, link, base }) => {
+  const { html, text } = renderEmail({
+    preheader: `El link vence en ${RESET_MINUTES} minutos y sirve una sola vez.`,
+    badge: { label: "Seguridad de tu cuenta", tone: "info" },
+    title: "Creá una contraseña nueva",
+    greeting: `Hola, ${user.first_name}:`,
+    intro: ["Pediste crear una contraseña nueva para tu cuenta."],
+    body: [`El link vence en ${RESET_MINUTES} minutos y sirve una sola vez.`],
+    cta: { label: "Crear una contraseña nueva", url: link },
+    note: "Si no fuiste vos, ignorá este email: tu contraseña no cambia.",
+    siteUrl: base,
+  });
+  return { subject: "Crear una contraseña nueva · Tienda Gamer", html, text };
+};
 
 // Crea un pedido nuevo (borrando los anteriores de esa cuenta) y envía el email.
 export const sendResetEmail = async (user) => {
@@ -23,13 +40,10 @@ export const sendResetEmail = async (user) => {
   });
 
   const link = `${base}/restablecer?token=${token}`;
-  const greeting = `Hola, ${user.first_name}:`;
   await mailer.send({
     to: user.email,
     name: `${user.first_name} ${user.last_name}`,
-    subject: "Crear una contraseña nueva · Tienda Gamer",
-    text: `${greeting}\n\nPediste crear una contraseña nueva. Entra a este link (vence en ${RESET_MINUTES} minutos y sirve una sola vez):\n${link}\n\nSi no fuiste tú, ignora este email: tu contraseña no cambia.`,
-    html: `<p>${escapeHtml(greeting)}</p><p>Pediste crear una contraseña nueva. El link vence en ${RESET_MINUTES} minutos y sirve una sola vez.</p><p><a href="${escapeHtml(link)}">Crear una contraseña nueva</a></p><p>Si no fuiste tú, ignora este email: tu contraseña no cambia.</p>`,
+    ...resetEmail({ user, link, base }),
   });
 };
 

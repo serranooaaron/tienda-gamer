@@ -28,7 +28,12 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Checkout con revisión de la compra, orden con número propio y descuento de stock
 - Página "Mis compras" con el historial y el detalle de cada orden
 
-**Para administradores** (`/admin`)
+**Roles**
+- **Comprador:** compra, ve sus compras y pide el arrepentimiento.
+- **Ventas y despacho:** ve todas las ventas y el detalle de cada compra, y despacha los envíos (`/admin/ventas`, `/admin/envios`). No toca productos, precios ni ajustes.
+- **Administrador general** (`/admin`): todo lo anterior, más el catálogo, las cuotas, las tarifas de envío y quién tiene el rol de ventas (`/admin/usuarios`, con historial de cambios). Se crea con `npm run seed`.
+
+**Para el administrador general** (`/admin`)
 - Resumen del catálogo (productos, unidades, sin stock, pausados)
 - Alta, edición, borrado y pausa de productos
 - Fotos de productos: elegirlas, arrastrarlas, pegarlas o traerlas de un link de otro sitio; el panel las achica a 1200 px en WebP y se guardan en la base (o se usa el link tal cual)
@@ -134,9 +139,11 @@ A tener en cuenta:
 | `/cart` | Carrito del usuario (requiere sesión) |
 | `/checkout` | Revisión y confirmación de la compra (requiere sesión) |
 | `/orders` | Mis compras (requiere sesión) |
-| `/orders/:oid` | Detalle de una compra (dueño o administrador) |
+| `/orders/:oid` | Detalle de una compra (dueño, ventas o administrador) |
 | `/login`, `/register` | Ingreso y registro |
-| `/admin` | Panel de productos (solo administradores) |
+| `/admin` | Panel de productos (administrador general) |
+| `/admin/ventas`, `/admin/envios` | Ventas y despacho (ventas o administrador) |
+| `/admin/usuarios` | Usuarios y roles (administrador general) |
 
 ## API
 
@@ -151,7 +158,9 @@ A tener en cuenta:
 | `POST` | `/api/carts` (devuelve el carrito propio) | Con sesión |
 | `GET` `PUT` `DELETE` | `/api/carts/:cid` y `/api/carts/:cid/products/:pid` | Dueño del carrito |
 | `POST` `GET` | `/api/orders` (compra el carrito propio; lista las compras propias) | Con sesión |
-| `GET` | `/api/orders/:oid` | Dueño de la compra o administrador |
+| `GET` | `/api/orders/:oid` | Dueño de la compra, ventas o administrador |
+| `PATCH` | `/api/orders/:oid/shipping` (avanzar el envío) | Ventas o administrador |
+| `PATCH` | `/api/users/:uid/role` (dar o quitar el rol de ventas) | Administrador general |
 | `GET` `PUT` | `/api/settings/payments` (cuotas sin interés) | Administrador |
 | `POST` | `/api/orders/:oid/arrepentimiento` (botón de arrepentimiento) | Dueño de la compra |
 | `GET` | `/api/health` | Público |

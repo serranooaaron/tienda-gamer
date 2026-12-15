@@ -8,7 +8,9 @@ import { escapeRegex } from "../utils/regex.js";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import __dirname from "../../dirname.js";
-import { requireAdmin, requireAuth } from "../middlewares/auth.middleware.js";
+import { requireAdmin, requireAuth, requireStaff } from "../middlewares/auth.middleware.js";
+import { isStaff } from "../utils/roles.js";
+import { usersPanel } from "../services/users.service.js";
 import { CATEGORY_LABELS } from "../utils/handlebars.js";
 import { listProductImages } from "../services/productImages.service.js";
 import { passwordChecks } from "../../public/js/passwordPolicy.js";
@@ -77,8 +79,8 @@ const seenProducts = (req) =>
     .filter((id) => /^[a-f0-9]{24}$/.test(id))
     .slice(-SEEN_MAX);
 
-// Un visitante real: ni el administrador revisando la tienda ni un bot.
-const isVisitor = (req) => req.user?.role !== "admin" && !NOT_A_VISITOR.test(req.get("user-agent") || "");
+// Un visitante real: ni alguien de la tienda revisándola ni un bot.
+const isVisitor = (req) => !isStaff(req.user?.role) && !NOT_A_VISITOR.test(req.get("user-agent") || "");
 
 const countView = async (req, res, productId) => {
   const id = String(productId);
@@ -507,17 +509,17 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
   try {
     const { oid } = req.params;
     const order = mongoose.Types.ObjectId.isValid(oid) ? await Order.findById(oid).lean() : null;
-    const canSee = order && (req.user.role === "admin" || order.user.toString() === req.user.id);
+    const staff = isStaff(req.user.role);
+    const canSee = order && (staff || order.user.toString() === req.user.id);
     if (!canSee) return renderError(res, 404, "Esa compra no existe");
 
     const shipping = orderShipping(order, await getShippingSettings());
-    const isAdmin = req.user.role === "admin";
     return res.render("orderDetail", {
       title: `Compra ${order.code}`,
       order,
       shipping,
-      // Acciones del administrador sobre el envío, según el estado y la forma de entrega.
-      shippingActions: isAdmin && shipping && order.status === "pagada" && !order.withdrawal?.code ? {
+      // Acciones de ventas y despacho sobre el envío, según el estado y la forma de entrega.
+      shippingActions: staff && shipping && order.status === "pagada" && !order.withdrawal?.code ? {
         dispatch: shipping.status === "preparando" && shipping.kind !== "retiro",
         ready: shipping.status === "preparando" && shipping.kind === "retiro",
         deliver: ["despachado", "listo-para-retirar"].includes(shipping.status),
@@ -535,7 +537,7 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
 });
 
 // Panel de ventas: resumen del período, lo más vendido y las compras de todos los clientes.
-viewsRouter.get("/admin/ventas", requireAdmin, async (req, res) => {
+viewsRouter.get("/admin/ventas", requireStaff, async (req, res) => {
   try {
     const filters = readSalesFilters(req.query);
     const { summary, orders, total, page, totalPages } = await salesReport(filters);
@@ -581,7 +583,7 @@ const SHIPPING_QUEUES = [
   { status: "listo-para-retirar", title: "Listas para retirar", empty: "Nadie tiene una compra esperando en el local." },
   { status: "despachado", title: "En camino", empty: "No hay envíos en camino." },
 ];
-viewsRouter.get("/admin/envios", requireAdmin, async (req, res) => {
+viewsRouter.get("/admin/envios", requireStaff, async (req, res) => {
   try {
     const [settings, ...queues] = await Promise.all([
       getShippingSettings(),
@@ -708,6 +710,16 @@ viewsRouter.get("/restablecer", async (req, res) => {
       person: owner ? { email: owner.email, first_name: owner.first_name, last_name: owner.last_name } : null,
       passwordRules: passwordChecks("").map(({ id, label }) => ({ id, label })),
     });
+  } catch (error) {
+    return renderError(res, 500, "No es posible mostrar esta página");
+  }
+});
+
+// Usuarios y roles: el equipo de la tienda, la búsqueda por email y los últimos cambios de rol.
+viewsRouter.get("/admin/usuarios", requireAdmin, async (req, res) => {
+  try {
+    const panel = await usersPanel({ q: req.query.q, actorId: req.user.id });
+    return res.render("adminUsers", { title: "Usuarios y roles", ...panel });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar esta página");
   }

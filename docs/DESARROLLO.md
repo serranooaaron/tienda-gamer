@@ -9,13 +9,17 @@ Para instalar y ejecutar el proyecto, ver el [README](../readme.md).
 src/
   app.js                    Arma Express: cabeceras, rutas y vistas (sin abrir el puerto, para los tests)
   server.js                 Conecta la base, abre el puerto y apaga de forma ordenada
-  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, foto de producto)
+  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios, foto de producto)
   routes/                   API (/api/...) y vistas renderizadas en el servidor
   middlewares/              Sesión (rol, nombre y email leídos de la base), permisos y cabeceras de seguridad
+  utils/roles.js            Roles (comprador, ventas y despacho, administrador general) y qué ve cada uno
+  services/users.service.js   Usuarios y roles: dar o quitar el rol de ventas, con registro de cambios
   services/orders.service.js  Checkout: convierte el carrito en una orden, con su envío
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
+  utils/emailLayout.js      Formato de todos los emails: HTML para clientes de correo y texto plano con los mismos datos
+  utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento
   utils/                    Validación de entradas, límite de intentos, formato de imágenes y descarga segura de links
   services/productImages.service.js  Fotos de productos guardadas en la base: guardar, listar, servir y borrar
   data/                     Catálogo de ejemplo y funciones de seed
@@ -23,6 +27,7 @@ src/
 public/
   js/                       JavaScript del navegador y módulos compartidos con el servidor
   css/styles.css            Estilos con tokens de color en :root
+scripts/preview-emails.js   Escribe todos los emails con datos de ejemplo en .emails/ para verlos sin mandarlos
 test/                       Tests de integración con Mocha, Chai y Supertest sobre MongoDB en memoria
 e2e/                        Tests de punta a punta con Playwright (scripts/e2e-server.js)
 ```
@@ -90,6 +95,112 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 `e2e/productImages.spec.js` (escritorio y celular): el administrador abre un producto nuevo, una foto de 300 × 200 se rechaza con el motivo, una de 2400 × 1800 queda en 1200 × 900, elegida en el selector y servida con caché inmutable.
 
 Revisado a mano en el navegador: una imagen de 11,3 MB quedó en 408 KB; una pegada con Ctrl+V, una arrastrada y una traída de un link real (219 KB en PNG → 71 KB en WebP, con la transparencia) se subieron y quedaron elegidas.
+
+---
+
+## Tres roles: comprador, ventas y despacho, administrador general (14/12/2026)
+
+### Qué cambió
+
+- Hay un rol nuevo, **ventas y despacho**, entre el comprador y el administrador:
+  - ve **Ventas** y **Envíos** en el panel, el detalle de cualquier compra y despacha (número de seguimiento, lista para retirar, entregada);
+  - no ve **Productos** ni **Usuarios**, ni las tarifas de envío, y la API le responde 403 si intenta cambiar productos, ajustes o roles.
+- El **administrador general** (el `admin` de siempre) tiene una pantalla nueva, **Usuarios y roles** (`/admin/usuarios`):
+  - qué puede hacer cada rol, en tres tarjetas;
+  - el equipo de la tienda y una búsqueda por el principio del email;
+  - un botón para dar o quitar el rol de ventas, con confirmación;
+  - los últimos 20 cambios de rol: cuándo, a quién, de qué a qué y quién lo hizo.
+- En el encabezado, ventas ve "Panel de ventas" y el administrador "Administrar".
+- `npm run dev:memory` crea también `ventas@tienda.test`.
+
+### Cómo funciona
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Roles | `src/utils/roles.js` | `ROLES`, nombres para mostrar, `isStaff`, roles que se asignan desde el panel y la primera página del panel de cada uno |
+| Permisos | `requireRole(...roles)`, `requireAdmin`, `requireStaff` en `src/middlewares/auth.middleware.js` | `requireStaff` deja pasar a ventas y al administrador; las vistas reciben `isAdmin`, `isStaff` y `panelHome` |
+| Cambio de rol | `changeRole` en `src/services/users.service.js`, `PATCH /api/users/:uid/role` | Valida, cambia y registra |
+| Registro de cambios | `src/models/auditLog.model.js` | Quién, qué, sobre quién, antes, después, IP y fecha |
+| Pantalla | `src/views/adminUsers.handlebars`, `partials/userRoleTable.handlebars`, `public/js/adminUsers.js` | Equipo, búsqueda, botones e historial |
+
+1. El valor de `role` sigue siendo `"user"` o `"admin"` para las cuentas que ya existían, y se suma `"ventas"`. No hay migración: las cuentas de Atlas quedan como estaban.
+2. `changeRole` acepta solo `"user"` o `"ventas"`, rechaza la propia cuenta y las de administradores, y cambia el rol con un `findOneAndUpdate` condicionado al rol que leyó. Si dos pedidos llegan a la vez, el segundo no encuentra el rol viejo y no escribe un segundo registro.
+3. El rol se lee de la base en cada pedido (`attachUser`), así que dar o quitar el rol aplica en el siguiente clic de esa persona, sin que tenga que volver a iniciar sesión.
+4. Ventas no se cuenta como visita en las estadísticas de productos, igual que el administrador.
+
+### Por qué
+
+- **Valores de siempre para los roles viejos:** cambiar `"admin"` por otro nombre obligaba a migrar las cuentas de Atlas y abría una ventana en la que un deploy a medias dejaba sin panel al administrador.
+- **El administrador general no se crea desde el panel:** una sesión robada de un administrador no puede crear otro administrador para quedarse, ni sacar al dueño. Se crea con `npm run seed` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`), que exige acceso a la base.
+- **Ventas no ve las tarifas ni el catálogo:** despachar no necesita cambiar precios, y un error en una tarifa o en un precio se cobra en todas las compras siguientes.
+- **Registro aparte y sin rutas para editarlo:** un cambio de permisos tiene que poder reconstruirse después. El email del que hizo el cambio se copia para que el registro siga teniendo sentido aunque esa cuenta se borre.
+- **Búsqueda por el principio del email:** usa el índice único de `email` en vez de recorrer todas las cuentas; el texto se escapa, así una búsqueda como `(a+)+$` no cuelga la base. Se suma un índice en `role` para listar el equipo.
+- **En celular** las tablas de usuarios pasan a tarjetas (nombre, rol y botón uno debajo del otro) y la barra del panel ajusta el relleno para que las cuatro secciones entren en 320 px.
+
+### Tests
+
+`test/roles.test.js` (13 tests):
+- ventas ve ventas, envíos y el detalle de cualquier compra, y despacha;
+- ventas recibe 403 en el catálogo, los ajustes, los roles y la pantalla de usuarios, sin cambiar nada;
+- el panel de envíos no le muestra las tarifas ni las secciones del administrador;
+- el encabezado lleva a ventas a su panel; el comprador no ve ninguno, ni compras ajenas, ni puede despachar;
+- dar el rol aplica sin volver a iniciar sesión, queda registrado y se puede quitar; repetir un rol no registra nada;
+- no se crea ni se quita un administrador general desde el panel, ni se cambia el rol propio;
+- roles inválidos, operadores de Mongo, arrays, textos de 10.000 caracteres, ids rotos y campos extra (`email`, `sessionVersion`) no cambian nada;
+- tres cambios a la vez dejan un solo registro;
+- la pantalla escapa los nombres y las búsquedas con caracteres de regex no rompen;
+- una cuenta vieja sin el campo `role` sigue entrando como comprador.
+
+`e2e/roles.spec.js` (escritorio y celular): el administrador busca una cuenta nueva, le da el rol con la confirmación y lo ve en el historial; esa persona entra al panel de ventas desde el menú de la cuenta, ve Ventas y Envíos sin las tarifas, y `/admin` le responde 403.
+
+---
+
+## Emails con el formato de la tienda (14/12/2026)
+
+### Qué cambió
+
+- Los seis emails de la tienda salen con la identidad visual del sitio: confirmar el email, crear una contraseña nueva, compra confirmada, compra despachada, lista para retirar y arrepentimiento.
+- Cada uno tiene la franja ciruela con el nombre en menta, una etiqueta de estado con color ("Pago aprobado", "En camino", "Falta un paso"), un título grande, el detalle de la compra cuando corresponde, una caja con el dato que hay que guardar (número de operación, de seguimiento, de trámite, dirección del local) y un botón verde para ir a la compra.
+- El número de pago de Mercado Pago ahora se llama "N.º de operación", como en el comprobante de Mercado Pago.
+- `npm run emails:preview` escribe todos los emails con datos de ejemplo en `.emails/` (fuera del repo) para revisarlos en el navegador sin mandar nada.
+
+### Cómo funciona
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| `renderEmail` | `src/utils/emailLayout.js` | Recibe los datos del email (etiqueta, título, saludo, párrafos, detalle, total, caja destacada, botón, aclaración) y devuelve `{ html, text }` |
+| Armados por email | `orderPaidEmail`, `shippingEmail`, `withdrawalEmail` en `src/utils/orderEmails.js`; `verificationEmail` y `resetEmail` | Asunto y contenido de cada email, sin tocar la base |
+| Envíos | `sendOrderPaidEmail`, `sendShippingEmail`, `sendWithdrawalEmail`, `sendVerificationEmail`, `sendResetEmail` | Buscan a quien recibe y llaman a `mailer.send`, igual que antes |
+| Vista previa | `scripts/preview-emails.js` | Llama a los armados con una compra de ejemplo y escribe `.html` y `.txt` |
+
+1. Cada email describe su contenido como datos; `renderEmail` arma con ellos el HTML y el texto plano. Las dos versiones salen del mismo objeto, así no pueden decir cosas distintas.
+2. El HTML es una tabla de 600 px con los estilos en línea. En pantallas de menos de 620 px ocupa todo el ancho con menos margen.
+3. Los colores son los tokens de `public/css/styles.css`: ciruela, verde, menta y los neutros del tema claro; los del tema oscuro (grafito) van en un `@media (prefers-color-scheme: dark)`.
+4. Los envíos no cambiaron: siguen saliendo una sola vez en la misma transición que antes (pago aprobado, envío que avanza, pedido de arrepentimiento).
+
+### Por qué
+
+- **Tablas y estilos en línea:** Gmail y Outlook descartan buena parte del CSS de un `<style>`, y Outlook de escritorio no entiende flexbox ni grid. Lo que está en línea se ve igual en todos.
+- **Sin imágenes:** el nombre de la tienda es texto. Muchos clientes bloquean las imágenes hasta que la persona las habilita, y Gmail no muestra SVG.
+- **Modo oscuro:** Apple Mail, Mail de iOS y Outlook aplican el `@media`; Outlook.com usa los selectores `[data-ogsc]`. Gmail no lee esas reglas e invierte los colores por su cuenta: por eso la franja de arriba ya es oscura y el botón es verde con texto ciruela, que se lee bien invertido o no.
+- **Botón "a prueba de balas":** una celda con fondo verde y un link con relleno, en lugar de un `<button>` o un link con `display:block`, que Outlook de escritorio dibuja como texto suelto.
+- **Contraste medido:** texto del botón y de las etiquetas 10,1:1; texto secundario 7,7:1 en claro y 6,8:1 en oscuro; total 5,9:1 y 11,8:1. Las etiquetas de estado llevan además un ícono, así el color no es la única señal.
+- **Sin MJML ni plantillas nuevas:** el formato es una sola función de unas 190 líneas. Una dependencia para compilar emails no se justifica con seis emails.
+- **Escapado:** todo texto pasa por `escapeHtml` en el HTML (títulos de productos, nombres, direcciones, links). El texto plano no se escapa porque no se interpreta.
+- **Armado separado del envío:** se puede probar y previsualizar cada email sin base ni Brevo.
+
+### Tests
+
+`test/emailLayout.test.js` (8 tests):
+- los seis emails salen en HTML con el formato, preparados para el modo oscuro, y con texto plano;
+- ninguno carga imágenes, hojas de estilo ni scripts de afuera;
+- el texto plano trae el detalle, el total, el número de operación y el link;
+- el dato clave de cada aviso va destacado (seguimiento, dirección del local, trámite, link de confirmación);
+- un título, nombre o link con `<script>` sale escapado en el HTML;
+- sin `APP_URL` el email sale sin botón; una compra vieja sin envío ni número de operación no lo rompe;
+- el texto plano no deja líneas vacías de más.
+
+Los tests de cada email (`orderEmail`, `shipping`, `emailVerification`, `passwordReset`) siguen pasando sin cambios, salvo el texto "N.º de operación".
 
 ---
 
