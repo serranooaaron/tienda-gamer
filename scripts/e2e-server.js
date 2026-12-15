@@ -7,7 +7,7 @@
 import crypto from "node:crypto";
 import express from "express";
 import mongoose from "mongoose";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { iniciarMongoEnMemoria } from "./mongo-memoria.js";
 
 const PORT = Number(process.env.E2E_PORT || 8099);
 const BASE = `http://localhost:${PORT}`;
@@ -19,7 +19,7 @@ process.env.APP_URL = BASE;
 process.env.MP_ACCESS_TOKEN = "token-de-e2e";
 delete process.env.BREVO_API_KEY;
 
-const mongod = await MongoMemoryServer.create();
+const { mongod } = await iniciarMongoEnMemoria();
 const { dbOptions } = await import("../src/config/dbOptions.js");
 await mongoose.connect(mongod.getUri(), dbOptions());
 
@@ -84,7 +84,11 @@ root.get("/__e2e/mercadopago", (req, res) => {
 root.use(app);
 
 const server = root.listen(PORT, () => console.log(`Servidor e2e en ${BASE}`));
+let cerrando = false;
 const shutdown = async () => {
+  // Un segundo Ctrl+C no vuelve a cerrar lo que ya se está cerrando.
+  if (cerrando) return;
+  cerrando = true;
   server.close();
   await mongoose.disconnect();
   await mongod.stop();
