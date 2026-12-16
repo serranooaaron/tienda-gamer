@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import mongoose from "mongoose";
 import AuditLog from "../models/auditLog.model.js";
 import BankChange from "../models/bankChange.model.js";
+import BankNotice from "../models/bankNotice.model.js";
 import Setting from "../models/setting.model.js";
 import User from "../models/user.model.js";
 import { isValidPassword } from "../utils/auth.js";
@@ -40,7 +41,12 @@ export const bankPasswordLimiter = createLoginLimiter();
 
 let cached = null;
 let cachedAt = 0;
+// Cada invalidación sube la generación. Una lectura que empezó antes de un cambio puede terminar
+// después: su resultado se devuelve a quien la pidió, pero no se guarda en la caché, así la
+// cuenta vieja no vuelve a mostrarse durante 30 segundos.
+let generation = 0;
 export const clearBankCache = () => {
+  generation += 1;
   cached = null;
   cachedAt = 0;
 };
@@ -50,17 +56,21 @@ const accountOf = (bank) => (bank?.cbu ? Object.fromEntries(ACCOUNT_FIELDS.map((
 
 export const getBankSettings = async () => {
   if (cached && Date.now() - cachedAt < CACHE_MS) return cached;
+  const startedAt = generation;
   const doc = await Setting.findOne({ key: "banco" }).lean();
   const account = accountOf(doc?.bank);
-  cached = {
+  const settings = {
     account,
     configured: Boolean(account),
     enabled: Boolean(doc?.bank?.enabled && account),
     changedAt: doc?.bank?.changedAt ?? null,
     changedByEmail: doc?.bank?.changedByEmail ?? null,
   };
-  cachedAt = Date.now();
-  return cached;
+  if (startedAt === generation) {
+    cached = settings;
+    cachedAt = Date.now();
+  }
+  return settings;
 };
 
 // ¿Se ofrece la transferencia en el checkout?
@@ -156,15 +166,50 @@ export const confirmBankChange = async ({ actor, token, ip }) => {
     ip,
   });
 
-  // Aviso a todos los administradores. Si un email falla, el cambio ya está hecho y registrado.
+  // Aviso a todos los administradores. Cada aviso se guarda antes de mandarlo: si el envío falla,
+  // queda pendiente y se reintenta (retryBankNotices), en vez de perderse.
   const admins = await User.find({ role: "admin" }).select("first_name last_name email").lean();
   const base = appUrl();
-  await Promise.all(admins.map((admin) => mailer.send({
+  const notices = await BankNotice.insertMany(admins.map((admin) => ({
+    changedBy: actor.id,
+    changedByEmail: actor.email,
     to: admin.email,
     name: `${admin.first_name} ${admin.last_name}`,
     ...bankChangedEmail({ user: admin, base, actorEmail: actor.email, before, after: pending.data, at: now, ip }),
-  }).catch((error) => console.error(`No se pudo avisar el cambio de datos bancarios a ${admin.email}: ${error.message}`))));
-  return getBankSettings();
+  })));
+  const results = await Promise.all(notices.map((notice) => deliverNotice(notice)));
+  const settings = await getBankSettings();
+  return { ...settings, notices: { sent: results.filter(Boolean).length, pending: results.filter((ok) => !ok).length } };
+};
+
+// Reintentos de un aviso: a los 5, 15, 30 y 60 minutos. Después queda en el registro del panel.
+export const BANK_NOTICE_RETRY_MINUTES = [5, 15, 30, 60];
+
+const deliverNotice = async (notice) => {
+  try {
+    await mailer.send({ to: notice.to, name: notice.name, subject: notice.subject, html: notice.html, text: notice.text });
+    await BankNotice.deleteOne({ _id: notice._id });
+    return true;
+  } catch (error) {
+    const attempts = notice.attempts + 1;
+    const wait = BANK_NOTICE_RETRY_MINUTES[attempts - 1];
+    const lastError = String(error.message ?? error).slice(0, 300);
+    console.error(`No se pudo avisar el cambio de datos bancarios a ${notice.to} (intento ${attempts}): ${lastError}`);
+    if (wait === undefined) {
+      await BankNotice.updateOne({ _id: notice._id }, { $set: { attempts, lastError, gaveUpAt: new Date() } });
+      await audit({ id: notice.changedBy, email: notice.changedByEmail }, "banco.aviso-fallido", { after: `no le llegó el aviso del cambio a ${notice.to}`.slice(0, 200) });
+    } else {
+      await BankNotice.updateOne({ _id: notice._id }, { $set: { attempts, lastError, nextAttemptAt: new Date(Date.now() + wait * 60 * 1000) } });
+    }
+    return false;
+  }
+};
+
+// Manda los avisos pendientes cuyo reintento ya toca. Corre junto con el vencimiento de órdenes.
+export const retryBankNotices = async (now = new Date()) => {
+  const due = await BankNotice.find({ gaveUpAt: null, nextAttemptAt: mongoose.trusted({ $lte: now }) }).limit(50).lean();
+  const results = await Promise.all(due.map((notice) => deliverNotice(notice)));
+  return results.filter(Boolean).length;
 };
 
 // Ofrecer o no la transferencia. Apagarla no pide nada: es el camino seguro ante cualquier duda.
@@ -180,5 +225,5 @@ export const setTransferEnabled = async ({ actor, enabled, ip }) => {
 };
 
 // Últimos movimientos de los datos bancarios, para el panel.
-export const bankHistory = () => AuditLog.find({ action: mongoose.trusted({ $in: ["banco.pedido", "banco.cambiado", "banco.activado"] }) })
+export const bankHistory = () => AuditLog.find({ action: mongoose.trusted({ $in: ["banco.pedido", "banco.cambiado", "banco.activado", "banco.aviso-fallido"] }) })
   .sort({ createdAt: -1 }).limit(10).lean();

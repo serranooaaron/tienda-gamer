@@ -71,6 +71,23 @@ const notifyStaff = async (order) => {
 
 const buyerOf = (order) => User.findById(order.user).select("first_name last_name email").lean();
 
+// La compra propia que todavía espera el comprobante, o el error que corresponde. Se usa antes de
+// recibir los archivos (así nadie llena la memoria del servidor con cargas a compras ajenas o
+// inexistentes) y otra vez al guardarlos, con la cantidad real de archivos.
+export const findSubmittableOrder = async ({ orderId, userId, fileCount = 0 }) => {
+  if (!mongoose.Types.ObjectId.isValid(orderId)) throw new TransferError(404, "Compra no encontrada");
+  const order = await Order.findOne({ _id: orderId, user: userId }).lean();
+  if (!order) throw new TransferError(404, "Compra no encontrada");
+  if (order.payment?.provider !== "transferencia") throw new TransferError(409, "Esta compra se paga con Mercado Pago");
+  if (order.status === "por-confirmar") throw new TransferError(409, "Ya recibimos tu comprobante: lo estamos revisando");
+  if (order.status !== "pendiente") throw new TransferError(409, "Esta compra ya no espera un pago");
+  if (order.transfer.deadline < new Date()) throw new TransferError(409, "Venció el plazo para mandar el comprobante y la compra se va a cancelar. Si ya transferiste, escribinos");
+  if (order.transfer.receipts.length + fileCount > MAX_RECEIPTS_PER_ORDER) {
+    throw new TransferError(400, `Esta compra ya tiene ${order.transfer.receipts.length} comprobantes. Escribinos si necesitás mandar otro`, "receipts");
+  }
+  return order;
+};
+
 export const submitTransfer = async ({ orderId, userId, files = [], operationNumber }) => {
   if (!mongoose.Types.ObjectId.isValid(orderId)) throw new TransferError(404, "Compra no encontrada");
   const operation = readOperation(operationNumber);
@@ -78,15 +95,7 @@ export const submitTransfer = async ({ orderId, userId, files = [], operationNum
     throw new TransferError(400, "Mandá el comprobante o escribí el número de operación (mejor los dos)", "receipts");
   }
 
-  const order = await Order.findOne({ _id: orderId, user: userId }).lean();
-  if (!order) throw new TransferError(404, "Compra no encontrada");
-  if (order.payment?.provider !== "transferencia") throw new TransferError(409, "Esta compra se paga con Mercado Pago");
-  if (order.status === "por-confirmar") throw new TransferError(409, "Ya recibimos tu comprobante: lo estamos revisando");
-  if (order.status !== "pendiente") throw new TransferError(409, "Esta compra ya no espera un pago");
-  if (order.transfer.deadline < new Date()) throw new TransferError(409, "Venció el plazo para mandar el comprobante y la compra se va a cancelar. Si ya transferiste, escribinos");
-  if (order.transfer.receipts.length + files.length > MAX_RECEIPTS_PER_ORDER) {
-    throw new TransferError(400, `Esta compra ya tiene ${order.transfer.receipts.length} comprobantes. Escribinos si necesitás mandar otro`, "receipts");
-  }
+  const order = await findSubmittableOrder({ orderId, userId, fileCount: files.length });
 
   const now = new Date();
   const stored = await Promise.all(files.map((file) => Receipt.create({
@@ -148,19 +157,35 @@ const audit = (actor, action, order, { before, after, ip }) => AuditLog.create({
   ip: ip ? String(ip).slice(0, 64) : null,
 });
 
+// La pantalla de revisión manda la fecha del envío que muestra. Si el comprador mandó otro
+// comprobante después (por ejemplo, tras un rechazo), no coincide y la pestaña vieja no puede
+// confirmar ni rechazar lo que no vio.
+const STALE_REVIEW = "El comprador mandó otro comprobante desde que abriste esta página. Recargala y revisá el nuevo";
+const readSubmission = (value) => {
+  const date = typeof value === "string" && value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) throw new TransferError(400, "Recargá la página y revisá el comprobante de nuevo", "submittedAt");
+  return date;
+};
+const sameSubmission = (order, submittedAt) => order.transfer?.submittedAt
+  && new Date(order.transfer.submittedAt).getTime() === submittedAt.getTime();
+
 // Ventas o el administrador vio la plata en la cuenta.
-export const confirmTransfer = async ({ orderId, actor, ip }) => {
+export const confirmTransfer = async ({ orderId, actor, ip, submittedAt }) => {
   if (!mongoose.Types.ObjectId.isValid(orderId)) throw new TransferError(404, "Compra no encontrada");
+  const reviewed = readSubmission(submittedAt);
   const order = await Order.findById(orderId).lean();
   if (!order || order.payment?.provider !== "transferencia") throw new TransferError(404, "Compra no encontrada");
+  if (order.withdrawal?.code) throw new TransferError(409, "El comprador pidió el arrepentimiento: no se confirma el pago");
   if (order.status !== "por-confirmar") throw new TransferError(409, "Esta compra no tiene un comprobante esperando confirmación");
+  if (!sameSubmission(order, reviewed)) throw new TransferError(409, STALE_REVIEW);
 
   const now = new Date();
   const startShipping = order.shipping
     ? { set: { "shipping.status": "preparando" }, push: { $push: { "shipping.events": { status: "preparando", at: now } } } }
     : { set: {}, push: {} };
   const updated = await Order.findOneAndUpdate(
-    { _id: order._id, status: "por-confirmar" },
+    // El arrepentimiento se registra antes de cancelar la compra: si llega en el medio, no se confirma.
+    { _id: order._id, status: "por-confirmar", "transfer.submittedAt": reviewed, "withdrawal.code": null },
     {
       $set: {
         status: "pagada",
@@ -176,7 +201,12 @@ export const confirmTransfer = async ({ orderId, actor, ip }) => {
     },
     { returnDocument: "after" },
   ).lean();
-  if (!updated) throw new TransferError(409, "Otra persona ya revisó esta compra. Recargá la página");
+  if (!updated) {
+    const current = await Order.findById(order._id).select("status withdrawal transfer.submittedAt").lean();
+    if (current?.withdrawal?.code) throw new TransferError(409, "El comprador pidió el arrepentimiento: no se confirma el pago");
+    if (current?.status === "por-confirmar" && !sameSubmission(current, reviewed)) throw new TransferError(409, STALE_REVIEW);
+    throw new TransferError(409, "Otra persona ya revisó esta compra. Recargá la página");
+  }
 
   await Promise.all([
     audit(actor, "pago.confirmado", updated, { before: "por-confirmar", after: "pagada", ip }),
@@ -187,15 +217,16 @@ export const confirmTransfer = async ({ orderId, actor, ip }) => {
 };
 
 // El comprobante no corresponde (otra cuenta, otro monto, ilegible): vuelve a pendiente con el motivo.
-export const rejectTransfer = async ({ orderId, actor, reason, ip }) => {
+export const rejectTransfer = async ({ orderId, actor, reason, ip, submittedAt }) => {
   if (!mongoose.Types.ObjectId.isValid(orderId)) throw new TransferError(404, "Compra no encontrada");
   const text = typeof reason === "string" ? reason.trim().replace(/\s+/g, " ") : "";
   if (text.length < REASON_MIN || text.length > REASON_MAX) {
     throw new TransferError(400, `Contale al comprador qué falta, entre ${REASON_MIN} y ${REASON_MAX} caracteres`, "reason");
   }
+  const reviewed = readSubmission(submittedAt);
   const now = new Date();
   const updated = await Order.findOneAndUpdate(
-    { _id: orderId, status: "por-confirmar", "payment.provider": "transferencia" },
+    { _id: orderId, status: "por-confirmar", "payment.provider": "transferencia", "transfer.submittedAt": reviewed },
     {
       $set: {
         status: "pendiente",
@@ -209,8 +240,9 @@ export const rejectTransfer = async ({ orderId, actor, reason, ip }) => {
     { returnDocument: "after" },
   ).lean();
   if (!updated) {
-    const exists = await Order.exists({ _id: orderId, "payment.provider": "transferencia" });
-    if (!exists) throw new TransferError(404, "Compra no encontrada");
+    const current = await Order.findOne({ _id: orderId, "payment.provider": "transferencia" }).select("status transfer.submittedAt").lean();
+    if (!current) throw new TransferError(404, "Compra no encontrada");
+    if (current.status === "por-confirmar") throw new TransferError(409, STALE_REVIEW);
     throw new TransferError(409, "Esta compra no tiene un comprobante esperando confirmación");
   }
 

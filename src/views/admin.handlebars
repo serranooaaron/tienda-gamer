@@ -112,7 +112,7 @@
         <ul>
           {{#each bankHistory}}
             <li><time datetime="{{isoDate createdAt}}">{{dateTime createdAt}}</time> · {{actorEmail}} ·
-              {{#if (eq action "banco.pedido")}}pidió cambiar a {{after}}{{else if (eq action "banco.cambiado")}}confirmó {{after}}{{#if before}} (antes {{before}}){{/if}}{{else}}transferencia {{after}}{{/if}}</li>
+              {{#if (eq action "banco.pedido")}}pidió cambiar a {{after}}{{else if (eq action "banco.cambiado")}}confirmó {{after}}{{#if before}} (antes {{before}}){{/if}}{{else if (eq action "banco.aviso-fallido")}}<strong>{{after}}</strong>{{else}}transferencia {{after}}{{/if}}</li>
           {{/each}}
         </ul>
       </details>

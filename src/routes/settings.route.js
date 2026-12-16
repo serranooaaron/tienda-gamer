@@ -73,7 +73,12 @@ settingsRouter.post("/bank/change", requireAdmin, async (req, res) => {
 // Paso 2: { token } del link del email. Solo lo confirma quien lo pidió.
 settingsRouter.post("/bank/confirm", requireAdmin, async (req, res) => {
   try {
-    res.json({ status: "success", message: "Datos bancarios actualizados. Avisamos a los administradores por email.", payload: await confirmBankChange({ actor: req.user, token: req.body?.token, ip: req.ip }) });
+    const settings = await confirmBankChange({ actor: req.user, token: req.body?.token, ip: req.ip });
+    // El mensaje dice lo que pasó de verdad con los avisos: los que fallaron se reintentan.
+    const message = settings.notices.pending
+      ? `Datos bancarios actualizados. No pudimos avisar a ${settings.notices.pending} administrador${settings.notices.pending === 1 ? "" : "es"} por email: lo reintentamos en unos minutos`
+      : "Datos bancarios actualizados. Avisamos a los administradores por email.";
+    res.json({ status: "success", message, payload: settings });
   } catch (error) {
     bankFailure(res, error, "No pudimos confirmar el cambio");
   }

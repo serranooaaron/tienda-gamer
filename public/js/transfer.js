@@ -60,7 +60,7 @@ confirmButton?.addEventListener("click", async () => {
   confirmButton.disabled = true;
   confirmButton.textContent = "Confirmando…";
   try {
-    const result = await api(`/api/orders/${confirmButton.dataset.transferConfirm}/transfer/confirm`, { method: "POST" });
+    const result = await api(`/api/orders/${confirmButton.dataset.transferConfirm}/transfer/confirm`, { method: "POST", body: { submittedAt: confirmButton.dataset.submitted } });
     toast(result.message);
     setTimeout(() => window.location.reload(), 800);
   } catch (error) {
@@ -81,7 +81,7 @@ rejectForm?.addEventListener("submit", async (event) => {
   const button = rejectForm.querySelector('button[type="submit"]');
   button.disabled = true;
   try {
-    const result = await api(`/api/orders/${rejectForm.dataset.transferReject}/transfer/reject`, { method: "POST", body: { reason } });
+    const result = await api(`/api/orders/${rejectForm.dataset.transferReject}/transfer/reject`, { method: "POST", body: { reason, submittedAt: rejectForm.dataset.submitted } });
     toast(result.message);
     setTimeout(() => window.location.reload(), 800);
   } catch (error) {

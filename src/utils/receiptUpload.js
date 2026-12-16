@@ -39,6 +39,33 @@ const messageFor = (error) => {
   return error.status === 400 ? error.message : null;
 };
 
+// Cargas en curso: una por cuenta y pocas en total. Cada una puede ocupar hasta 6 MB de memoria
+// mientras se recibe, así que sin tope muchas en paralelo llenarían la del servidor.
+export const MAX_UPLOADS_IN_PROGRESS = 8;
+const uploading = new Set();
+export const uploadsInProgress = () => uploading.size;
+
+export const limitReceiptUploads = (req, res, next) => {
+  const key = String(req.user.id);
+  if (uploading.has(key)) {
+    return res.status(429).json({ status: "error", message: "Ya estamos recibiendo un comprobante tuyo. Esperá a que termine", field: "receipts" });
+  }
+  if (uploading.size >= MAX_UPLOADS_IN_PROGRESS) {
+    res.set("Retry-After", "10");
+    return res.status(503).json({ status: "error", message: "Estamos recibiendo muchos comprobantes. Probá de nuevo en unos segundos", field: "receipts" });
+  }
+  uploading.add(key);
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    uploading.delete(key);
+  };
+  res.on("finish", release);
+  res.on("close", release);
+  return next();
+};
+
 // Middleware: deja en req.files los comprobantes validados.
 export const receiveReceipts = (req, res, next) => {
   upload(req, res, (error) => {
