@@ -84,9 +84,9 @@
             <div class="transfer__review" aria-label="Revisión del pago">
               <p class="field__hint">Confirmá solo cuando veas <strong>{{money order.total}}</strong> acreditados en la cuenta, no por el comprobante.</p>
               <div class="transfer__review-actions">
-                <button class="btn btn--primary" type="button" data-transfer-confirm="{{order._id}}" data-total="{{money order.total}}">Confirmar el pago</button>
+                <button class="btn btn--primary" type="button" data-transfer-confirm="{{order._id}}" data-total="{{money order.total}}" data-submitted="{{isoDate transfer.submittedAt}}">Confirmar el pago</button>
               </div>
-              <form class="transfer__reject" data-transfer-reject="{{order._id}}" novalidate>
+              <form class="transfer__reject" data-transfer-reject="{{order._id}}" data-submitted="{{isoDate transfer.submittedAt}}" novalidate>
                 <div class="field">
                   <label for="reject-reason">Si no alcanza, contale al comprador qué falta</label>
                   <textarea class="input" id="reject-reason" name="reason" rows="2" minlength="5" maxlength="300" required placeholder="Ej.: el monto no coincide, el comprobante no se lee" aria-describedby="err-reason"></textarea>

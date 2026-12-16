@@ -9,7 +9,7 @@ Para instalar y ejecutar el proyecto, ver el [README](../readme.md).
 src/
   app.js                    Arma Express: cabeceras, rutas y vistas (sin abrir el puerto, para los tests)
   server.js                 Conecta la base, abre el puerto y apaga de forma ordenada
-  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios, foto de producto, comprobante, cambio bancario pendiente)
+  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios, foto de producto, comprobante, cambio bancario pendiente, aviso bancario pendiente)
   routes/                   API (/api/...) y vistas renderizadas en el servidor
   middlewares/              Sesión (rol, nombre y email leídos de la base), permisos y cabeceras de seguridad
   utils/roles.js            Roles (comprador, ventas y despacho, administrador general) y qué ve cada uno
@@ -35,6 +35,24 @@ e2e/                        Tests de punta a punta con Playwright (scripts/e2e-s
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Arreglos de la revisión del pago por transferencia (16/12/2026)
+
+La revisión automática del PR #36 llegó después de unirlo. Estos son los cinco puntos graves que marcó y cómo se cerraron.
+
+### Qué cambió
+
+- **Carga de comprobantes:** antes de recibir los archivos se comprueba que la compra sea del comprador, se pague por transferencia, espere el comprobante y no esté vencida. Además, cada cuenta puede tener una sola carga en curso y el servidor acepta hasta 8 a la vez (`limitReceiptUploads`). Pasado el tope responde 429 (misma cuenta) o 503 (servidor lleno).
+- **Caché de la cuenta bancaria:** `clearBankCache()` sube una generación. Una lectura que empezó antes de un cambio devuelve su resultado, pero no lo guarda en la caché, así la cuenta vieja no vuelve durante 30 segundos.
+- **Avisos del cambio bancario:** cada aviso se guarda en `BankNotice` antes de mandarlo. Si Brevo falla, se reintenta a los 5, 15, 30 y 60 minutos (`retryBankNotices`, cada 5 minutos desde `server.js`). Si sigue fallando, queda `banco.aviso-fallido` en el registro de cambios del panel. La respuesta de la confirmación dice cuántos avisos quedaron pendientes.
+- **Revisión con una pestaña vieja:** la pantalla de revisión manda `submittedAt`, la fecha del envío que muestra. Confirmar y rechazar la exigen en la actualización atómica: si el comprador mandó otro comprobante desde entonces, responde 409 y pide recargar.
+- **Arrepentimiento y confirmación a la vez:** confirmar el pago exige `withdrawal.code: null` en la misma actualización, como ya hacía el avance del envío. Si el comprador pidió el arrepentimiento, no se confirma.
+
+### Tests
+
+En `test/transfer.test.js`: lectura de la caché durante un cambio, aviso fallido que se reintenta y sale, aviso que agota los reintentos y queda en el panel, compra inexistente que responde antes de mirar los archivos, tope de cargas por cuenta y total, pestaña vieja que no confirma ni rechaza, y confirmación bloqueada por el arrepentimiento.
 
 ---
 

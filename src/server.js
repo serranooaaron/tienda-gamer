@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import app from "./app.js";
 import connectMongoDB from "./config/db.js";
 import { expireStaleOrders } from "./services/payments.service.js";
+import { retryBankNotices } from "./services/bank.service.js";
 import __dirname from "../dirname.js";
 
 //inicializamos las variables de entorno
@@ -25,6 +26,14 @@ const expireOrders = () =>
     .catch((error) => console.error(`No se pudieron vencer las órdenes: ${error.message}`));
 expireOrders();
 setInterval(expireOrders, 10 * 60 * 1000).unref();
+
+// Avisos de cambios bancarios que no salieron: se reintentan cada 5 minutos.
+const retryNotices = () =>
+  retryBankNotices()
+    .then((count) => count && console.log(`Avisos de datos bancarios reenviados: ${count}`))
+    .catch((error) => console.error(`No se pudieron reintentar los avisos de datos bancarios: ${error.message}`));
+retryNotices();
+setInterval(retryNotices, 5 * 60 * 1000).unref();
 
 const server = app.listen(PORT, () => {
   console.log(`🚀 Servidor iniciado en http://localhost:${PORT}`);

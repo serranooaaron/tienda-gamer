@@ -5,8 +5,9 @@ import mongoose from "mongoose";
 export const AUDIT_ACTIONS = [
   "rol.cambiado",
   // Datos bancarios: pedido de cambio (antes de confirmar por email), cambio aplicado y
-  // transferencia ofrecida o no en el checkout.
-  "banco.pedido", "banco.cambiado", "banco.activado",
+  // transferencia ofrecida o no en el checkout. Aviso fallido: el email del cambio no le llegó a
+  // un administrador después de todos los reintentos.
+  "banco.pedido", "banco.cambiado", "banco.activado", "banco.aviso-fallido",
   // Transferencias revisadas por ventas o el administrador.
   "pago.confirmado", "pago.rechazado",
 ];

@@ -567,6 +567,8 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
       showBank: order.status === "pendiente",
       // Revisión: ventas o el administrador, con el comprobante esperando.
       canReview: staff && order.status === "por-confirmar",
+      // Identifica el envío que se está revisando: si el comprador manda otro, la revisión vieja no vale.
+      submittedAt: staff ? order.transfer.submittedAt : null,
       duplicates: staff ? order.transfer.duplicates : [],
       reviewedByEmail: staff ? order.transfer.reviewedByEmail : null,
       reviewedAt: order.transfer.reviewedAt,
