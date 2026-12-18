@@ -23,10 +23,16 @@ const fieldError = (form, field, message) => {
 const form = document.querySelector("[data-transfer-form]");
 form?.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const files = [...form.elements.receipts.files];
+  // Con el tope de archivos alcanzado, el formulario solo tiene el número de operación.
+  const fileInput = form.elements.receipts;
+  const files = fileInput ? [...fileInput.files] : [];
   const operation = form.elements.operationNumber.value.trim();
-  const maxFiles = Number(form.elements.receipts.dataset.maxFiles) || 1;
-  if (!files.length && !operation) return fieldError(form, "receipts", "Subí el comprobante o escribí el número de operación");
+  const maxFiles = Number(fileInput?.dataset.maxFiles) || 1;
+  if (!files.length && !operation) {
+    return fileInput
+      ? fieldError(form, "receipts", "Subí el comprobante o escribí el número de operación")
+      : fieldError(form, "operationNumber", "Escribí el número de operación");
+  }
   if (files.length > maxFiles) return fieldError(form, "receipts", `Podés subir hasta ${maxFiles} ${maxFiles === 1 ? "archivo" : "archivos"}`);
   if (files.some((file) => !TYPES.includes(file.type))) return fieldError(form, "receipts", "Usá una imagen JPG, PNG o WebP, o un PDF");
   if (files.some((file) => file.size > MAX_BYTES)) return fieldError(form, "receipts", "Cada archivo puede pesar hasta 2 MB");

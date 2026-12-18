@@ -85,8 +85,11 @@ export const requestWithdrawal = async ({ orderId, userId, reason, now = new Dat
   }
 
   // Sin pagar (o con el comprobante sin revisar) se cancela en el acto. Si ya mandó el
-  // comprobante, la tienda devuelve la transferencia si se acreditó.
-  const wasSubmitted = order.status === "por-confirmar";
+  // comprobante, la tienda devuelve la transferencia si se acreditó. También cuenta un envío
+  // rechazado: la compra volvió a "pendiente", pero el comprador pudo haber transferido igual
+  // (por ejemplo, si el archivo no se leía).
+  const wasSubmitted = order.status === "por-confirmar"
+    || (order.payment?.provider === "transferencia" && Boolean(order.transfer?.receipts?.length || order.transfer?.operationNumber));
   const cancelled = ["pendiente", "por-confirmar"].includes(order.status)
     ? Boolean(await cancelOrder(order._id, ["pendiente", "por-confirmar"], "arrepentimiento"))
     : false;

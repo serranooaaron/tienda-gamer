@@ -4,6 +4,7 @@ import app from "./app.js";
 import connectMongoDB from "./config/db.js";
 import { expireStaleOrders } from "./services/payments.service.js";
 import { retryBankNotices } from "./services/bank.service.js";
+import { closeForgottenReceipts } from "./services/transfer.service.js";
 import __dirname from "../dirname.js";
 
 //inicializamos las variables de entorno
@@ -24,8 +25,14 @@ const expireOrders = () =>
   expireStaleOrders()
     .then((count) => count && console.log(`Órdenes vencidas: ${count}, stock devuelto`))
     .catch((error) => console.error(`No se pudieron vencer las órdenes: ${error.message}`));
-expireOrders();
-setInterval(expireOrders, 10 * 60 * 1000).unref();
+// En la misma vuelta, los comprobantes de compras cerradas que quedaron sin plazo de borrado.
+const closeReceipts = () =>
+  closeForgottenReceipts()
+    .then((count) => count && console.log(`Comprobantes con plazo de borrado puesto: ${count} compras`))
+    .catch((error) => console.error(`No se pudo poner el plazo de los comprobantes: ${error.message}`));
+const sweepOrders = () => expireOrders().then(closeReceipts);
+sweepOrders();
+setInterval(sweepOrders, 10 * 60 * 1000).unref();
 
 // Avisos de cambios bancarios que no salieron: se reintentan cada 5 minutos.
 const retryNotices = () =>

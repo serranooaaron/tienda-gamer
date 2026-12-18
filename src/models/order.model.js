@@ -129,6 +129,8 @@ orderSchema.index({ status: 1, createdAt: 1 });
 orderSchema.index({ createdAt: -1 });
 // Un número de operación de transferencia se busca en otras compras al recibir el comprobante.
 orderSchema.index({ "transfer.operationNumber": 1 }, { partialFilterExpression: { "transfer.operationNumber": { $type: "string" } } });
+// Y el mismo archivo, por su huella, en los comprobantes de otras compras.
+orderSchema.index({ "transfer.receipts.sha256": 1 }, { partialFilterExpression: { "transfer.receipts.sha256": { $type: "string" } } });
 // Cola de despacho del panel: compras pagadas con el envío en un estado, las más viejas primero.
 orderSchema.index({ status: 1, "shipping.status": 1, createdAt: 1 });
 

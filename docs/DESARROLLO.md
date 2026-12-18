@@ -22,6 +22,7 @@ src/
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
   utils/emailLayout.js      Formato de todos los emails: HTML para clientes de correo y texto plano con los mismos datos
   utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento
+  utils/money.js            Montos exactos con centavos para lo que se transfiere y se busca en la cuenta
   utils/                    Validación de entradas, límite de intentos, formato de imágenes y descarga segura de links
   services/productImages.service.js  Fotos de productos guardadas en la base: guardar, listar, servir y borrar
   data/                     Catálogo de ejemplo y funciones de seed
@@ -35,6 +36,28 @@ e2e/                        Tests de punta a punta con Playwright (scripts/e2e-s
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Ajustes del pago por transferencia: plazo vencido, centavos y comprobantes (17/12/2026)
+
+Los nueve puntos de prioridad media que dejó la misma revisión del PR #36.
+
+### Qué cambió
+
+- **Plazo vencido:** entre el vencimiento y el barrido de 10 minutos la compra sigue "pendiente", pero la página ya no muestra los datos para transferir ni el formulario. Dice "Plazo vencido" y que la compra se va a cancelar.
+- **Centavos:** el monto a transferir se muestra con centavos cuando los tiene (`exactMoney`, en `src/utils/money.js`): en la página, en los emails de la transferencia, en la confirmación y en la cola de ventas.
+- **Tope de comprobantes:** con 6 archivos el formulario sigue disponible para mandar solo el número de operación; desaparece únicamente la carga de archivos.
+- **Cuenta de la compra en la revisión:** ventas y el administrador ven la cuenta guardada en la compra mientras revisan, aunque los datos de la tienda hayan cambiado después. El texto no invita a transferir.
+- **Comprobantes reusados:** `findDuplicates` busca el número de operación y las huellas de todos los archivos en las otras compras (no en los archivos guardados, que se borran a los 90 días). Se calcula al recibir el comprobante y otra vez al mirar la compra y la cola, así se detectan también dos envíos que llegaron a la vez y los archivos de un envío rechazado.
+- **Número de un envío rechazado:** cada envío guarda su número de operación, o ninguno. Un número rechazado ya no llega al pago confirmado ni al email. El formulario tampoco lo trae escrito: si estuviera precargado, quien sube solo otro archivo lo mandaría de nuevo sin darse cuenta. Lo que ya se mandó se sigue viendo en "Lo que mandaste".
+- **Después de confirmar o rechazar:** el registro, el plazo de borrado de los comprobantes y el email corren por separado. Si uno falla, los demás siguen y la revisión queda hecha. El registro se reintenta una vez y `closeForgottenReceipts` (cada 10 minutos, junto al vencimiento) pone el plazo que haya faltado.
+- **Página de arrepentimiento:** distingue "Comprobante en revisión" y explica el reintegro según la forma de pago.
+- **Arrepentimiento después de un rechazo:** si la compra ya tuvo un comprobante o un número, el email promete devolver la transferencia si se acreditó, aunque la compra haya vuelto a "pendiente".
+
+### Tests
+
+En `test/transfer.test.js`, bloque "plazo vencido, centavos y comprobantes": un test por cada punto, y uno más para el rechazo cuyo registro falla.
 
 ---
 
