@@ -88,6 +88,26 @@ export const findSubmittableOrder = async ({ orderId, userId, fileCount = 0 }) =
   return order;
 };
 
+// Otras compras con el mismo número de operación o alguno de los mismos archivos. Se busca en las
+// compras (no en los archivos guardados, que se borran a los 90 días) y se vuelve a calcular al
+// revisar: dos compras que mandan el mismo número a la vez no se ven entre sí al guardarlo.
+export const findDuplicates = async ({ orderId, operationNumber, hashes = [] }) => {
+  const conditions = [
+    ...(operationNumber ? [{ "transfer.operationNumber": operationNumber }] : []),
+    ...(hashes.length ? [{ "transfer.receipts.sha256": mongoose.trusted({ $in: hashes }) }] : []),
+  ];
+  if (!conditions.length) return [];
+  const others = await Order.find({ _id: mongoose.trusted({ $ne: orderId }), $or: conditions })
+    .select("code").sort({ createdAt: 1 }).limit(20).lean();
+  return [...new Set(others.map((other) => other.code))];
+};
+
+const duplicatesOf = (order) => findDuplicates({
+  orderId: order._id,
+  operationNumber: order.transfer?.operationNumber,
+  hashes: (order.transfer?.receipts ?? []).map((item) => item.sha256),
+});
+
 export const submitTransfer = async ({ orderId, userId, files = [], operationNumber }) => {
   if (!mongoose.Types.ObjectId.isValid(orderId)) throw new TransferError(404, "Compra no encontrada");
   const operation = readOperation(operationNumber);
@@ -108,12 +128,9 @@ export const submitTransfer = async ({ orderId, userId, files = [], operationNum
   })));
 
   // El mismo número de operación o el mismo archivo en otra compra: puede ser un comprobante reusado.
-  const [sameOperation, sameFiles] = await Promise.all([
-    operation ? Order.find({ _id: mongoose.trusted({ $ne: order._id }), "transfer.operationNumber": operation }).select("code").lean() : [],
-    stored.length ? Receipt.find({ sha256: mongoose.trusted({ $in: stored.map((receipt) => receipt.sha256) }), order: mongoose.trusted({ $ne: order._id }) }).select("order").lean() : [],
-  ]);
-  const otherOrders = sameFiles.length ? await Order.find({ _id: mongoose.trusted({ $in: sameFiles.map((receipt) => receipt.order) }) }).select("code").lean() : [];
-  const duplicates = [...new Set([...sameOperation, ...otherOrders].map((other) => other.code))];
+  // Se miran todos los archivos de la compra, también los que quedaron de un envío rechazado.
+  const hashes = [...order.transfer.receipts.map((item) => item.sha256), ...stored.map((receipt) => receipt.sha256)];
+  const duplicates = await findDuplicates({ orderId: order._id, operationNumber: operation, hashes });
 
   const updated = await Order.findOneAndUpdate(
     { _id: order._id, user: userId, status: "pendiente", "payment.provider": "transferencia" },
@@ -123,7 +140,8 @@ export const submitTransfer = async ({ orderId, userId, files = [], operationNum
         "transfer.submittedAt": now,
         "transfer.duplicates": duplicates,
         "transfer.rejectReason": null,
-        ...(operation ? { "transfer.operationNumber": operation } : {}),
+        // Sin número en este envío no queda el de uno rechazado: terminaría en el pago confirmado.
+        "transfer.operationNumber": operation,
       },
       $push: { "transfer.receipts": { $each: stored.map((receipt) => ({ receipt: receipt._id, contentType: receipt.contentType, size: receipt.size, sha256: receipt.sha256, uploadedAt: now })) } },
     },
@@ -156,6 +174,13 @@ const audit = (actor, action, order, { before, after, ip }) => AuditLog.create({
   after,
   ip: ip ? String(ip).slice(0, 64) : null,
 });
+
+// Lo que sigue a confirmar o rechazar (el registro, el plazo de los comprobantes y el email) ya
+// no puede deshacer la revisión: si una tarea falla, las otras se hacen igual y la respuesta es
+// la de la revisión hecha. El registro se reintenta una vez; el plazo de los comprobantes lo
+// completa closeForgottenReceipts si queda sin poner.
+const quietly = (label, task) => Promise.resolve().then(task).catch((error) => console.error(`No se pudo ${label}: ${error.message}`));
+const auditTwice = (label, write) => quietly(label, () => write().catch(() => write()));
 
 // La pantalla de revisión manda la fecha del envío que muestra. Si el comprador mandó otro
 // comprobante después (por ejemplo, tras un rechazo), no coincide y la pestaña vieja no puede
@@ -208,11 +233,11 @@ export const confirmTransfer = async ({ orderId, actor, ip, submittedAt }) => {
     throw new TransferError(409, "Otra persona ya revisó esta compra. Recargá la página");
   }
 
+  sendQuietly(`el email de compra confirmada de ${updated.code}`, Promise.resolve().then(() => sendOrderPaidEmail(updated)));
   await Promise.all([
-    audit(actor, "pago.confirmado", updated, { before: "por-confirmar", after: "pagada", ip }),
-    closeReceipts(updated._id),
+    auditTwice(`registrar la confirmación de ${updated.code}`, () => audit(actor, "pago.confirmado", updated, { before: "por-confirmar", after: "pagada", ip })),
+    quietly(`poner el plazo de los comprobantes de ${updated.code}`, () => closeReceipts(updated._id)),
   ]);
-  sendQuietly(`el email de compra confirmada de ${updated.code}`, sendOrderPaidEmail(updated));
   return updated;
 };
 
@@ -246,25 +271,46 @@ export const rejectTransfer = async ({ orderId, actor, reason, ip, submittedAt }
     throw new TransferError(409, "Esta compra no tiene un comprobante esperando confirmación");
   }
 
-  await audit(actor, "pago.rechazado", updated, { before: "por-confirmar", after: `pendiente: ${text}`.slice(0, 200), ip });
-  const buyer = await buyerOf(updated);
-  if (buyer) {
-    sendQuietly(`el email de comprobante rechazado de ${updated.code}`, mailer.send({
-      to: buyer.email,
-      name: `${buyer.first_name} ${buyer.last_name}`,
-      ...transferRejectedEmail({ order: updated, user: buyer, base: appUrl() }),
-    }));
-  }
+  await Promise.all([
+    auditTwice(`registrar el rechazo de ${updated.code}`, () => audit(actor, "pago.rechazado", updated, { before: "por-confirmar", after: `pendiente: ${text}`.slice(0, 200), ip })),
+    quietly(`avisar el rechazo de ${updated.code}`, async () => {
+      const buyer = await buyerOf(updated);
+      if (!buyer) return;
+      await mailer.send({
+        to: buyer.email,
+        name: `${buyer.first_name} ${buyer.last_name}`,
+        ...transferRejectedEmail({ order: updated, user: buyer, base: appUrl() }),
+      });
+    }),
+  ]);
   return updated;
 };
 
 // Cola del panel de ventas: comprobantes esperando revisión, los más viejos primero.
 export const TRANSFER_QUEUE_LIMIT = 50;
-export const transferQueue = () => Order.find({ status: "por-confirmar" })
-  .sort({ createdAt: 1 })
-  .limit(TRANSFER_QUEUE_LIMIT)
-  .populate("user", "first_name last_name email")
-  .lean();
+export const transferQueue = async () => {
+  const orders = await Order.find({ status: "por-confirmar" })
+    .sort({ createdAt: 1 })
+    .limit(TRANSFER_QUEUE_LIMIT)
+    .populate("user", "first_name last_name email")
+    .lean();
+  // Las coincidencias se calculan ahora, no solo al recibir el comprobante.
+  const duplicates = await Promise.all(orders.map(duplicatesOf));
+  return orders.map((order, index) => ({ ...order, transfer: { ...order.transfer, duplicates: duplicates[index] } }));
+};
+
+// Coincidencias actuales de una compra, para quien la revisa.
+export const currentDuplicates = duplicatesOf;
+
+// Comprobantes de compras ya cerradas que quedaron sin plazo de borrado (porque falló ese paso
+// al confirmar o al cancelar). Corre junto con el vencimiento de las compras.
+export const closeForgottenReceipts = async () => {
+  const open = await Receipt.distinct("order", { deleteAfter: null });
+  if (!open.length) return 0;
+  const closed = await Order.find({ _id: mongoose.trusted({ $in: open }), status: mongoose.trusted({ $in: ["pagada", "cancelada"] }) }).select("_id").lean();
+  await Promise.all(closed.map((order) => closeReceipts(order._id)));
+  return closed.length;
+};
 
 // Un comprobante para mostrar, si quien lo pide puede verlo (la compra es suya, o es de la tienda).
 export const findReceipt = async ({ orderId, receiptId, user, staff }) => {

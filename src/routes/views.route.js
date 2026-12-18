@@ -12,7 +12,7 @@ import { requireAdmin, requireAuth, requireStaff } from "../middlewares/auth.mid
 import { isStaff } from "../utils/roles.js";
 import { usersPanel } from "../services/users.service.js";
 import { bankHistory, findPendingChange, getBankSettings } from "../services/bank.service.js";
-import { MAX_RECEIPTS_PER_ORDER, TRANSFER_HOURS, findReceipt, transferQueue } from "../services/transfer.service.js";
+import { MAX_RECEIPTS_PER_ORDER, TRANSFER_HOURS, currentDuplicates, findReceipt, transferQueue } from "../services/transfer.service.js";
 import { formatCuit, maskCbu } from "../utils/bankAccount.js";
 import { EXTENSIONS, MAX_RECEIPTS_PER_SUBMIT } from "../utils/receiptUpload.js";
 import { CATEGORY_LABELS } from "../utils/handlebars.js";
@@ -487,6 +487,8 @@ viewsRouter.get("/orders", requireAuth, async (req, res) => {
 
 // Estado de una compra para mostrar: etiqueta, estilo del badge y mensaje.
 const deadlineFormat = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" });
+const transferExpired = (order) => order.status === "pendiente" && order.payment?.provider === "transferencia"
+  && Boolean(order.transfer?.deadline) && new Date(order.transfer.deadline) <= new Date();
 const paymentState = (order) => {
   const byTransfer = order.payment?.provider === "transferencia";
   if (!order.status) return { label: "Demostración", badge: "", message: "Compra hecha antes de los pagos: no tuvo cobro." };
@@ -502,6 +504,11 @@ const paymentState = (order) => {
   }
   if (byTransfer) {
     const until = order.transfer?.deadline ? deadlineFormat.format(new Date(order.transfer.deadline)) : "";
+    // Vencido el plazo, la compra sigue "pendiente" hasta el próximo barrido (cada 10 minutos):
+    // ya no se puede mandar el comprobante, así que no se invita a transferir.
+    if (transferExpired(order)) {
+      return { label: "Plazo vencido", badge: "badge--out", message: `Venció el plazo para mandar el comprobante (${until}) y la compra se va a cancelar. Si ya transferiste, escribinos.` };
+    }
     if (order.transfer?.rejectReason) {
       return { label: "Falta un dato", badge: "badge--out", message: `No pudimos confirmar tu transferencia: ${order.transfer.rejectReason}. Mandanos otro comprobante antes del ${until}.` };
     }
@@ -522,6 +529,7 @@ const staffPaymentState = (order) => {
   if (order.status === "pagada") return { ...state, message: "Transferencia confirmada." };
   if (order.status === "pendiente") {
     const until = deadlineFormat.format(new Date(order.transfer.deadline));
+    if (transferExpired(order)) return { ...state, message: `Venció el plazo sin comprobante (${until}): la compra se cancela sola en unos minutos.` };
     return { ...state, message: `Esperando que el comprador transfiera y mande el comprobante (plazo: ${until}).` };
   }
   return state;
@@ -560,16 +568,23 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
         isPdf: item.contentType === "application/pdf",
         uploadedAt: item.uploadedAt,
       })),
-      // El comprador manda el comprobante mientras la compra espera el pago y no venció.
-      canSubmit: isOwner && order.status === "pendiente" && new Date(order.transfer.deadline) > new Date()
-        && order.transfer.receipts.length < MAX_RECEIPTS_PER_ORDER,
-      maxFiles: Math.min(MAX_RECEIPTS_PER_SUBMIT, MAX_RECEIPTS_PER_ORDER - order.transfer.receipts.length),
-      showBank: order.status === "pendiente",
+      // El comprador manda el comprobante mientras la compra espera el pago y no venció. Con el
+      // tope de archivos alcanzado todavía puede mandar el número de operación.
+      canSubmit: isOwner && order.status === "pendiente" && !transferExpired(order),
+      canUpload: order.transfer.receipts.length < MAX_RECEIPTS_PER_ORDER,
+      maxFiles: Math.max(0, Math.min(MAX_RECEIPTS_PER_SUBMIT, MAX_RECEIPTS_PER_ORDER - order.transfer.receipts.length)),
+      maxReceipts: MAX_RECEIPTS_PER_ORDER,
+      // Los datos para transferir, solo mientras se puede pagar.
+      showBank: order.status === "pendiente" && !transferExpired(order),
       // Revisión: ventas o el administrador, con el comprobante esperando.
       canReview: staff && order.status === "por-confirmar",
+      // La cuenta que vio el comprador al comprar: quien revisa sabe dónde buscar la plata,
+      // aunque después hayan cambiado los datos de la tienda.
+      showReviewBank: staff && order.status === "por-confirmar",
       // Identifica el envío que se está revisando: si el comprador manda otro, la revisión vieja no vale.
       submittedAt: staff ? order.transfer.submittedAt : null,
-      duplicates: staff ? order.transfer.duplicates : [],
+      // Las coincidencias con otras compras se calculan al mirar, no solo al recibir.
+      duplicates: staff ? await currentDuplicates(order) : [],
       reviewedByEmail: staff ? order.transfer.reviewedByEmail : null,
       reviewedAt: order.transfer.reviewedAt,
     } : null;

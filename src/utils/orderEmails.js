@@ -3,6 +3,7 @@
 // El detalle sale de la orden guardada (productos, precios y total de la compra), nunca de lo
 // que informe la URL ni del catálogo actual. El formato lo arma renderEmail.
 import User from "../models/user.model.js";
+import { exactMoney } from "./money.js";
 import { appUrl, mailer } from "./mailer.js";
 import { renderEmail } from "./emailLayout.js";
 import { methodLabel } from "./paymentMethods.js";
@@ -59,7 +60,8 @@ export const orderPaidEmail = ({ order, user, base }) => {
   const byTransfer = order.payment?.provider === "transferencia";
   const method = byTransfer ? "transferencia" : methodLabel(order.payment?.method);
   const operation = order.payment?.id ?? null;
-  const total = money.format(order.total);
+  // La transferencia se confirmó por el monto exacto, centavos incluidos.
+  const total = byTransfer ? exactMoney(order.total) : money.format(order.total);
   const next = order.shipping?.method === "retiro-local" ? "Te avisamos cuando esté lista para retirar." : "Te avisamos cuando la despachemos.";
   return build(`Compra ${order.code} confirmada · Tienda Gamer`, {
     preheader: `Pagaste ${total}${method ? ` con ${method}` : ""}. ${next}`,

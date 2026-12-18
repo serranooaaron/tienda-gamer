@@ -3,8 +3,10 @@
 // (orderEmails.js), que ya distingue la transferencia de Mercado Pago.
 import { renderEmail } from "./emailLayout.js";
 import { formatCuit } from "./bankAccount.js";
+import { exactMoney } from "./money.js";
 
-const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
+// Con centavos si el total los tiene: es el monto exacto que se transfiere y se busca en la cuenta.
+const money = { format: exactMoney };
 const dateTime = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" });
 
 const linkTo = (order, base) => (base ? `${base}/orders/${order._id}` : null);

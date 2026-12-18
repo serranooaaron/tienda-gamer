@@ -15,7 +15,7 @@
               <input type="radio" name="order" value="{{_id}}" {{#if @first}}checked{{/if}} />
               <span>
                 <strong>{{code}}</strong>
-                <small>{{dateTime createdAt}} · {{money total}} · {{#if (eq status "pagada")}}Pagada{{else}}Pendiente de pago{{/if}}</small>
+                <small>{{dateTime createdAt}} · {{money total}} · {{#if (eq status "pagada")}}Pagada{{else if (eq status "por-confirmar")}}Comprobante en revisión{{else}}Pendiente de pago{{/if}}</small>
               </span>
             </label>
           {{/each}}
@@ -54,7 +54,8 @@
     <ul>
       <li>Al enviarlo ves el número de trámite en pantalla y te llega por email.</li>
       <li>Si la compra todavía no estaba pagada, se cancela en el acto y los productos vuelven al stock.</li>
-      <li>Si estaba pagada, gestionamos el reintegro por el mismo medio de pago, a través de Mercado Pago, y te escribimos con los pasos para devolver el producto. La devolución no tiene costo para vos.</li>
+      <li>Si pagaste por transferencia y ya nos mandaste el comprobante, pero todavía no lo confirmamos, la compra se cancela igual y te devolvemos la transferencia a la cuenta de origen si se acreditó.</li>
+      <li>Si estaba pagada, gestionamos el reintegro por el mismo medio de pago: por Mercado Pago si pagaste con Mercado Pago, o con una transferencia a la cuenta de origen si pagaste por transferencia. Te escribimos con los pasos para devolver el producto. La devolución no tiene costo para vos.</li>
     </ul>
     <p class="field__hint">La tienda no registra la fecha de entrega, así que acepta pedidos de compras de los últimos {{windowDays}} días.</p>
     <p class="field__hint">Tienda de demostración: los pagos son de prueba y no se realizan envíos reales.</p>

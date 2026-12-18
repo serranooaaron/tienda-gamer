@@ -7,6 +7,8 @@ import Product from "../src/models/product.model.js";
 import Receipt from "../src/models/receipt.model.js";
 import Setting from "../src/models/setting.model.js";
 import { clearBankCache, getBankSettings, retryBankNotices } from "../src/services/bank.service.js";
+import { closeForgottenReceipts } from "../src/services/transfer.service.js";
+import { exactMoney } from "../src/utils/money.js";
 import { expireStaleOrders } from "../src/services/payments.service.js";
 import { isValidCbu, isValidCuit } from "../src/utils/bankAccount.js";
 import { mailer } from "../src/utils/mailer.js";
@@ -47,6 +49,8 @@ const submit = (agent, orderId, { files = [png()], operation = "OP-123456" } = {
 
 // La pantalla de revisión manda la fecha del envío que muestra.
 const submittedAtOf = async (orderId) => (await Order.findById(orderId).lean()).transfer.submittedAt?.toISOString();
+const reject = async (agent, orderId, reason = "El comprobante no se lee bien") => agent.post(`/api/orders/${orderId}/transfer/reject`)
+  .send({ reason, submittedAt: await submittedAtOf(orderId) });
 const confirm = async (agent, orderId, submittedAt) => agent.post(`/api/orders/${orderId}/transfer/confirm`)
   .send({ submittedAt: submittedAt ?? await submittedAtOf(orderId) });
 
@@ -646,6 +650,191 @@ describe("Pago por transferencia", () => {
       expect(await Receipt.countDocuments({ deleteAfter: null })).to.equal(0);
       const mail = sent.find((email) => email.subject.startsWith("Arrepentimiento"));
       expect(mail.text).to.include("te la devolvemos a la cuenta de origen");
+    });
+  });
+
+  describe("plazo vencido, centavos y comprobantes", () => {
+    it("con el plazo vencido no muestra los datos para transferir ni el formulario", async () => {
+      await enableTransfer();
+      const ventas = await loginAs("ventas");
+      const { buyer, order } = await buyWithTransfer();
+      expect((await buyer.agent.get(`/orders/${order._id}`)).text).to.include(ACCOUNT.cbu).and.include("data-transfer-form");
+
+      await Order.updateOne({ _id: order._id }, { $set: { "transfer.deadline": new Date(Date.now() - 1000) } });
+      const page = await buyer.agent.get(`/orders/${order._id}`).expect(200);
+      expect(page.text).to.include("Plazo vencido").and.include("Venció el plazo para mandar el comprobante");
+      expect(page.text).to.not.include(ACCOUNT.cbu).and.not.include("data-transfer-form").and.not.include("Transferí <strong>");
+      const staffPage = await ventas.agent.get(`/orders/${order._id}`).expect(200);
+      expect(staffPage.text).to.include("se cancela sola en unos minutos");
+    });
+
+    it("muestra los centavos en los datos para transferir, los emails y la revisión", async () => {
+      await enableTransfer();
+      const ventas = await loginAs("ventas");
+      const { buyer, order } = await buyWithTransfer({ price: 20000.5 });
+      const amount = exactMoney(20000.5);
+      expect(amount).to.include(",50");
+      await settle();
+      const instructions = sent.find((email) => email.subject.startsWith("Datos para transferir"));
+      expect(instructions.text).to.include(amount);
+      expect((await buyer.agent.get(`/orders/${order._id}`)).text).to.include(amount);
+
+      await submit(buyer.agent, order._id).expect(201);
+      await settle();
+      expect(sent.find((email) => email.subject.startsWith("Comprobante para revisar")).subject).to.include(amount);
+      expect((await ventas.agent.get(`/orders/${order._id}`)).text).to.include(`data-total="${amount}"`);
+      expect((await ventas.agent.get("/admin/ventas")).text).to.include(amount);
+    });
+
+    it("con el tope de archivos alcanzado deja mandar solo el número de operación", async () => {
+      await enableTransfer();
+      const ventas = await loginAs("ventas");
+      const { buyer, order } = await buyWithTransfer();
+      await submit(buyer.agent, order._id, { files: [png("1"), png("2"), png("3")], operation: null }).expect(201);
+      expect((await reject(ventas.agent, order._id)).status).to.equal(200);
+      await submit(buyer.agent, order._id, { files: [png("4"), png("5"), png("6")], operation: null }).expect(201);
+      expect((await reject(ventas.agent, order._id)).status).to.equal(200);
+
+      const page = await buyer.agent.get(`/orders/${order._id}`).expect(200);
+      expect(page.text).to.include("data-transfer-form").and.include("data-receipts-full").and.not.include('id="transfer-files"');
+      await submit(buyer.agent, order._id, { files: [png("7")], operation: null }).expect(400);
+      await submit(buyer.agent, order._id, { files: [], operation: "OP-777777" }).expect(201);
+      expect((await Order.findById(order._id).lean())).to.deep.include({ status: "por-confirmar" });
+    });
+
+    it("quien revisa ve la cuenta que vio el comprador aunque después cambien los datos", async () => {
+      await enableTransfer();
+      const ventas = await loginAs("ventas");
+      const { buyer, order } = await buyWithTransfer();
+      await Setting.updateOne({ key: "banco" }, { $set: { "bank.cbu": OTHER_CBU } });
+      clearBankCache();
+      await submit(buyer.agent, order._id, { files: [] }).expect(201);
+
+      const staffPage = await ventas.agent.get(`/orders/${order._id}`).expect(200);
+      expect(staffPage.text).to.include("Cuenta que vio el comprador").and.include(ACCOUNT.cbu).and.not.include(OTHER_CBU);
+      // El comprador no ve una invitación a transferir otra vez.
+      const own = await buyer.agent.get(`/orders/${order._id}`).expect(200);
+      expect(own.text).to.not.include("Cuenta que vio el comprador").and.not.include("Transferí <strong>");
+    });
+
+    it("avisa el número repetido aunque las dos compras lo manden a la vez", async () => {
+      await enableTransfer();
+      const ventas = await loginAs("ventas");
+      const first = await buyWithTransfer();
+      const second = await buyWithTransfer();
+      await Promise.all([
+        submit(first.buyer.agent, first.order._id, { files: [], operation: "OP-424242" }).expect(201),
+        submit(second.buyer.agent, second.order._id, { files: [], operation: "OP-424242" }).expect(201),
+      ]);
+      const [a, b] = await Promise.all([Order.findById(first.order._id).lean(), Order.findById(second.order._id).lean()]);
+      expect((await ventas.agent.get(`/orders/${a._id}`)).text).to.include("aparece en").and.include(b.code);
+      expect((await ventas.agent.get(`/orders/${b._id}`)).text).to.include("aparece en").and.include(a.code);
+      expect((await ventas.agent.get("/admin/ventas")).text).to.include("Posible comprobante reusado");
+    });
+
+    it("al reenviar después de un rechazo conserva el aviso de un archivo repetido, aunque el original ya se haya borrado", async () => {
+      await enableTransfer();
+      const ventas = await loginAs("ventas");
+      const first = await buyWithTransfer();
+      await submit(first.buyer.agent, first.order._id, { files: [png("igual")], operation: null }).expect(201);
+      const second = await buyWithTransfer();
+      await submit(second.buyer.agent, second.order._id, { files: [png("igual")], operation: null }).expect(201);
+      const code = (await Order.findById(first.order._id).lean()).code;
+      expect((await Order.findById(second.order._id).lean()).transfer.duplicates).to.deep.equal([code]);
+
+      expect((await reject(ventas.agent, second.order._id)).status).to.equal(200);
+      // Los archivos de la otra compra se borran a los 90 días: la huella sigue en la compra.
+      await Receipt.deleteMany({ order: first.order._id });
+      await submit(second.buyer.agent, second.order._id, { files: [], operation: "OP-515151" }).expect(201);
+      expect((await Order.findById(second.order._id).lean()).transfer.duplicates).to.deep.equal([code]);
+    });
+
+    it("un nuevo envío sin número borra el número rechazado y no llega al pago confirmado", async () => {
+      await enableTransfer();
+      const ventas = await loginAs("ventas");
+      const { buyer, order } = await buyWithTransfer();
+      await submit(buyer.agent, order._id, { files: [png("1")], operation: "OP-111111" }).expect(201);
+      expect((await reject(ventas.agent, order._id, "El número no coincide con la cuenta")).status).to.equal(200);
+      // El formulario no trae el número rechazado: mandar solo otro archivo no lo vuelve a enviar.
+      const page = await buyer.agent.get(`/orders/${order._id}`).expect(200);
+      const field = page.text.match(/<input[^>]*id="transfer-operation"[^>]*>/)[0];
+      expect(field).to.not.include("OP-111111");
+      await submit(buyer.agent, order._id, { files: [png("2")], operation: null }).expect(201);
+      expect((await Order.findById(order._id).lean()).transfer.operationNumber).to.equal(null);
+
+      sent = [];
+      expect((await confirm(ventas.agent, order._id)).status).to.equal(200);
+      const saved = await Order.findById(order._id).lean();
+      expect(saved.payment.id).to.equal(null);
+      await settle();
+      expect(sent.find((email) => email.to === buyer.email).text).to.not.include("OP-111111");
+    });
+
+    it("si fallan el registro o el plazo de los comprobantes, la confirmación sigue y el email sale", async () => {
+      await enableTransfer();
+      const ventas = await loginAs("ventas");
+      const { buyer, order } = await buyWithTransfer();
+      await submit(buyer.agent, order._id).expect(201);
+      sent = [];
+      const originalCreate = AuditLog.create;
+      const originalUpdate = Receipt.updateMany;
+      let attempts = 0;
+      AuditLog.create = async () => { attempts += 1; throw new Error("base caída"); };
+      Receipt.updateMany = () => Promise.reject(new Error("base caída"));
+      try {
+        expect((await confirm(ventas.agent, order._id)).status).to.equal(200);
+      } finally {
+        AuditLog.create = originalCreate;
+        Receipt.updateMany = originalUpdate;
+      }
+      expect(attempts).to.equal(2);
+      expect((await Order.findById(order._id).lean()).status).to.equal("pagada");
+      await settle();
+      expect(sent.some((email) => email.to === buyer.email && email.subject.includes("confirmada"))).to.equal(true);
+
+      // El barrido pone después el plazo que faltó.
+      expect(await Receipt.countDocuments({ deleteAfter: null })).to.equal(1);
+      expect(await closeForgottenReceipts()).to.equal(1);
+      expect(await Receipt.countDocuments({ deleteAfter: null })).to.equal(0);
+    });
+
+    it("si falla el registro del rechazo, el comprador igual recibe el aviso", async () => {
+      await enableTransfer();
+      const ventas = await loginAs("ventas");
+      const { buyer, order } = await buyWithTransfer();
+      await submit(buyer.agent, order._id).expect(201);
+      sent = [];
+      const originalCreate = AuditLog.create;
+      AuditLog.create = async () => { throw new Error("base caída"); };
+      try {
+        expect((await reject(ventas.agent, order._id)).status).to.equal(200);
+      } finally {
+        AuditLog.create = originalCreate;
+      }
+      await settle();
+      expect(sent.some((email) => email.to === buyer.email && email.subject.startsWith("Revisá el pago"))).to.equal(true);
+    });
+
+    it("la página de arrepentimiento distingue el comprobante en revisión y explica el reintegro por transferencia", async () => {
+      await enableTransfer();
+      const { buyer, order } = await buyWithTransfer();
+      await submit(buyer.agent, order._id).expect(201);
+      const page = await buyer.agent.get("/arrepentimiento").expect(200);
+      expect(page.text).to.include("Comprobante en revisión").and.include("transferencia a la cuenta de origen");
+      expect(page.text).to.not.include("a través de Mercado Pago");
+    });
+
+    it("el arrepentimiento después de un rechazo promete devolver la transferencia si se acreditó", async () => {
+      await enableTransfer();
+      const ventas = await loginAs("ventas");
+      const { buyer, order } = await buyWithTransfer();
+      await submit(buyer.agent, order._id).expect(201);
+      expect((await reject(ventas.agent, order._id)).status).to.equal(200);
+      sent = [];
+      await buyer.agent.post(`/api/orders/${order._id}/arrepentimiento`).send({}).expect(201);
+      expect((await Order.findById(order._id).lean()).status).to.equal("cancelada");
+      const mail = sent.find((email) => email.subject.startsWith("Arrepentimiento"));
+      expect(mail.text).to.include("te la devolvemos a la cuenta de origen").and.not.include("No tenés que hacer nada más");
     });
   });
 
