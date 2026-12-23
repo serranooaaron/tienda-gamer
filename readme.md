@@ -28,6 +28,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Checkout con revisión de la compra, orden con número propio y descuento de stock
 - Pago con Mercado Pago o por transferencia bancaria: la tienda muestra la cuenta, el comprador manda el comprobante y/o el número de operación, y ventas confirma el pago antes de despachar
 - Página "Mis compras" con el historial y el detalle de cada orden
+- Cupones de descuento: el administrador los crea (porcentaje o monto fijo, compra mínima, vigencia y usos) y el comprador los aplica en el checkout, una vez por cuenta
 - Favoritos: un corazón en cada producto, la página "Mis favoritos" y un email cuando un favorito baja de precio o vuelve a tener stock
 
 **Roles**
@@ -148,6 +149,7 @@ A tener en cuenta:
 | `/login`, `/register` | Ingreso y registro |
 | `/admin` | Panel de productos (administrador general) |
 | `/admin/ventas`, `/admin/envios` | Ventas y despacho (ventas o administrador) |
+| `/admin/cupones` | Cupones de descuento (administrador general) |
 | `/admin/usuarios` | Usuarios y roles (administrador general) |
 
 ## API
@@ -172,6 +174,8 @@ A tener en cuenta:
 | `POST` | `/api/orders/:oid/transfer/confirm` · `/transfer/reject` | Ventas o administrador |
 | `GET` `POST` `PUT` | `/api/settings/bank` · `/bank/change` · `/bank/confirm` · `/bank/enabled` (datos para transferir) | Administrador general |
 | `PATCH` | `/api/users/:uid/role` (dar o quitar el rol de ventas) | Administrador general |
+| `POST` | `/api/coupons/check` (cuánto descuenta un cupón sobre el carrito propio) | Con sesión |
+| `GET` `POST` `PATCH` | `/api/coupons` · `/api/coupons/:id` (`{ active }`) | Administrador general |
 | `GET` `PUT` | `/api/settings/payments` (cuotas sin interés) | Administrador |
 | `POST` | `/api/orders/:oid/arrepentimiento` (botón de arrepentimiento) | Dueño de la compra |
 | `GET` | `/api/health` | Público |

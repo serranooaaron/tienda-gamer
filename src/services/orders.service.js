@@ -10,6 +10,7 @@ import User from "../models/user.model.js";
 import { appUrl, mailer } from "../utils/mailer.js";
 import { transferInstructionsEmail } from "../utils/transferEmails.js";
 import { ShippingInputError, readShippingInput, shippingCost } from "../utils/shipping.js";
+import { CouponError, attachRedemption, redeemCoupon, releaseRedemption } from "./coupons.service.js";
 
 export class CheckoutError extends Error {
   // field: el campo del formulario de envío que hay que corregir, si el error es de uno.
@@ -77,6 +78,7 @@ export const createOrderFromCart = async ({ userId, cartId, body }) => {
   if (!claimed) throw new CheckoutError(400, "Tu carrito está vacío");
 
   const reserved = [];
+  let redemption = null;
   try {
     const products = await Product.find({ _id: mongoose.trusted({ $in: claimed.products.map((item) => item.product) }) }).lean();
     const byId = new Map(products.map((product) => [product._id.toString(), product]));
@@ -102,15 +104,29 @@ export const createOrderFromCart = async ({ userId, cartId, body }) => {
 
     const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const { input, settings } = shipping;
+    // El envío gratis se mide con los productos antes del cupón: es lo que el comprador vio al elegir.
     const cost = shippingCost(input.method, input.zone, subtotal, settings);
     if (cost === null) throw new CheckoutError(400, `${input.method.label} no está disponible para esa zona`, "method");
+
+    // Cupón: se valida y se reserva su uso con los precios de la base, al final, cuando ya no
+    // queda nada por rechazar antes de crear la orden.
+    if (body?.coupon !== undefined && body?.coupon !== null && body?.coupon !== "") {
+      try {
+        redemption = await redeemCoupon({ code: body.coupon, userId, subtotal });
+      } catch (error) {
+        if (error instanceof CouponError) throw new CheckoutError(error.status, error.message, "coupon");
+        throw error;
+      }
+    }
+    const discount = redemption?.discount ?? null;
 
     const order = await Order.create({
       code: newOrderCode(),
       user: userId,
       items,
       subtotal,
-      total: subtotal + cost,
+      discount,
+      total: subtotal - (discount?.amount ?? 0) + cost,
       shipping: {
         method: input.method.id,
         label: input.method.label,
@@ -124,11 +140,16 @@ export const createOrderFromCart = async ({ userId, cartId, body }) => {
       payment: { provider: payment.provider },
       transfer: payment.transfer,
     });
+    if (redemption) await attachRedemption(redemption.redemptionId, order._id);
     // Con transferencia, los datos de la cuenta llegan también por email. Si falla, están en la compra.
     if (payment.transfer) sendTransferInstructions(order.toObject()).catch((error) => console.error(`No se pudieron enviar los datos para transferir de ${order.code}: ${error.message}`));
     return order;
   } catch (error) {
-    await Promise.all([releaseStock(reserved), restoreCart(cartId, claimed.products)]);
+    await Promise.all([
+      releaseStock(reserved),
+      restoreCart(cartId, claimed.products),
+      ...(redemption ? [releaseRedemption(redemption.redemptionId, redemption.discount.coupon)] : []),
+    ]);
     throw error;
   }
 };

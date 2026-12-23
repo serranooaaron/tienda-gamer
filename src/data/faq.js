@@ -78,6 +78,15 @@ export const buildFaq = () => [
         keywords: "mercado pago tarjeta credito debito efectivo cuotas",
       },
       {
+        id: "cupones",
+        q: "¿Cómo uso un cupón de descuento?",
+        a: [
+          "En la revisión de la compra, escribe el código en \"¿Tenés un cupón?\" y toca \"Aplicar\": el resumen muestra cuánto descuenta antes de confirmar. El descuento es sobre los productos, no sobre el envío.",
+          "Cada cupón se usa una vez por cuenta y puede tener compra mínima, vigencia o cantidad de usos. Si la compra se cancela (por ejemplo, porque venció la reserva), lo puedes volver a usar.",
+        ],
+        keywords: "cupon codigo descuento promocion oferta",
+      },
+      {
         id: "pago-rechazado",
         q: "Me rechazaron el pago, ¿qué hago?",
         a: [

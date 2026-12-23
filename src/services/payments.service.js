@@ -13,6 +13,7 @@ import { PaymentError, mercadoPago } from "./mercadoPago.js";
 import { appUrl } from "../utils/mailer.js";
 import { sendOrderPaidEmail } from "../utils/orderEmails.js";
 import { closeReceipts } from "./transfer.service.js";
+import { releaseCouponOf } from "./coupons.service.js";
 
 const PAYABLE = "pendiente";
 // Una orden reserva su stock por 2 horas. La preferencia de Mercado Pago vence al mismo tiempo,
@@ -50,6 +51,8 @@ export const cancelOrder = async (orderId, fromStatuses = [PAYABLE], reason = "v
     ...cancelled.items.map((item) => Product.updateOne({ _id: item.product }, { $inc: { stock: item.quantity } })),
     // Si tenía comprobantes de transferencia, se borran solos a los 90 días.
     closeReceipts(cancelled._id),
+    // Si usó un cupón, la persona lo puede volver a usar.
+    releaseCouponOf(cancelled),
   ]);
   return cancelled;
 };
@@ -72,14 +75,24 @@ export const startPayment = async ({ orderId, userId, baseUrl }) => {
   const { installments } = await getPaymentSettings();
   const preference = await mercadoPago.createPreference({
     // El envío va como una línea más: así el monto que cobra Mercado Pago es el total de la orden.
+    // Con cupón, los productos van en una sola línea ya descontada: Mercado Pago no acepta
+    // líneas negativas y repartir el descuento entre productos podría no sumar exacto.
     items: [
-      ...order.items.map((item) => ({
-        id: item.product.toString(),
-        title: item.title,
-        quantity: item.quantity,
-        unit_price: item.price,
-        currency_id: "ARS",
-      })),
+      ...(order.discount
+        ? [{
+          id: "productos",
+          title: `Compra ${order.code} (cupón ${order.discount.code})`,
+          quantity: 1,
+          unit_price: order.subtotal - order.discount.amount,
+          currency_id: "ARS",
+        }]
+        : order.items.map((item) => ({
+          id: item.product.toString(),
+          title: item.title,
+          quantity: item.quantity,
+          unit_price: item.price,
+          currency_id: "ARS",
+        }))),
       ...(order.shipping?.cost > 0
         ? [{ id: "envio", title: `Envío: ${order.shipping.label}`, quantity: 1, unit_price: order.shipping.cost, currency_id: "ARS" }]
         : []),

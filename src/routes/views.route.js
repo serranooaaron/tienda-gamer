@@ -33,6 +33,7 @@ import { INSTALLMENT_OPTIONS, getPaymentSettings, getShippingSettings } from "..
 import { checkoutShipping, orderShipping, shippingBadge } from "../utils/shippingView.js";
 import { SHIPPING_METHODS, ZONES } from "../utils/shipping.js";
 import { priceChart, priceDrop } from "../utils/priceHistory.js";
+import { PERCENT_MAX, couponsPanel } from "../services/coupons.service.js";
 import { MAX_FAVORITES, favoriteIdsOf, listFavorites } from "../services/favorites.service.js";
 import { CATEGORY_BANNERS, PROMO, catalogHref } from "../data/homeBanners.js";
 import { WITHDRAWAL_REASON_MAX, WITHDRAWAL_WINDOW_DAYS, userWithdrawals, withdrawableOrders } from "../services/withdrawal.service.js";
@@ -861,6 +862,15 @@ viewsRouter.get("/restablecer", async (req, res) => {
       person: owner ? { email: owner.email, first_name: owner.first_name, last_name: owner.last_name } : null,
       passwordRules: passwordChecks("").map(({ id, label }) => ({ id, label })),
     });
+  } catch (error) {
+    return renderError(res, 500, "No es posible mostrar esta página");
+  }
+});
+
+// Cupones de descuento: crear, activar y desactivar.
+viewsRouter.get("/admin/cupones", requireAdmin, async (req, res) => {
+  try {
+    return res.render("adminCoupons", { title: "Cupones de descuento", coupons: await couponsPanel(), percentMax: PERCENT_MAX });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar esta página");
   }

@@ -1724,6 +1724,26 @@ h1, h2 { text-wrap: balance; }
   :root[data-view="list"] .catalog__grid .product-card__body { padding-right: 64px; }
 }
 
+/* ----- Cupones: campo del checkout y panel */
+.coupon { display: grid; gap: 6px; margin: 16px 0 4px; }
+.coupon[hidden], .coupon__applied[hidden], .summary-discount[hidden] { display: none; }
+.coupon__label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.coupon__row { display: flex; gap: 8px; }
+.coupon__input { flex: 1 1 auto; min-width: 0; text-transform: uppercase; }
+.coupon__apply { flex: none; min-height: 44px; }
+.coupon__applied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 0 4px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--ok-soft); color: var(--ok-text); font-weight: 700; font-size: 0.9rem; overflow-wrap: anywhere; }
+.coupon__applied .btn { min-height: 36px; color: var(--text); }
+.cart__summary dl .summary-discount dd { color: var(--ok-text); }
+.coupon-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; align-items: start; }
+.coupon-form__kind { border: 0; margin: 0; padding: 0; gap: 8px; }
+.coupon-form__kind legend { font-size: 0.85rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; padding: 0; }
+.coupon-form__actions { grid-column: 1 / -1; }
+.coupons-table__code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.5px; overflow-wrap: anywhere; }
+/* Con cinco secciones, el menú del panel no entra en un celular: pasa a dos renglones en vez de
+   esconder la última detrás de un scroll que no se ve. */
+@media (max-width: 520px) {
+  .admin-nav { flex-wrap: wrap; overflow-x: visible; }
+
 /* ----- Buscador con sugerencias (catálogo) */
 .search-suggest { position: relative; }
 .search-suggest__panel {

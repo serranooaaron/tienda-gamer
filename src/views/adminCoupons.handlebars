@@ -1,0 +1,102 @@
+<main class="container">
+  {{> adminNav current="cupones"}}
+  <header class="page-head admin-head">
+    <div>
+      <p class="eyebrow">Administración</p>
+      <h1>Cupones de descuento</h1>
+      <p>Descuentan un porcentaje o un monto de los productos, no del envío. Cada persona usa cada cupón una vez; si la compra se cancela, lo puede volver a usar.</p>
+    </div>
+  </header>
+
+  <section class="ship-queue" aria-labelledby="coupon-new-title">
+    <div class="sales-list-head">
+      <h2 id="coupon-new-title">Nuevo cupón</h2>
+    </div>
+    <form class="coupon-form" data-coupon-create novalidate>
+      <div class="field">
+        <label for="c-code">Código</label>
+        <input class="input" id="c-code" name="code" type="text" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="c-code-hint err-code" placeholder="VERANO10" />
+        <small class="field__hint" id="c-code-hint">De 4 a 20 letras, números o guiones.</small>
+        <p class="field__error" id="err-code" data-error-for="code" hidden></p>
+      </div>
+      <fieldset class="field coupon-form__kind">
+        <legend>Descuenta</legend>
+        <label class="check"><input type="radio" name="kind" value="porcentaje" checked /> Un porcentaje</label>
+        <label class="check"><input type="radio" name="kind" value="monto" /> Un monto fijo</label>
+        <p class="field__error" id="err-kind" data-error-for="kind" hidden></p>
+      </fieldset>
+      <div class="field">
+        <label for="c-value" data-value-label>Porcentaje (1 a {{percentMax}})</label>
+        <input class="input" id="c-value" name="value" type="number" inputmode="numeric" min="1" step="1" required aria-describedby="err-value" />
+        <p class="field__error" id="err-value" data-error-for="value" hidden></p>
+      </div>
+      <div class="field">
+        <label for="c-min">Compra mínima en productos (opcional)</label>
+        <input class="input" id="c-min" name="minSubtotal" type="number" inputmode="numeric" min="0" step="1" aria-describedby="c-min-hint err-minSubtotal" />
+        <small class="field__hint" id="c-min-hint">Con un monto fijo, tiene que ser mayor que el descuento.</small>
+        <p class="field__error" id="err-minSubtotal" data-error-for="minSubtotal" hidden></p>
+      </div>
+      <div class="field">
+        <label for="c-start">Desde (opcional)</label>
+        <input class="input" id="c-start" name="startsAt" type="date" aria-describedby="err-startsAt" />
+        <p class="field__error" id="err-startsAt" data-error-for="startsAt" hidden></p>
+      </div>
+      <div class="field">
+        <label for="c-end">Hasta (opcional, incluido)</label>
+        <input class="input" id="c-end" name="endsAt" type="date" aria-describedby="err-endsAt" />
+        <p class="field__error" id="err-endsAt" data-error-for="endsAt" hidden></p>
+      </div>
+      <div class="field">
+        <label for="c-uses">Usos en total (opcional)</label>
+        <input class="input" id="c-uses" name="maxUses" type="number" inputmode="numeric" min="1" step="1" aria-describedby="err-maxUses" />
+        <p class="field__error" id="err-maxUses" data-error-for="maxUses" hidden></p>
+      </div>
+      <div class="coupon-form__actions">
+        <button class="btn btn--primary" type="submit">Crear cupón</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="ship-queue" aria-labelledby="coupon-list-title">
+    <div class="sales-list-head">
+      <h2 id="coupon-list-title">Cupones</h2>
+      <p class="field__hint">{{coupons.length}} {{#if (eq coupons.length 1)}}cupón{{else}}cupones{{/if}}</p>
+    </div>
+    {{#if coupons.length}}
+      <div class="table-wrap">
+        <table class="table table--compact sales-table coupons-table">
+          <thead>
+            <tr>
+              <th scope="col">Código</th>
+              <th scope="col">Descuento</th>
+              <th scope="col">Condiciones</th>
+              <th scope="col">Usos</th>
+              <th scope="col">Estado</th>
+              <th scope="col"><span class="sr-only">Acción</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each coupons}}
+              <tr>
+                <td><strong class="coupons-table__code">{{code}}</strong></td>
+                <td>{{label}}</td>
+                <td><small>{{#if minSubtotal}}Desde {{money minSubtotal}}{{else}}Sin mínimo{{/if}}{{#if startsAt}} · desde el {{shortDate startsAt}}{{/if}}{{#if endsAt}} · hasta el {{shortDate endsAt}}{{/if}}</small></td>
+                <td>{{uses}}{{#if maxUses}} de {{maxUses}}{{/if}}</td>
+                <td><span class="badge {{state.badge}}">{{state.label}}</span></td>
+                <td>
+                  <button class="btn btn--sm {{#if active}}btn--ghost{{else}}btn--primary{{/if}}" type="button" data-coupon-toggle="{{_id}}" data-active="{{#if active}}true{{else}}false{{/if}}" aria-label="{{#if active}}Desactivar{{else}}Activar{{/if}} el cupón {{code}}">
+                    {{#if active}}Desactivar{{else}}Activar{{/if}}
+                  </button>
+                </td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="ship-queue__empty field__hint">Todavía no hay cupones. Creá el primero con el formulario de arriba.</p>
+    {{/if}}
+  </section>
+</main>
+
+<script src="/js/adminCoupons.js" type="module"></script>

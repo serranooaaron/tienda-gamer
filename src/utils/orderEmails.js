@@ -71,6 +71,7 @@ export const orderPaidEmail = ({ order, user, base }) => {
     intro: [[byTransfer ? "Confirmamos tu transferencia para la compra " : "Mercado Pago aprobó el pago de tu compra ", { strong: order.code }, ` del ${dateTime.format(new Date(order.createdAt))}.`]],
     items: [
       ...order.items.map((item) => ({ label: `${item.quantity} × ${item.title}`, value: money.format(item.price * item.quantity) })),
+      ...(order.discount ? [{ label: `Cupón ${order.discount.code}`, value: `−${money.format(order.discount.amount)}`, muted: true }] : []),
       ...(order.shipping ? [shippingLine(order.shipping)] : []),
     ],
     total: { label: "Total", value: total },

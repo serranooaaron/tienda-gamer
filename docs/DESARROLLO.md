@@ -21,6 +21,7 @@ src/
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   services/favorites.service.js  Favoritos: guardar, quitar, avisos por producto y el barrido que manda los emails
   services/search.service.js  Sugerencias del buscador: productos, categorías y marcas sin distinguir acentos
+  services/coupons.service.js  Cupones de descuento: validar, reservar y devolver usos, y el panel del administrador
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
   utils/emailLayout.js      Formato de todos los emails: HTML para clientes de correo y texto plano con los mismos datos
   utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento
@@ -82,6 +83,49 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 ### Tests
 
 `test/search.test.js` (10): acentos y orden de las palabras, categorías y marcas, más vistos primero y como mucho seis, productos pausados, sin stock, textos cortos, operadores y patrones raros, la caché, el catálogo sin acentos, el escapado del patrón, el combobox en la página y los nombres con HTML.
+
+---
+
+## Cupones de descuento (23/12/2026)
+
+### Qué cambió
+
+- El administrador general crea cupones en `/admin/cupones`: un porcentaje (1 a 90 %) o un monto fijo, con compra mínima, fechas y tope de usos opcionales. Se activan y desactivan; no se editan.
+- En la revisión de la compra hay un campo "¿Tenés un cupón?". Al aplicarlo, el resumen muestra la línea del cupón y el total con el descuento. El descuento aparece también en el detalle de la compra, en el email de compra confirmada y en lo que se cobra en Mercado Pago o se pide transferir.
+
+### Piezas
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `Coupon` | `src/models/coupon.model.js` | Código único, tipo, valor, compra mínima, vigencia, `maxUses`, `uses` y `active` |
+| `CouponRedemption` | `src/models/couponRedemption.model.js` | Un uso: persona, cupón y compra. Índice único `{ coupon, user }` |
+| `discount` | `src/models/order.model.js` | Copia del cupón en la orden (código, tipo, valor y monto descontado) |
+| Servicio | `src/services/coupons.service.js` | `checkCoupon`, `redeemCoupon`, `releaseCouponOf`, `readCouponInput`, `createCoupon`, `setCouponActive`, `couponsPanel` |
+| API | `src/routes/coupons.route.js` | `POST /api/coupons/check` (con sesión); `GET`, `POST` y `PATCH /api/coupons` (administrador general) |
+| Checkout | `src/services/orders.service.js`, `public/js/checkout.js` | Reserva el uso al crear la orden y lo devuelve si la orden no se crea |
+| Cancelación | `cancelOrder` en `src/services/payments.service.js` | Devuelve el uso cuando la compra se cancela por cualquier motivo |
+
+### Cómo funciona
+
+1. **Aplicar en el checkout:** `POST /api/coupons/check` calcula el descuento sobre el carrito guardado, con los precios de la base, y no reserva nada. El navegador solo lo muestra.
+2. **Confirmar la compra:** `createOrderFromCart` reserva el stock y, al final, llama a `redeemCoupon`, que vuelve a validar todo (activo, fechas, tope, uso previo, mínimo) con el subtotal real:
+   - crea el registro de uso: el índice único impide que la misma persona lo use dos veces, aunque mande dos compras a la vez;
+   - suma el uso con un `updateOne` condicionado a `uses < maxUses`: dos personas al mismo tiempo no pasan el tope;
+   - si algo de lo que sigue falla, se borra el registro y se resta el uso, junto con el stock y el carrito.
+3. **El total:** `total = subtotal − descuento + envío`. El porcentaje se redondea a pesos enteros.
+4. **Mercado Pago:** con cupón, los productos van en una sola línea ya descontada ("Compra TG-… (cupón …)") más la línea del envío. Mercado Pago no acepta líneas negativas, y repartir el descuento entre productos con cantidades podría no sumar exacto. El control de que el pago aprobado sea por el total de la orden sigue igual.
+5. **Cancelar:** `cancelOrder` (vencimiento, pago rechazado o reintegrado, arrepentimiento) borra el registro de uso de esa compra y resta uno. Como borrar pasa una sola vez, dos cancelaciones a la vez no restan dos.
+
+### Por qué así
+
+- **Sobre los productos, no sobre el envío,** y el envío gratis se mide con los productos antes del cupón: lo que el comprador vio al elegir la entrega no cambia al aplicar el código.
+- **Un monto fijo exige una compra mínima mayor que el descuento,** y el porcentaje llega hasta 90 %: una compra nunca queda en $ 0, que Mercado Pago no puede cobrar.
+- **Los cupones no se editan:** cambiar las condiciones de uno ya usado haría que compras iguales tengan descuentos distintos. Se desactiva y se crea otro. La orden guarda su copia del cupón.
+- **Registro de cambios:** crear, activar y desactivar quedan en `AuditLog` (`cupon.creado`, `cupon.activado`).
+
+### Tests
+
+`test/coupons.test.js` (19): el descuento en el checkout sin reservar, porcentaje y monto fijo, compra sin cupón, cada motivo de rechazo sin tocar carrito ni stock, operadores y tipos raros, una vez por persona con dos compras a la vez, tope con dos personas a la vez, devolución si la compra falla, si vence o con el arrepentimiento, lo que cobra Mercado Pago, el detalle y el email, permisos del panel, validación de cada campo, códigos repetidos, activar y desactivar, y los estados del panel.
 
 ---
 
