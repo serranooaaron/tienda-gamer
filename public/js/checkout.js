@@ -17,6 +17,8 @@ if (form) {
   const costOut = document.querySelector("[data-shipping-cost]");
   const totalOut = document.querySelector("[data-total]");
   const sections = form.querySelectorAll("[data-for-kinds]");
+  // Cupón aplicado: { code, amount } con el descuento que calculó el servidor, o null.
+  let coupon = null;
   const selected = () => form.querySelector('input[name="method"]:checked');
   const zone = () => form.elements.province.selectedOptions[0]?.dataset.zone || "";
 
@@ -47,14 +49,77 @@ if (form) {
       if ("disabled" in section) section.disabled = !show;
     });
     const cost = currentCost();
+    const products = subtotal - (coupon?.amount ?? 0);
     if (cost === null) {
       costOut.textContent = selected() ? "Elegí la provincia" : "Elegí cómo recibirla";
-      totalOut.textContent = money.format(subtotal);
+      totalOut.textContent = money.format(products);
     } else {
       costOut.textContent = cost === 0 ? "Gratis" : money.format(cost);
-      totalOut.textContent = money.format(subtotal + cost);
+      totalOut.textContent = money.format(products + cost);
     }
+    renderCoupon();
   };
+
+  // ----- Cupón
+  const couponForm = document.querySelector("[data-coupon-form]");
+  const couponInput = couponForm?.elements.code;
+  const couponError = document.querySelector("[data-coupon-error]");
+  const couponApplied = document.querySelector("[data-coupon-applied]");
+  const discountRow = document.querySelector("[data-discount-row]");
+
+  function renderCoupon() {
+    if (!couponForm) return;
+    couponForm.hidden = Boolean(coupon);
+    couponApplied.hidden = !coupon;
+    discountRow.hidden = !coupon;
+    if (coupon) {
+      couponApplied.querySelector("[data-coupon-text]").textContent = `Cupón ${coupon.code}: ${coupon.label}`;
+      discountRow.querySelector("[data-discount-code]").textContent = coupon.code;
+      discountRow.querySelector("[data-discount]").textContent = `−${money.format(coupon.amount)}`;
+    }
+  }
+  const showCouponError = (message) => {
+    couponError.textContent = message;
+    couponError.hidden = false;
+    couponInput.setAttribute("aria-invalid", "true");
+  };
+  const clearCouponError = () => {
+    couponError.hidden = true;
+    couponError.textContent = "";
+    couponInput.removeAttribute("aria-invalid");
+  };
+
+  couponInput?.addEventListener("input", clearCouponError);
+  couponForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const code = couponInput.value.trim();
+    if (!code) {
+      showCouponError("Escribí el código del cupón");
+      couponInput.focus();
+      return;
+    }
+    const button = couponForm.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+      const { payload } = await api("/api/coupons/check", { method: "POST", body: { code } });
+      coupon = payload;
+      clearCouponError();
+      render();
+      toast(`Cupón ${payload.code} aplicado`);
+      couponApplied.querySelector("[data-coupon-remove]").focus();
+    } catch (error) {
+      showCouponError(error.message);
+      couponInput.focus();
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.querySelector("[data-coupon-remove]")?.addEventListener("click", () => {
+    coupon = null;
+    render();
+    couponInput.value = "";
+    couponInput.focus();
+  });
 
   const errorFor = (name) => form.querySelector(`[data-error-for="${name}"]`);
   const clearError = (name) => {
@@ -126,9 +191,15 @@ if (form) {
     confirmButton.textContent = paymentMethod() === "transferencia" ? "Reservando…" : "Preparando el pago…";
     let order;
     try {
-      ({ payload: order } = await api("/api/orders", { method: "POST", body: { shipping, paymentMethod: paymentMethod() } }));
+      ({ payload: order } = await api("/api/orders", { method: "POST", body: { shipping, paymentMethod: paymentMethod(), ...(coupon ? { coupon: coupon.code } : {}) } }));
     } catch (error) {
-      if (error.field && errorFor(error.field)) showError(error.field, error.message);
+      // El cupón pudo agotarse o vencer entre que se aplicó y se confirmó: se quita y se avisa.
+      if (error.field === "coupon" && couponForm) {
+        coupon = null;
+        render();
+        showCouponError(error.message);
+        couponInput.focus();
+      } else if (error.field && errorFor(error.field)) showError(error.field, error.message);
       else toast(error.message, { type: "error" });
       resetButton();
       return;

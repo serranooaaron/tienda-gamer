@@ -206,6 +206,7 @@
         <div><dt>Fecha</dt><dd><time datetime="{{isoDate order.createdAt}}">{{dateTime order.createdAt}}</time></dd></div>
         {{#if shipping}}
           <div><dt>Productos</dt><dd>{{money order.subtotal}}</dd></div>
+          {{#if order.discount}}<div class="summary-discount"><dt>Cupón {{order.discount.code}}</dt><dd>−{{money order.discount.amount}}</dd></div>{{/if}}
           <div><dt>Envío</dt><dd>{{#if shipping.cost}}{{money shipping.cost}}{{else}}Gratis{{/if}}</dd></div>
         {{else}}
           <div><dt>Envío</dt><dd>A coordinar</dd></div>
