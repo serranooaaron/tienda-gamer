@@ -19,6 +19,7 @@ src/
   services/orders.service.js  Checkout: convierte el carrito en una orden, con su envío
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
+  services/favorites.service.js  Favoritos: guardar, quitar, avisos por producto y el barrido que manda los emails
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
   utils/emailLayout.js      Formato de todos los emails: HTML para clientes de correo y texto plano con los mismos datos
   utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento
@@ -36,6 +37,58 @@ e2e/                        Tests de punta a punta con Playwright (scripts/e2e-s
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Favoritos con avisos de precio y stock (23/12/2026)
+
+### Qué cambió
+
+- Cada tarjeta de producto tiene un corazón arriba a la derecha de la foto, y el detalle un botón "Guardar en favoritos". Sin sesión, el corazón lleva al ingreso y vuelve a la misma página.
+- "Mis favoritos" (`/favoritos`, en el menú de la cuenta) lista lo guardado con el precio actual, cuánto bajó desde que se guardó, si no hay stock o ya no está a la venta, y una casilla por producto para los avisos.
+- Con los avisos prendidos, la tienda manda un email cuando un favorito baja de precio o vuelve a tener stock. En el detalle de un producto agotado se ofrece guardarlo justamente para eso.
+
+### Piezas
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| Modelo `Favorite` | `src/models/favorite.model.js` | Persona, producto, `notify`, `savedPrice` (precio al guardarlo, fijo) y la referencia de los avisos: `seenPrice` y `seenAvailable` |
+| `favoritesNotifiedAt` | `src/models/user.model.js` | Último email de favoritos de la persona |
+| Servicio | `src/services/favorites.service.js` | `addFavorite`, `removeFavorite`, `setNotify`, `listFavorites`, `favoriteIdsOf`, `removeFavoritesOfProduct` y `sweepFavoriteAlerts` |
+| API | `src/routes/favorites.route.js` | `GET /api/favorites`, `POST`/`DELETE`/`PATCH /api/favorites/:pid`, todo con sesión |
+| Email | `src/utils/favoriteEmails.js` | Un email por persona con todas las novedades (hasta diez productos) |
+| Vistas | `partials/favoriteButton.handlebars`, `favorites.handlebars` | Corazón (variante de tarjeta y de detalle) y la página |
+| Navegador | `public/js/app.js`, `public/js/favorites.js` | El corazón en cualquier página; avisos y quitar en "Mis favoritos" |
+| Barrido | `src/server.js` | `sweepFavoriteAlerts` cada 30 minutos |
+
+### Cómo funciona
+
+1. **Guardar:** `addFavorite` solo acepta productos a la venta. Guarda el precio y si se puede comprar (a la venta y con stock) con un `updateOne` con `upsert` y `$setOnInsert`: guardar dos veces no cambia nada, y dos clics a la vez terminan en un solo documento por el índice único `{ user, product }`. El tope es de 100 por persona.
+2. **Marcar los corazones:** el middleware común de las vistas carga los ids guardados (`favoriteIdsOf`, un `find` por el índice de `user`) y el helper `includes` decide `aria-pressed` en cada tarjeta.
+3. **Avisos:** el barrido no se engancha en cada lugar que cambia un precio o un stock (edición, importación, compras, cancelaciones, vencimientos). Compara cada favorito con avisos con su producto, con una agregación (`$lookup` al producto) que devuelve solo los que cambiaron:
+   - se puede comprar y bajó al menos un 1 % respecto de `seenPrice`, o volvió a estar disponible: hay que avisar;
+   - dejó de estar disponible: solo se anota `seenAvailable: false`, para que la vuelta se avise.
+4. **Un email por persona:** las novedades se agrupan por persona. Antes de mandar, se reserva el envío con un `updateOne` condicional sobre `favoritesNotifiedAt`: dos barridos a la vez no mandan dos emails. Si el email sale, la referencia pasa al precio actual; si falla, se devuelve `favoritesNotifiedAt` a como estaba y la novedad sale en la vuelta siguiente.
+5. **Prender los avisos de nuevo** toma el producto como está en ese momento: no se avisa lo que cambió con los avisos apagados.
+
+### Por qué así
+
+- **Barrido y no eventos:** el precio y el stock cambian en muchos lugares. Un barrido que compara contra lo que la persona ya sabe cubre todos, también los que se agreguen después, y no puede avisar dos veces el mismo cambio.
+- **La baja se mide contra el precio que vio:** una suba no mueve la referencia. Si un producto pasa de $ 1.000 a $ 1.500 y vuelve a $ 1.200, no hay aviso: no está más barato que cuando la persona lo miró.
+- **Un email cada 12 horas como mucho**, con todo junto: un producto que cambia varias veces en el día no llena la bandeja.
+- **Solo con el email confirmado:** no se le escribe a una dirección que nadie confirmó. Las novedades esperan.
+- **Sin el arranque:** el primer barrido corre a los 30 minutos de subir el servidor, así un deploy no dispara emails.
+- **Límites:** el tope de 100 se controla antes de guardar, así dos guardados simultáneos al borde pueden dejar 101. Al borrar un producto se borran sus favoritos; uno que quedó huérfano por otro camino se limpia al abrir "Mis favoritos".
+
+### Accesibilidad y celular
+
+- El corazón es un `<button>` con `aria-pressed` y nombre fijo ("Guardar en favoritos: Mouse…"); mide 44 × 44 px en las tarjetas. No se deshabilita mientras espera, para no perder el foco del teclado.
+- En "Mis favoritos", cada casilla y cada "Quitar" nombran su producto para el lector de pantalla. Al quitar uno, el foco pasa al siguiente; si era el último, al link del estado vacío.
+- En la vista de lista en pantallas chicas, el texto de la tarjeta deja lugar al corazón. El color (`--fav`) tiene su variante en cada tema y su contraste está en `test/theme.test.js`.
+
+### Tests
+
+`test/favorites.test.js` (28): permisos sin sesión y entre personas, guardar dos veces y a la vez, productos pausados, ids inválidos y operadores, tope, borrado de productos, avisos (solo `true` o `false`, prender de nuevo), y los emails: baja, baja de menos del 1 %, suba, vuelta del stock, pausado, varias novedades en un email, avisos apagados, email sin confirmar, 12 horas, email que falla, dos barridos a la vez, cuentas sin el campo nuevo y escapado. Además, las vistas: corazones marcados, detalle agotado, "Mis favoritos" con escapado y estado vacío.
 
 ---
 
