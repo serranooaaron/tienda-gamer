@@ -19,7 +19,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 **Para clientes**
 - Inicio con destacado que rota, cinta de destacados en movimiento, banner "Armá tu PC" y categorías con su filtro (por ejemplo, motherboards AM5)
 - Botón de arrepentimiento: el cliente revoca una compra y recibe un número de trámite; páginas de términos y garantía
-- Catálogo con búsqueda, filtro por categoría, solo con stock, orden por precio y paginación
+- Catálogo con búsqueda sin distinguir acentos y sugerencias mientras se escribe, filtro por categoría, solo con stock, orden por precio y paginación
 - Detalle de producto con selector de cantidad limitado al stock y productos relacionados
 - Historial de precios: "Bajó de precio" con el precio anterior solo si rigió una semana o más, y gráfico de los últimos 90 días
 - Cuotas sin interés configurables desde el panel (apagadas de fábrica)
@@ -157,6 +157,7 @@ A tener en cuenta:
 | `POST` | `/api/sessions/register` · `/login` · `/logout` | Público |
 | `GET` | `/api/sessions/current` | Con sesión |
 | `GET` | `/api/products` · `/api/products/:pid` · `/api/products/:pid/stock` (solo el stock, sin caché) | Público |
+| `GET` | `/api/products/suggest?q=` (sugerencias del buscador) | Público |
 | `POST` `PUT` `DELETE` | `/api/products` | Administrador |
 | `POST` | `/api/products/images` (subir una foto ya achicada) · `/api/products/images/fetch` (traerla de un link) | Administrador |
 | `DELETE` | `/api/products/images/:iid` (borrar una foto sin uso) | Administrador |

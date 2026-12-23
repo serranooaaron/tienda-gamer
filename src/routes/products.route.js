@@ -10,6 +10,7 @@ import { sizeProblem } from "../../public/js/imageRules.js";
 import { ProductInputError, applyCatalogRules, pickProductFields } from "../utils/productInput.js";
 import { applyImport, planImport, previewOf } from "../services/catalogImport.js";
 import { priceChangeUpdate, priceEntry } from "../utils/priceHistory.js";
+import { suggest } from "../services/search.service.js";
 import { removeFavoritesOfProduct } from "../services/favorites.service.js";
 
 const productsRouter = express.Router();
@@ -209,6 +210,19 @@ productsRouter.get("/", async (req, res) => {
     res
       .status(500)
       .json({ status: "error", message: "Error al listar los productos" });
+  }
+});
+
+// Sugerencias del buscador: hasta 6 productos y algunas categorías y marcas que coinciden con lo
+// escrito. Va antes de /:pid para que "suggest" no se lea como un id.
+productsRouter.get("/suggest", async (req, res) => {
+  try {
+    const payload = await suggest(req.query.q);
+    // Lo mismo para todos los visitantes: el navegador puede reusarlo un minuto.
+    res.set("Cache-Control", "public, max-age=60");
+    return res.json({ status: "success", payload });
+  } catch (error) {
+    return res.status(500).json({ status: "error", message: "No pudimos buscar sugerencias" });
   }
 });
 

@@ -58,9 +58,9 @@ export const buildFaq = () => [
         id: "elegir-producto",
         q: "¿Cómo encuentro el producto que necesito?",
         a: [
-          "En Productos puedes filtrar por categoría, marca, tipo y características de la ficha técnica (por ejemplo, conexión, socket o tipo de panel), y cada opción te muestra cuántos productos quedan. También puedes tocar la burbuja \"¿Te ayudo a elegir?\" y el asistente te guía paso a paso: categoría, presupuesto y marca.",
+          "En Productos, el buscador te sugiere productos, categorías y marcas mientras escribes, sin importar los acentos (\"raton\" encuentra \"Ratón\"). También puedes filtrar por categoría, marca, tipo y características de la ficha técnica (por ejemplo, conexión, socket o tipo de panel), y cada opción te muestra cuántos productos quedan. También puedes tocar la burbuja \"¿Te ayudo a elegir?\" y el asistente te guía paso a paso: categoría, presupuesto y marca.",
         ],
-        keywords: "buscar filtro ficha tecnica marca categoria recomendacion",
+        keywords: "buscar buscador sugerencias acentos filtro ficha tecnica marca categoria recomendacion",
       },
     ],
   },
