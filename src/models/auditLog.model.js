@@ -10,6 +10,8 @@ export const AUDIT_ACTIONS = [
   "banco.pedido", "banco.cambiado", "banco.activado", "banco.aviso-fallido",
   // Transferencias revisadas por ventas o el administrador.
   "pago.confirmado", "pago.rechazado",
+  // Cupones de descuento: alta y activación o desactivación.
+  "cupon.creado", "cupon.activado",
 ];
 
 const auditLogSchema = new mongoose.Schema({
@@ -19,7 +21,7 @@ const auditLogSchema = new mongoose.Schema({
   actorEmail: { type: String, required: true },
   // Sobre qué: una cuenta, una compra, un ajuste. label es lo que se muestra (email, código).
   target: {
-    kind: { type: String, required: true, enum: ["usuario", "ajuste", "compra"] },
+    kind: { type: String, required: true, enum: ["usuario", "ajuste", "compra", "cupon"] },
     id: { type: mongoose.Schema.Types.ObjectId, required: true },
     label: { type: String, required: true },
   },

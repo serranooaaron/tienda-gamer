@@ -1,8 +1,9 @@
-{{!-- Secciones del panel. current: "productos", "ventas", "envios" o "usuarios".
+{{!-- Secciones del panel. current: "productos", "ventas", "envios", "cupones" o "usuarios".
      Ventas y despacho ve Ventas y Envíos; el administrador general, además, Productos y Usuarios. --}}
 <nav class="admin-nav" aria-label="Secciones del panel">
   {{#if isAdmin}}<a href="/admin" {{#if (eq current "productos")}}aria-current="page"{{/if}}>Productos</a>{{/if}}
   <a href="/admin/ventas" {{#if (eq current "ventas")}}aria-current="page"{{/if}}>Ventas</a>
   <a href="/admin/envios" {{#if (eq current "envios")}}aria-current="page"{{/if}}>Envíos</a>
+  {{#if isAdmin}}<a href="/admin/cupones" {{#if (eq current "cupones")}}aria-current="page"{{/if}}>Cupones</a>{{/if}}
   {{#if isAdmin}}<a href="/admin/usuarios" {{#if (eq current "usuarios")}}aria-current="page"{{/if}}>Usuarios</a>{{/if}}
 </nav>

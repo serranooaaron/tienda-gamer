@@ -10,6 +10,7 @@ import assistantRouter from "./routes/assistant.route.js";
 import settingsRouter from "./routes/settings.route.js";
 import productImagesRouter from "./routes/productImages.route.js";
 import usersRouter from "./routes/users.route.js";
+import couponsRouter from "./routes/coupons.route.js";
 import favoritesRouter from "./routes/favorites.route.js";
 import { engine } from "express-handlebars";
 import viewsRouter from "./routes/views.route.js";
@@ -63,6 +64,8 @@ app.use("/api/assistant", assistantRouter);
 // Ajustes de la tienda que cambia el administrador (por ahora, las cuotas sin interés).
 app.use("/api/settings", settingsRouter);
 app.use("/api/users", usersRouter);
+// Cupones de descuento: el administrador los crea; el comprador los prueba en el checkout.
+app.use("/api/coupons", couponsRouter);
 // Favoritos de cada persona y sus avisos por email.
 app.use("/api/favorites", favoritesRouter);
 app.use("/", viewsRouter);
