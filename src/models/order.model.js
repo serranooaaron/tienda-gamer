@@ -1,6 +1,9 @@
 import mongoose from "mongoose";
 import { METHOD_IDS, SHIPPING_STATUSES } from "../utils/shipping.js";
 
+export const ORDER_STATUSES = ["pendiente", "por-confirmar", "pagada", "cancelada"];
+export const PAYMENT_PROVIDERS = ["mercadopago", "transferencia"];
+
 // Cada línea guarda una copia del producto: si después cambia el precio o se borra del
 // catálogo, la compra se sigue viendo como se hizo.
 const orderItemSchema = new mongoose.Schema({
@@ -58,11 +61,15 @@ const orderSchema = new mongoose.Schema({
   subtotal: { type: Number, min: 0 },
   total: { type: Number, required: true, min: 0 },
   shipping: { type: shippingSchema, default: null },
-  // "pendiente" hasta que Mercado Pago confirma el pago. Las órdenes creadas antes de los
-  // pagos no tienen este campo: se muestran como compras de demostración.
-  status: { type: String, enum: ["pendiente", "pagada", "cancelada"], default: "pendiente" },
+  // "pendiente" hasta que Mercado Pago confirma el pago. Con transferencia, pasa a
+  // "por-confirmar" cuando el comprador manda el comprobante, y a "pagada" cuando ventas o el
+  // administrador ve la plata en la cuenta. Las órdenes creadas antes de los pagos no tienen
+  // este campo: se muestran como compras de demostración.
+  status: { type: String, enum: ORDER_STATUSES, default: "pendiente" },
   // Datos del pago tal como los informa la API de Mercado Pago (nunca los de la URL).
   payment: {
+    // Cómo paga: "mercadopago" o "transferencia". Las compras anteriores no lo tienen y son de Mercado Pago.
+    provider: { type: String, enum: PAYMENT_PROVIDERS, default: null },
     preferenceId: { type: String, default: null },
     id: { type: String, default: null },
     status: { type: String, default: null },
@@ -74,6 +81,34 @@ const orderSchema = new mongoose.Schema({
   // que la deshizo ("pago refunded", "pago cancelled"...).
   cancelReason: { type: String, default: null },
   cancelledAt: { type: Date, default: null },
+  // Transferencia: los datos de la cuenta que vio el comprador (copia, por si después cambian),
+  // el plazo para mandar el comprobante, lo que mandó y la revisión de la tienda.
+  transfer: {
+    type: new mongoose.Schema({
+      bank: {
+        holder: String, bankName: String, cbu: String, alias: String, cuit: String,
+      },
+      deadline: { type: Date, required: true },
+      operationNumber: { type: String, default: null, maxLength: 30 },
+      receipts: {
+        type: [new mongoose.Schema({
+          receipt: { type: mongoose.Schema.Types.ObjectId, ref: "Receipt", required: true },
+          contentType: { type: String, required: true },
+          size: { type: Number, required: true },
+          sha256: { type: String, required: true },
+          uploadedAt: { type: Date, required: true },
+        }, { _id: false })],
+        default: [],
+      },
+      submittedAt: { type: Date, default: null },
+      // Otras compras con el mismo número de operación o el mismo archivo: aviso para quien revisa.
+      duplicates: { type: [String], default: [] },
+      reviewedAt: { type: Date, default: null },
+      reviewedByEmail: { type: String, default: null },
+      rejectReason: { type: String, default: null, maxLength: 300 },
+    }, { _id: false }),
+    default: null,
+  },
   // Botón de arrepentimiento: número de trámite, cuándo se pidió y el motivo (opcional).
   withdrawal: {
     code: { type: String, default: null },
@@ -92,6 +127,10 @@ orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: 1 });
 // Panel de ventas sin filtro de estado: compras de un período, de la más nueva a la más vieja.
 orderSchema.index({ createdAt: -1 });
+// Un número de operación de transferencia se busca en otras compras al recibir el comprobante.
+orderSchema.index({ "transfer.operationNumber": 1 }, { partialFilterExpression: { "transfer.operationNumber": { $type: "string" } } });
+// Y el mismo archivo, por su huella, en los comprobantes de otras compras.
+orderSchema.index({ "transfer.receipts.sha256": 1 }, { partialFilterExpression: { "transfer.receipts.sha256": { $type: "string" } } });
 // Cola de despacho del panel: compras pagadas con el envío en un estado, las más viejas primero.
 orderSchema.index({ status: 1, "shipping.status": 1, createdAt: 1 });
 

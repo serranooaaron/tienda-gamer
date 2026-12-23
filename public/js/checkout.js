@@ -96,10 +96,16 @@ if (form) {
   });
   form.addEventListener("input", (event) => { if (event.target.name) clearError(event.target.name); });
 
+  // Forma de pago: Mercado Pago (de fábrica) o transferencia, si la tienda la ofrece.
+  const paymentMethod = () => form.querySelector('input[name="paymentMethod"]:checked')?.value ?? "mercadopago";
+  const buttonLabel = () => (paymentMethod() === "transferencia" ? "Reservar y ver los datos para transferir" : "Pagar con Mercado Pago");
   const resetButton = () => {
     confirmButton.disabled = false;
-    confirmButton.textContent = "Pagar con Mercado Pago";
+    confirmButton.textContent = buttonLabel();
   };
+  form.addEventListener("change", (event) => {
+    if (event.target.name === "paymentMethod" && confirmButton && !confirmButton.disabled) confirmButton.textContent = buttonLabel();
+  });
 
   // Revisar la compra → crea la orden (reserva el stock) → paga en Mercado Pago.
   form.addEventListener("submit", async (event) => {
@@ -112,19 +118,24 @@ if (form) {
     }
     const shipping = { method: selected().value };
     for (const field of form.elements) {
-      if (field.name && field.name !== "method" && !field.disabled && field.value.trim()) shipping[field.name] = field.value.trim();
+      if (field.name && !["method", "paymentMethod"].includes(field.name) && !field.disabled && field.value.trim()) shipping[field.name] = field.value.trim();
     }
 
     // Deshabilitado durante el pedido: un doble clic no manda dos compras.
     confirmButton.disabled = true;
-    confirmButton.textContent = "Preparando el pago…";
+    confirmButton.textContent = paymentMethod() === "transferencia" ? "Reservando…" : "Preparando el pago…";
     let order;
     try {
-      ({ payload: order } = await api("/api/orders", { method: "POST", body: { shipping } }));
+      ({ payload: order } = await api("/api/orders", { method: "POST", body: { shipping, paymentMethod: paymentMethod() } }));
     } catch (error) {
       if (error.field && errorFor(error.field)) showError(error.field, error.message);
       else toast(error.message, { type: "error" });
       resetButton();
+      return;
+    }
+    // Transferencia: la compra muestra la cuenta y el formulario del comprobante.
+    if (order.payment?.provider === "transferencia") {
+      window.location.assign(`/orders/${order._id}?nueva=1`);
       return;
     }
     try {
@@ -152,12 +163,12 @@ payButton?.addEventListener("click", async () => {
   }
 });
 
-// Número de seguimiento: copiarlo para pegarlo en el sitio del transportista.
+// Número de seguimiento, CBU, alias o monto: copiarlo para pegarlo en otro lado.
 document.querySelectorAll("[data-copy]").forEach((button) => {
   button.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(button.dataset.copy);
-      toast("Número de seguimiento copiado");
+      toast(`${button.dataset.copyLabel ?? "Número de seguimiento"} copiado`);
     } catch {
       toast("No se pudo copiar: selecciónalo y cópialo a mano", { type: "error" });
     }

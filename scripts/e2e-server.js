@@ -25,6 +25,9 @@ await mongoose.connect(mongod.getUri(), dbOptions());
 
 const { seedProducts, seedUser } = await import("../src/data/seeders.js");
 await seedProducts();
+// Transferencia activa con una cuenta de ejemplo (dígitos verificadores válidos, no es real).
+const { default: Setting } = await import("../src/models/setting.model.js");
+await Setting.create({ key: "banco", bank: { enabled: true, holder: "Tienda Gamer SRL", bankName: "Banco de Prueba", cbu: "2850590940090418135201", alias: "tienda.gamer.demo", cuit: "30500010912" } });
 // Administrador con la contraseña que generó playwright.config.js (nunca escrita en el código).
 if (process.env.E2E_ADMIN_PASSWORD) {
   await seedUser({ email: "admin@e2e.test", password: process.env.E2E_ADMIN_PASSWORD, role: "admin", first_name: "Admin", last_name: "E2E" });

@@ -12,7 +12,7 @@ import { sendWithdrawalEmail } from "../utils/orderEmails.js";
 export const WITHDRAWAL_WINDOW_DAYS = 30;
 export const WITHDRAWAL_REASON_MAX = 500;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const WITHDRAWABLE = ["pendiente", "pagada"];
+const WITHDRAWABLE = ["pendiente", "por-confirmar", "pagada"];
 
 export class WithdrawalError extends Error {
   constructor(status, message, extra = {}) {
@@ -84,9 +84,17 @@ export const requestWithdrawal = async ({ orderId, userId, reason, now = new Dat
     throw new WithdrawalError(409, `Pasaron más de ${WITHDRAWAL_WINDOW_DAYS} días desde la compra: el plazo de 10 días desde la entrega ya venció`);
   }
 
-  const cancelled = order.status === "pendiente" ? Boolean(await cancelOrder(order._id, ["pendiente"], "arrepentimiento")) : false;
+  // Sin pagar (o con el comprobante sin revisar) se cancela en el acto. Si ya mandó el
+  // comprobante, la tienda devuelve la transferencia si se acreditó. También cuenta un envío
+  // rechazado: la compra volvió a "pendiente", pero el comprador pudo haber transferido igual
+  // (por ejemplo, si el archivo no se leía).
+  const wasSubmitted = order.status === "por-confirmar"
+    || (order.payment?.provider === "transferencia" && Boolean(order.transfer?.receipts?.length || order.transfer?.operationNumber));
+  const cancelled = ["pendiente", "por-confirmar"].includes(order.status)
+    ? Boolean(await cancelOrder(order._id, ["pendiente", "por-confirmar"], "arrepentimiento"))
+    : false;
   try {
-    await sendWithdrawalEmail(order, { code, cancelled });
+    await sendWithdrawalEmail(order, { code, cancelled, wasSubmitted });
   } catch (error) {
     // El pedido ya quedó registrado y el número se muestra en pantalla: un email que falla no lo deshace.
     console.error("No se pudo enviar el email de arrepentimiento:", error.message);

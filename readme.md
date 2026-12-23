@@ -26,12 +26,19 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Registro e ingreso; el carrito queda guardado en la cuenta
 - Carrito con cambio de cantidades, quitar productos y vaciar, con totales al instante
 - Checkout con revisión de la compra, orden con número propio y descuento de stock
+- Pago con Mercado Pago o por transferencia bancaria: la tienda muestra la cuenta, el comprador manda el comprobante y/o el número de operación, y ventas confirma el pago antes de despachar
 - Página "Mis compras" con el historial y el detalle de cada orden
 
-**Para administradores** (`/admin`)
+**Roles**
+- **Comprador:** compra, ve sus compras y pide el arrepentimiento.
+- **Ventas y despacho:** ve todas las ventas y el detalle de cada compra, y despacha los envíos (`/admin/ventas`, `/admin/envios`). No toca productos, precios ni ajustes.
+- **Administrador general** (`/admin`): todo lo anterior, más el catálogo, las cuotas, las tarifas de envío y quién tiene el rol de ventas (`/admin/usuarios`, con historial de cambios). Se crea con `npm run seed`.
+
+**Para el administrador general** (`/admin`)
 - Resumen del catálogo (productos, unidades, sin stock, pausados)
 - Alta, edición, borrado y pausa de productos
-- Subida de imágenes de productos (PNG, JPG o WebP de hasta 2 MB)
+- Fotos de productos: elegirlas, arrastrarlas, pegarlas o traerlas de un link de otro sitio; el panel las achica a 1200 px en WebP y se guardan en la base (o se usa el link tal cual)
+- Datos de la cuenta para transferencias: se cambian con la contraseña y un link de confirmación por email, y cada cambio avisa a todos los administradores
 
 ## Seguridad
 
@@ -47,7 +54,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Límite de intentos: 5 logins fallidos por cuenta y conexión cada 15 minutos, y hasta 10 registros por conexión por hora
 - Operadores de MongoDB enviados por el cliente se toman como texto (`sanitizeFilter`)
 - Cabeceras de seguridad: política de contenido sin scripts en línea, protección contra clickjacking y HSTS en producción
-- Imágenes subidas: solo administradores, nombre generado por el servidor y contenido verificado
+- Fotos subidas: solo administradores, tipo y medidas comprobados con los bytes del archivo, y los links de otros sitios se traen solo desde direcciones públicas (sin acceso a la red interna)
 - Redirección tras el login solo a rutas internas
 
 ## Ejecución local
@@ -123,7 +130,6 @@ El repo trae un [`render.yaml`](render.yaml): en Render, **New > Blueprint** y e
 A tener en cuenta:
 - En el plan gratuito el servicio se duerme tras 15 minutos sin visitas: la primera carga tarda unos segundos.
 - Render no tiene IP fija en ese plan, así que Atlas queda abierto a `0.0.0.0/0`; lo compensa un usuario de mínimo privilegio con contraseña larga.
-- El disco de Render se borra en cada deploy: las imágenes subidas desde el panel no se conservan entre deploys.
 
 ## Vistas
 
@@ -135,9 +141,12 @@ A tener en cuenta:
 | `/cart` | Carrito del usuario (requiere sesión) |
 | `/checkout` | Revisión y confirmación de la compra (requiere sesión) |
 | `/orders` | Mis compras (requiere sesión) |
-| `/orders/:oid` | Detalle de una compra (dueño o administrador) |
+| `/orders/:oid` | Detalle de una compra (dueño, ventas o administrador) |
+| `/orders/:oid/comprobantes/:rid` | Comprobante de una transferencia (dueño, ventas o administrador) |
 | `/login`, `/register` | Ingreso y registro |
-| `/admin` | Panel de productos (solo administradores) |
+| `/admin` | Panel de productos (administrador general) |
+| `/admin/ventas`, `/admin/envios` | Ventas y despacho (ventas o administrador) |
+| `/admin/usuarios` | Usuarios y roles (administrador general) |
 
 ## API
 
@@ -147,11 +156,17 @@ A tener en cuenta:
 | `GET` | `/api/sessions/current` | Con sesión |
 | `GET` | `/api/products` · `/api/products/:pid` · `/api/products/:pid/stock` (solo el stock, sin caché) | Público |
 | `POST` `PUT` `DELETE` | `/api/products` | Administrador |
-| `POST` | `/api/products/images` (subir una imagen) | Administrador |
+| `POST` | `/api/products/images` (subir una foto ya achicada) · `/api/products/images/fetch` (traerla de un link) | Administrador |
+| `DELETE` | `/api/products/images/:iid` (borrar una foto sin uso) | Administrador |
 | `POST` | `/api/carts` (devuelve el carrito propio) | Con sesión |
 | `GET` `PUT` `DELETE` | `/api/carts/:cid` y `/api/carts/:cid/products/:pid` | Dueño del carrito |
 | `POST` `GET` | `/api/orders` (compra el carrito propio; lista las compras propias) | Con sesión |
-| `GET` | `/api/orders/:oid` | Dueño de la compra o administrador |
+| `GET` | `/api/orders/:oid` | Dueño de la compra, ventas o administrador |
+| `PATCH` | `/api/orders/:oid/shipping` (avanzar el envío) | Ventas o administrador |
+| `POST` | `/api/orders/:oid/transfer` (comprobante y/o número de operación, multipart) | Dueño de la compra |
+| `POST` | `/api/orders/:oid/transfer/confirm` · `/transfer/reject` | Ventas o administrador |
+| `GET` `POST` `PUT` | `/api/settings/bank` · `/bank/change` · `/bank/confirm` · `/bank/enabled` (datos para transferir) | Administrador general |
+| `PATCH` | `/api/users/:uid/role` (dar o quitar el rol de ventas) | Administrador general |
 | `GET` `PUT` | `/api/settings/payments` (cuotas sin interés) | Administrador |
 | `POST` | `/api/orders/:oid/arrepentimiento` (botón de arrepentimiento) | Dueño de la compra |
 | `GET` | `/api/health` | Público |

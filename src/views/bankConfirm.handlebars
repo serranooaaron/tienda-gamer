@@ -1,0 +1,48 @@
+<main class="container bank-confirm">
+  <header class="page-head">
+    <p class="eyebrow">Transferencia bancaria</p>
+    <h1>Confirmar los datos bancarios</h1>
+  </header>
+
+  {{#if data}}
+    <p class="notice" role="status">Revisá cada número contra el home banking. Desde que confirmes, los compradores van a transferir a esta cuenta y les avisamos a todos los administradores.</p>
+    <div class="bank-compare">
+      <section class="pay-settings" aria-labelledby="bank-new-title">
+        <h2 class="pay-settings__title" id="bank-new-title">Cuenta nueva</h2>
+        <dl class="bank-data">
+          <div><dt>Titular</dt><dd>{{data.holder}}</dd></div>
+          <div><dt>Banco o billetera</dt><dd>{{data.bankName}}</dd></div>
+          <div><dt>CBU / CVU</dt><dd class="bank-data__number">{{data.cbu}}</dd></div>
+          {{#if data.alias}}<div><dt>Alias</dt><dd class="bank-data__number">{{data.alias}}</dd></div>{{/if}}
+          <div><dt>CUIT</dt><dd class="bank-data__number">{{data.cuit}}</dd></div>
+        </dl>
+      </section>
+      <section class="pay-settings bank-compare__old" aria-labelledby="bank-old-title">
+        <h2 class="pay-settings__title" id="bank-old-title">Cuenta actual</h2>
+        {{#if current}}
+          <dl class="bank-data">
+            <div><dt>Titular</dt><dd>{{current.holder}}</dd></div>
+            <div><dt>Banco o billetera</dt><dd>{{current.bankName}}</dd></div>
+            <div><dt>CBU / CVU</dt><dd class="bank-data__number">{{current.cbu}}</dd></div>
+            {{#if current.alias}}<div><dt>Alias</dt><dd class="bank-data__number">{{current.alias}}</dd></div>{{/if}}
+            <div><dt>CUIT</dt><dd class="bank-data__number">{{current.cuit}}</dd></div>
+          </dl>
+        {{else}}
+          <p class="field__hint">Todavía no había una cuenta cargada.</p>
+        {{/if}}
+      </section>
+    </div>
+    <div class="bank-confirm__actions">
+      <button class="btn btn--primary" type="button" data-bank-confirm="{{token}}">Confirmar la cuenta nueva</button>
+      <a class="btn btn--ghost" href="/admin#transferencia">No es lo que pedí</a>
+    </div>
+  {{else}}
+    <div class="empty-state">
+      <h3>El link venció o ya se usó</h3>
+      <p>Los links para confirmar duran 30 minutos, sirven una vez y solo para quien pidió el cambio. Cargá los datos de nuevo desde el panel.</p>
+      <a class="btn" href="/admin#transferencia">Ir a la transferencia</a>
+    </div>
+  {{/if}}
+</main>
+
+<script src="/js/adminBank.js" type="module"></script>

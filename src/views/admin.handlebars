@@ -38,6 +38,87 @@
     <p class="field__hint">Activalas solo si también las configuraste como promoción en tu cuenta de Mercado Pago: la tienda las anuncia y limita la cantidad de cuotas, pero el interés lo define Mercado Pago.</p>
   </section>
 
+  {{!-- Transferencia bancaria: los datos que ven los compradores. Cambiarlos pide la contraseña
+       y se confirma con un link por email; cada cambio avisa a todos los administradores. --}}
+  <section class="pay-settings bank-settings" id="transferencia" aria-labelledby="bank-settings-title">
+    <div class="bank-settings__head">
+      <h2 class="pay-settings__title" id="bank-settings-title">Transferencia bancaria</h2>
+      <span class="badge {{#if bank.enabled}}badge--ok{{/if}}">{{#if bank.enabled}}Activa en el checkout{{else}}Apagada{{/if}}</span>
+    </div>
+
+    {{#if bank.account}}
+      <dl class="bank-data">
+        <div><dt>Titular</dt><dd>{{bank.account.holder}}</dd></div>
+        <div><dt>Banco o billetera</dt><dd>{{bank.account.bankName}}</dd></div>
+        <div><dt>CBU / CVU</dt><dd class="bank-data__number">{{bank.account.cbu}}</dd></div>
+        {{#if bank.account.alias}}<div><dt>Alias</dt><dd class="bank-data__number">{{bank.account.alias}}</dd></div>{{/if}}
+        <div><dt>CUIT</dt><dd class="bank-data__number">{{bank.account.cuit}}</dd></div>
+      </dl>
+      {{#if bank.changedAt}}<p class="field__hint">Último cambio: <time datetime="{{isoDate bank.changedAt}}">{{dateTime bank.changedAt}}</time>, por {{bank.changedByEmail}}.</p>{{/if}}
+      <form class="pay-settings__form" data-bank-enabled novalidate>
+        <label class="check">
+          <input type="checkbox" name="enabled" {{#if bank.enabled}}checked{{/if}} />
+          Ofrecer transferencia en el checkout
+        </label>
+        <button class="btn" type="submit">Guardar</button>
+      </form>
+    {{else}}
+      <p class="field__hint">Todavía no hay una cuenta cargada: el checkout ofrece solo Mercado Pago.</p>
+    {{/if}}
+
+    <details class="bank-change" {{#unless bank.account}}open{{/unless}}>
+      <summary class="btn btn--sm">{{#if bank.account}}Cambiar los datos de la cuenta{{else}}Cargar los datos de la cuenta{{/if}}</summary>
+      <form class="bank-change__form" data-bank-change novalidate>
+        <p class="field__hint">Copiá cada dato del home banking. El CBU y el CUIT se comprueban con sus dígitos verificadores. El cambio se aplica recién cuando toques el link que te mandamos por email.</p>
+        <div class="bank-change__grid">
+          <div class="field">
+            <label for="bank-holder">Titular de la cuenta</label>
+            <input class="input" id="bank-holder" name="holder" type="text" maxlength="80" required autocomplete="off" aria-describedby="err-holder" />
+            <p class="field__error" id="err-holder" data-error-for="holder" hidden></p>
+          </div>
+          <div class="field">
+            <label for="bank-name">Banco o billetera</label>
+            <input class="input" id="bank-name" name="bankName" type="text" maxlength="60" required autocomplete="off" aria-describedby="err-bankName" />
+            <p class="field__error" id="err-bankName" data-error-for="bankName" hidden></p>
+          </div>
+          <div class="field">
+            <label for="bank-cbu">CBU o CVU (22 números)</label>
+            <input class="input" id="bank-cbu" name="cbu" type="text" inputmode="numeric" maxlength="26" required autocomplete="off" aria-describedby="err-cbu" />
+            <p class="field__error" id="err-cbu" data-error-for="cbu" hidden></p>
+          </div>
+          <div class="field">
+            <label for="bank-alias">Alias (opcional)</label>
+            <input class="input" id="bank-alias" name="alias" type="text" maxlength="20" autocomplete="off" autocapitalize="none" aria-describedby="err-alias" />
+            <p class="field__error" id="err-alias" data-error-for="alias" hidden></p>
+          </div>
+          <div class="field">
+            <label for="bank-cuit">CUIT del titular</label>
+            <input class="input" id="bank-cuit" name="cuit" type="text" inputmode="numeric" maxlength="13" required autocomplete="off" placeholder="20-12345678-9" aria-describedby="err-cuit" />
+            <p class="field__error" id="err-cuit" data-error-for="cuit" hidden></p>
+          </div>
+          <div class="field">
+            <label for="bank-password">Tu contraseña</label>
+            <input class="input" id="bank-password" name="password" type="password" required autocomplete="current-password" aria-describedby="err-password" />
+            <p class="field__error" id="err-password" data-error-for="password" hidden></p>
+          </div>
+        </div>
+        <div><button class="btn btn--primary" type="submit">Mandarme el link para confirmar</button></div>
+      </form>
+    </details>
+
+    {{#if bankHistory.length}}
+      <details class="bank-history">
+        <summary>Últimos movimientos</summary>
+        <ul>
+          {{#each bankHistory}}
+            <li><time datetime="{{isoDate createdAt}}">{{dateTime createdAt}}</time> · {{actorEmail}} ·
+              {{#if (eq action "banco.pedido")}}pidió cambiar a {{after}}{{else if (eq action "banco.cambiado")}}confirmó {{after}}{{#if before}} (antes {{before}}){{/if}}{{else if (eq action "banco.aviso-fallido")}}<strong>{{after}}</strong>{{else}}transferencia {{after}}{{/if}}</li>
+          {{/each}}
+        </ul>
+      </details>
+    {{/if}}
+  </section>
+
   <section class="most-viewed" aria-labelledby="most-viewed-title">
     <h2 class="sr-only" id="most-viewed-title">Lo más visto</h2>
     <div class="most-viewed__card">
@@ -176,13 +257,37 @@
         <div class="thumb-picker">
           <img id="f-thumbnail-preview" alt="" />
           <select id="f-thumbnail" name="thumbnail">
-            {{#each images}}<option value="{{this}}">{{this}}</option>{{/each}}
+            {{#each imageGroups}}
+              <optgroup label="{{label}}">
+                {{#each images}}<option value="{{url}}" {{#if id}}data-image-id="{{id}}"{{/if}}>{{label}}</option>{{/each}}
+              </optgroup>
+            {{/each}}
           </select>
         </div>
-        <div class="thumb-upload">
-          <input class="sr-only" id="f-image-file" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="f-image-hint" data-image-upload />
-          <label class="btn btn--ghost btn--sm" for="f-image-file" data-image-upload-label>Subir imagen nueva</label>
-          <span class="field__hint" id="f-image-hint" data-image-upload-status>PNG, JPG o WebP de hasta 2 MB.</span>
+        <button class="btn btn--sm btn--danger thumb-delete" type="button" data-image-delete hidden>Borrar esta imagen subida</button>
+
+        {{!-- Foto nueva: elegirla, arrastrarla, pegarla o traerla de un link. El navegador la achica
+             antes de subirla; el servidor vuelve a comprobar formato y tamaño. --}}
+        <div class="thumb-drop" data-image-drop>
+          <p class="thumb-drop__rules" id="f-image-hint">
+            <strong>Formato pedido:</strong> JPG, PNG o WebP, con el lado más corto de al menos 400 px. Mejor con fondo blanco o liso y el producto centrado.
+            La achicamos a 1200 px y la guardamos en WebP.
+          </p>
+          <div class="thumb-upload">
+            <input class="sr-only" id="f-image-file" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="f-image-hint" data-image-upload />
+            <label class="btn btn--ghost btn--sm" for="f-image-file" data-image-upload-label>Elegir de la compu</label>
+            <span class="field__hint">o arrastrala acá, o pegala con Ctrl+V</span>
+          </div>
+          <div class="thumb-link">
+            <label for="f-image-url">O pegá el link de una imagen de otro sitio</label>
+            <input class="input" id="f-image-url" type="url" inputmode="url" autocomplete="off" placeholder="https://…/foto.jpg" aria-describedby="f-image-url-hint" />
+            <div class="thumb-link__actions">
+              <button class="btn btn--sm btn--primary" type="button" data-image-fetch>Traer y guardar</button>
+              <button class="btn btn--sm btn--ghost" type="button" data-image-link>Usar el link sin copiar</button>
+            </div>
+            <p class="field__hint" id="f-image-url-hint">"Traer y guardar" hace una copia en la tienda y no depende del otro sitio. "Usar el link" la muestra desde allá: si la borran o la cambian, el producto se queda sin foto. Usá imágenes que tengas permiso de usar.</p>
+          </div>
+          <p class="thumb-status" data-image-upload-status role="status" aria-live="polite"></p>
         </div>
       </div>
       <section class="spec-form field--wide" aria-labelledby="spec-form-title">
@@ -259,4 +364,5 @@
 </dialog>
 
 <script src="/js/admin.js" type="module"></script>
+<script src="/js/adminBank.js" type="module"></script>
 <script src="/js/catalogImport.js" type="module"></script>

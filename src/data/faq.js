@@ -79,7 +79,7 @@ export const buildFaq = () => [
         id: "estado-del-pago",
         q: "¿Cómo sé si mi pago se acreditó?",
         a: [
-          "En Mis compras cada compra muestra su estado: pendiente de pago, pago en proceso, pagada o cancelada. Mercado Pago nos avisa el resultado aunque cierres la página después de pagar.",
+          "En Mis compras cada compra muestra su estado: pendiente de pago, pago en proceso, esperando confirmación (si pagaste por transferencia y mandaste el comprobante), pagada o cancelada. Mercado Pago nos avisa el resultado aunque cierres la página después de pagar; una transferencia la confirmamos cuando vemos la plata en la cuenta.",
         ],
         keywords: "acreditado confirmado estado mis compras",
       },

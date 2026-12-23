@@ -4,6 +4,9 @@
 # Imágenes de productos subidas desde el panel
 /public/image/uploads/
 
+# Vista previa de los emails (npm run emails:preview)
+/.emails/
+
 # Added by ggshield
 .cache_ggshield
 

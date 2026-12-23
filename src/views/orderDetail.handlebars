@@ -13,7 +13,11 @@
   {{/if}}
 
   {{#if justPlaced}}
-    <p class="notice notice--ok" role="status">✓ Reservamos tus productos con el número <strong>{{order.code}}</strong>. No pudimos abrir Mercado Pago: puedes pagar desde acá.</p>
+    {{#if transfer}}
+      <p class="notice notice--ok" role="status">✓ Tu compra quedó registrada con el número <strong>{{order.code}}</strong>. {{paymentState.message}} También te mandamos los datos por email.</p>
+    {{else}}
+      <p class="notice notice--ok" role="status">✓ Reservamos tus productos con el número <strong>{{order.code}}</strong>. No pudimos abrir Mercado Pago: puedes pagar desde acá.</p>
+    {{/if}}
   {{else if justReturned}}
     <p class="notice {{#if (eq order.status "pagada")}}notice--ok{{/if}}" role="status">
       {{paymentState.message}}
@@ -25,6 +29,97 @@
 
   <div class="cart">
     <div class="checkout-main">
+      {{#if transfer}}
+        <section class="transfer" aria-labelledby="transfer-title">
+          <h2 id="transfer-title">Pago por transferencia</h2>
+
+          {{#if transfer.showBank}}
+            <p class="transfer__lead">Transferí <strong>{{exactMoney order.total}}</strong> exactos a esta cuenta:</p>
+            <dl class="bank-data bank-data--copy">
+              <div><dt>Titular</dt><dd>{{transfer.bank.holder}}</dd></div>
+              <div><dt>Banco o billetera</dt><dd>{{transfer.bank.bankName}}</dd></div>
+              <div><dt>CBU / CVU</dt><dd><span class="bank-data__number">{{transfer.bank.cbu}}</span> <button class="btn btn--sm" type="button" data-copy="{{transfer.bank.cbu}}" data-copy-label="CBU">Copiar</button></dd></div>
+              {{#if transfer.bank.alias}}<div><dt>Alias</dt><dd><span class="bank-data__number">{{transfer.bank.alias}}</span> <button class="btn btn--sm" type="button" data-copy="{{transfer.bank.alias}}" data-copy-label="Alias">Copiar</button></dd></div>{{/if}}
+              <div><dt>CUIT</dt><dd class="bank-data__number">{{transfer.bank.cuit}}</dd></div>
+              <div><dt>Monto</dt><dd><span class="bank-data__number">{{exactMoney order.total}}</span> <button class="btn btn--sm" type="button" data-copy="{{order.total}}" data-copy-label="Monto">Copiar</button></dd></div>
+            </dl>
+          {{/if}}
+
+          {{#if transfer.showReviewBank}}
+            <div class="transfer__review-bank">
+              <h3>Cuenta que vio el comprador</h3>
+              <p class="field__hint">Son los datos que se le mostraron al comprar: buscá la acreditación en esta cuenta, aunque los datos de la tienda hayan cambiado después.</p>
+              <dl class="bank-data">
+                <div><dt>Titular</dt><dd>{{transfer.bank.holder}}</dd></div>
+                <div><dt>Banco o billetera</dt><dd>{{transfer.bank.bankName}}</dd></div>
+                <div><dt>CBU / CVU</dt><dd class="bank-data__number">{{transfer.bank.cbu}}</dd></div>
+                {{#if transfer.bank.alias}}<div><dt>Alias</dt><dd class="bank-data__number">{{transfer.bank.alias}}</dd></div>{{/if}}
+                <div><dt>CUIT</dt><dd class="bank-data__number">{{transfer.bank.cuit}}</dd></div>
+              </dl>
+            </div>
+          {{/if}}
+
+          {{#if transfer.canSubmit}}
+            <form class="transfer__form" data-transfer-form data-order="{{order._id}}" novalidate>
+              <h3>Mandanos el comprobante</h3>
+              {{#if transfer.canUpload}}
+                <p class="field__hint">Subí la captura o el PDF del comprobante, escribí el número de operación, o las dos cosas. Sin esto no podemos confirmar el pago ni preparar la compra.</p>
+                <div class="field">
+                  <label for="transfer-files">Comprobante (JPG, PNG, WebP o PDF, hasta 2 MB cada uno)</label>
+                  <input class="input" id="transfer-files" name="receipts" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" {{#if (gt transfer.maxFiles 1)}}multiple{{/if}} data-max-files="{{transfer.maxFiles}}" aria-describedby="err-receipts" />
+                  <p class="field__error" id="err-receipts" data-error-for="receipts" hidden></p>
+                </div>
+              {{else}}
+                <p class="field__hint" data-receipts-full>Ya mandaste {{transfer.maxReceipts}} archivos, el máximo por compra. Escribí el número de operación de la transferencia, o escribinos si necesitás mandar otro archivo.</p>
+                <p class="field__error" id="err-receipts" data-error-for="receipts" hidden></p>
+              {{/if}}
+              <div class="field">
+                <label for="transfer-operation">Número de operación</label>
+                <input class="input" id="transfer-operation" name="operationNumber" type="text" inputmode="text" autocomplete="off" maxlength="30" aria-describedby="hint-operation err-operationNumber" />
+                <small class="field__hint" id="hint-operation">Figura en el comprobante como "N.º de operación", "ID" o "código de transacción".</small>
+                <p class="field__error" id="err-operationNumber" data-error-for="operationNumber" hidden></p>
+              </div>
+              <button class="btn btn--primary" type="submit">Mandar el comprobante</button>
+            </form>
+          {{/if}}
+
+          {{#if (or transfer.receipts.length transfer.operationNumber)}}
+            <div class="transfer__sent">
+              <h3>Lo que mandaste</h3>
+              <ul class="transfer__files">
+                {{#if transfer.operationNumber}}<li>N.º de operación: <strong class="bank-data__number">{{transfer.operationNumber}}</strong></li>{{/if}}
+                {{#each transfer.receipts}}
+                  <li><a href="{{url}}" {{#if isPdf}}download{{else}}target="_blank" rel="noopener"{{/if}}>{{label}}</a> <small>· <time datetime="{{isoDate uploadedAt}}">{{dateTime uploadedAt}}</time></small></li>
+                {{/each}}
+              </ul>
+            </div>
+          {{/if}}
+
+          {{#if transfer.duplicates.length}}
+            <p class="notice notice--warn" role="alert">Ojo: el mismo número de operación o el mismo archivo aparece en {{#each transfer.duplicates}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}. Revisá que no sea un comprobante reusado.</p>
+          {{/if}}
+
+          {{#if transfer.canReview}}
+            <div class="transfer__review" aria-label="Revisión del pago">
+              <p class="field__hint">Confirmá solo cuando veas <strong>{{exactMoney order.total}}</strong> acreditados en la cuenta, no por el comprobante.</p>
+              <div class="transfer__review-actions">
+                <button class="btn btn--primary" type="button" data-transfer-confirm="{{order._id}}" data-total="{{exactMoney order.total}}" data-submitted="{{isoDate transfer.submittedAt}}">Confirmar el pago</button>
+              </div>
+              <form class="transfer__reject" data-transfer-reject="{{order._id}}" data-submitted="{{isoDate transfer.submittedAt}}" novalidate>
+                <div class="field">
+                  <label for="reject-reason">Si no alcanza, contale al comprador qué falta</label>
+                  <textarea class="input" id="reject-reason" name="reason" rows="2" minlength="5" maxlength="300" required placeholder="Ej.: el monto no coincide, el comprobante no se lee" aria-describedby="err-reason"></textarea>
+                  <p class="field__error" id="err-reason" data-error-for="reason" hidden></p>
+                </div>
+                <button class="btn btn--danger" type="submit">Rechazar el comprobante</button>
+              </form>
+            </div>
+          {{else if transfer.reviewedByEmail}}
+            <p class="field__hint">Revisado por {{transfer.reviewedByEmail}}{{#if transfer.reviewedAt}} el <time datetime="{{isoDate transfer.reviewedAt}}">{{dateTime transfer.reviewedAt}}</time>{{/if}}</p>
+          {{/if}}
+        </section>
+      {{/if}}
+
       {{#if shipping}}
         <section class="ship-track" aria-labelledby="ship-track-title">
           <div class="ship-track__head">
@@ -115,7 +210,8 @@
         {{else}}
           <div><dt>Envío</dt><dd>A coordinar</dd></div>
         {{/if}}
-        {{#if order.payment.id}}<div><dt>Pago</dt><dd>N.º {{order.payment.id}}</dd></div>{{/if}}
+        {{#if transfer}}<div><dt>Forma de pago</dt><dd>Transferencia</dd></div>{{/if}}
+        {{#if order.payment.id}}<div><dt>N.º de operación</dt><dd>{{order.payment.id}}</dd></div>{{/if}}
         <div class="cart__total"><dt>Total</dt><dd>{{money order.total}}</dd></div>
       </dl>
       {{#if canPay}}
@@ -123,9 +219,10 @@
       {{/if}}
       <a class="btn btn--block" href="/orders">Mis compras</a>
       <a class="btn btn--ghost btn--block" href="/products">Seguir comprando</a>
-      <p class="demo-note">Pago de prueba con Mercado Pago: no se cobra dinero real y los envíos no se despachan de verdad.</p>
+      <p class="demo-note">{{#if transfer}}Tienda de demostración: no transfieras dinero real{{else}}Pago de prueba con Mercado Pago: no se cobra dinero real{{/if}} y los envíos no se despachan de verdad.</p>
     </aside>
   </div>
 </main>
 
 <script src="/js/checkout.js" type="module"></script>
+{{#if transfer}}<script src="/js/transfer.js" type="module"></script>{{/if}}

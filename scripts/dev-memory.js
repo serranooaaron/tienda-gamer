@@ -12,6 +12,7 @@ const randomPassword = () => crypto.randomBytes(9).toString("base64url");
 
 const DEV_ACCOUNTS = [
   { email: "admin@tienda.test", password: randomPassword(), role: "admin", first_name: "Admin", last_name: "Demo" },
+  { email: "ventas@tienda.test", password: randomPassword(), role: "ventas", first_name: "Ventas", last_name: "Demo" },
   { email: "cliente@tienda.test", password: randomPassword(), role: "user", first_name: "Cliente", last_name: "Demo" }
 ];
 
@@ -25,11 +26,15 @@ process.env.BREVO_API_KEY = "";
 
 await mongoose.connect(process.env.URI_MONGODB, dbOptions());
 await seedProducts();
+// Transferencia activa con una cuenta de ejemplo (dígitos verificadores válidos, no es real),
+// para probar el checkout y el panel sin pasar por el email de confirmación.
+const { default: Setting } = await import("../src/models/setting.model.js");
+await Setting.create({ key: "banco", bank: { enabled: true, holder: "Tienda Gamer SRL", bankName: "Banco de Prueba", cbu: "2850590940090418135201", alias: "tienda.gamer.demo", cuit: "30500010912" } });
 for (const account of DEV_ACCOUNTS) await seedUser(account);
 await mongoose.disconnect();
 
 console.log("🧪 MongoDB en memoria listo. Cuentas de prueba:");
-for (const { email, password, role } of DEV_ACCOUNTS) console.log(`   ${role.padEnd(5)}  ${email} / ${password}`);
+for (const { email, password, role } of DEV_ACCOUNTS) console.log(`   ${role.padEnd(6)}  ${email} / ${password}`);
 
 await import("../src/server.js");
 

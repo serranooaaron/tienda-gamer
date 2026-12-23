@@ -14,7 +14,7 @@
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f5f1f4" media="(prefers-color-scheme: light)" data-theme-color="light" />
+    <meta name="theme-color" content="#f3f2f8" media="(prefers-color-scheme: light)" data-theme-color="light" />
     <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)" data-theme-color="dark" />
     <script src="/js/theme.js"></script>
     <link rel="stylesheet" href="/css/styles.css" />
@@ -43,8 +43,8 @@
           <a href="/" {{#if (eq currentPath "/")}}aria-current="page"{{/if}}>Inicio</a>
           <a href="/products" {{#if (startsWith currentPath "/products")}}aria-current="page"{{/if}}>Productos</a>
           <a href="/ayuda" {{#if (eq currentPath "/ayuda")}}aria-current="page"{{/if}}>Ayuda</a>
-          {{#if isAdmin}}
-            <a href="/admin" {{#if (eq currentPath "/admin")}}aria-current="page"{{/if}}>Administrar</a>
+          {{#if isStaff}}
+            <a href="{{panelHome}}" {{#if (startsWith currentPath "/admin")}}aria-current="page"{{/if}}>{{#if isAdmin}}Administrar{{else}}Panel de ventas{{/if}}</a>
           {{/if}}
         </nav>
 
@@ -65,7 +65,7 @@
                 <a href="/perfil">Mi perfil</a>
                 <a href="/cart">Mi carrito</a>
                 <a href="/orders">Mis compras</a>
-                {{#if isAdmin}}<a href="/admin">Panel de administración</a>{{/if}}
+                {{#if isStaff}}<a href="{{panelHome}}">{{#if isAdmin}}Panel de administración{{else}}Panel de ventas{{/if}}</a>{{/if}}
                 <button type="button" data-logout>Cerrar sesión</button>
               </div>
             </details>

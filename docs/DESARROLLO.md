@@ -9,19 +9,28 @@ Para instalar y ejecutar el proyecto, ver el [README](../readme.md).
 src/
   app.js                    Arma Express: cabeceras, rutas y vistas (sin abrir el puerto, para los tests)
   server.js                 Conecta la base, abre el puerto y apaga de forma ordenada
-  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado)
+  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios, foto de producto, comprobante, cambio bancario pendiente, aviso bancario pendiente)
   routes/                   API (/api/...) y vistas renderizadas en el servidor
   middlewares/              Sesión (rol, nombre y email leídos de la base), permisos y cabeceras de seguridad
+  utils/roles.js            Roles (comprador, ventas y despacho, administrador general) y qué ve cada uno
+  services/users.service.js   Usuarios y roles: dar o quitar el rol de ventas, con registro de cambios
+  services/bank.service.js    Datos bancarios: cambio con contraseña y confirmación por email, aviso y registro
+  services/transfer.service.js  Pago por transferencia: comprobante, confirmación, rechazo y cola del panel
   services/orders.service.js  Checkout: convierte el carrito en una orden, con su envío
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
-  utils/                    Validación de entradas, límite de intentos, subida de imágenes
+  utils/emailLayout.js      Formato de todos los emails: HTML para clientes de correo y texto plano con los mismos datos
+  utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento
+  utils/money.js            Montos exactos con centavos para lo que se transfiere y se busca en la cuenta
+  utils/                    Validación de entradas, límite de intentos, formato de imágenes y descarga segura de links
+  services/productImages.service.js  Fotos de productos guardadas en la base: guardar, listar, servir y borrar
   data/                     Catálogo de ejemplo y funciones de seed
   views/                    Plantillas Handlebars
 public/
   js/                       JavaScript del navegador y módulos compartidos con el servidor
   css/styles.css            Estilos con tokens de color en :root
+scripts/preview-emails.js   Escribe todos los emails con datos de ejemplo en .emails/ para verlos sin mandarlos
 test/                       Tests de integración con Mocha, Chai y Supertest sobre MongoDB en memoria
 e2e/                        Tests de punta a punta con Playwright (scripts/e2e-server.js)
 scripts/mongo-memoria.js    MongoDB en memoria para dev:memory, tests y e2e, y limpieza de bases abandonadas
@@ -65,6 +74,318 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 ### Tests
 
 `test/mongoMemoria.test.js` arma carpetas falsas en un directorio temporal propio: borra la de un PID que ya terminó y respeta la del proceso actual, borra las viejas sin PID y deja la que recién arranca, no toca carpetas con otro nombre y no falla si la carpeta no existe. Además se probó a mano matando con `taskkill /F` un proceso con su base levantada: la carpeta quedó y la limpieza siguiente la borró.
+
+---
+
+## Ajustes del pago por transferencia: plazo vencido, centavos y comprobantes (17/12/2026)
+
+Los nueve puntos de prioridad media que dejó la misma revisión del PR #36.
+
+### Qué cambió
+
+- **Plazo vencido:** entre el vencimiento y el barrido de 10 minutos la compra sigue "pendiente", pero la página ya no muestra los datos para transferir ni el formulario. Dice "Plazo vencido" y que la compra se va a cancelar.
+- **Centavos:** el monto a transferir se muestra con centavos cuando los tiene (`exactMoney`, en `src/utils/money.js`): en la página, en los emails de la transferencia, en la confirmación y en la cola de ventas.
+- **Tope de comprobantes:** con 6 archivos el formulario sigue disponible para mandar solo el número de operación; desaparece únicamente la carga de archivos.
+- **Cuenta de la compra en la revisión:** ventas y el administrador ven la cuenta guardada en la compra mientras revisan, aunque los datos de la tienda hayan cambiado después. El texto no invita a transferir.
+- **Comprobantes reusados:** `findDuplicates` busca el número de operación y las huellas de todos los archivos en las otras compras (no en los archivos guardados, que se borran a los 90 días). Se calcula al recibir el comprobante y otra vez al mirar la compra y la cola, así se detectan también dos envíos que llegaron a la vez y los archivos de un envío rechazado.
+- **Número de un envío rechazado:** cada envío guarda su número de operación, o ninguno. Un número rechazado ya no llega al pago confirmado ni al email. El formulario tampoco lo trae escrito: si estuviera precargado, quien sube solo otro archivo lo mandaría de nuevo sin darse cuenta. Lo que ya se mandó se sigue viendo en "Lo que mandaste".
+- **Después de confirmar o rechazar:** el registro, el plazo de borrado de los comprobantes y el email corren por separado. Si uno falla, los demás siguen y la revisión queda hecha. El registro se reintenta una vez y `closeForgottenReceipts` (cada 10 minutos, junto al vencimiento) pone el plazo que haya faltado.
+- **Página de arrepentimiento:** distingue "Comprobante en revisión" y explica el reintegro según la forma de pago.
+- **Arrepentimiento después de un rechazo:** si la compra ya tuvo un comprobante o un número, el email promete devolver la transferencia si se acreditó, aunque la compra haya vuelto a "pendiente".
+
+### Tests
+
+En `test/transfer.test.js`, bloque "plazo vencido, centavos y comprobantes": un test por cada punto, y uno más para el rechazo cuyo registro falla.
+
+---
+
+## Arreglos de la revisión del pago por transferencia (16/12/2026)
+
+La revisión automática del PR #36 llegó después de unirlo. Estos son los cinco puntos graves que marcó y cómo se cerraron.
+
+### Qué cambió
+
+- **Carga de comprobantes:** antes de recibir los archivos se comprueba que la compra sea del comprador, se pague por transferencia, espere el comprobante y no esté vencida. Además, cada cuenta puede tener una sola carga en curso y el servidor acepta hasta 8 a la vez (`limitReceiptUploads`). Pasado el tope responde 429 (misma cuenta) o 503 (servidor lleno).
+- **Caché de la cuenta bancaria:** `clearBankCache()` sube una generación. Una lectura que empezó antes de un cambio devuelve su resultado, pero no lo guarda en la caché, así la cuenta vieja no vuelve durante 30 segundos.
+- **Avisos del cambio bancario:** cada aviso se guarda en `BankNotice` antes de mandarlo. Si Brevo falla, se reintenta a los 5, 15, 30 y 60 minutos (`retryBankNotices`, cada 5 minutos desde `server.js`). Si sigue fallando, queda `banco.aviso-fallido` en el registro de cambios del panel. La respuesta de la confirmación dice cuántos avisos quedaron pendientes.
+- **Revisión con una pestaña vieja:** la pantalla de revisión manda `submittedAt`, la fecha del envío que muestra. Confirmar y rechazar la exigen en la actualización atómica: si el comprador mandó otro comprobante desde entonces, responde 409 y pide recargar.
+- **Arrepentimiento y confirmación a la vez:** confirmar el pago exige `withdrawal.code: null` en la misma actualización, como ya hacía el avance del envío. Si el comprador pidió el arrepentimiento, no se confirma.
+
+### Tests
+
+En `test/transfer.test.js`: lectura de la caché durante un cambio, aviso fallido que se reintenta y sale, aviso que agota los reintentos y queda en el panel, compra inexistente que responde antes de mirar los archivos, tope de cargas por cuenta y total, pestaña vieja que no confirma ni rechaza, y confirmación bloqueada por el arrepentimiento.
+
+---
+
+## Pago por transferencia bancaria (14/12/2026)
+
+### Qué cambió
+
+- **Checkout:** si el administrador la activó, aparece "¿Cómo querés pagar?" con Mercado Pago y **transferencia bancaria**. Con transferencia, el botón pasa a "Reservar y ver los datos para transferir" y la compra se crea sin ir a Mercado Pago.
+- **Compra:** muestra la cuenta (titular, banco, CBU/CVU, alias, CUIT y monto, con botones para copiar) y un formulario para mandar **el comprobante y/o el número de operación**: al menos uno es obligatorio. Los productos quedan reservados 48 horas.
+- **Estados:** "Esperando tu transferencia" → (comprobante) "Esperando confirmación" → (ventas o el administrador ve la plata) "Pagada" y el envío pasa a "Preparando". Si el comprobante no alcanza, vuelve a "Falta un dato" con el motivo y 24 horas más.
+- **Panel de ventas:** arriba, la cola "Transferencias por confirmar" con monto, número de operación y aviso si el comprobante parece reusado. En el detalle, ventas o el administrador abre los comprobantes y confirma o rechaza con un motivo que le llega al comprador.
+- **Panel del administrador → Transferencia bancaria:** los datos de la cuenta, el interruptor para ofrecer o no la transferencia, el formulario para cambiarlos y los últimos movimientos.
+- **Emails nuevos:** datos para transferir, comprobante recibido, aviso a la tienda de un comprobante para revisar, comprobante rechazado, confirmar el cambio de datos bancarios y aviso de que cambiaron. El de compra confirmada dice "Confirmamos tu transferencia" y el número de operación.
+- **Mercado Pago:** el número de operación es el id del pago que informa su API; se muestra con ese nombre en la compra, el panel y los emails.
+
+### Cómo funciona
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Validación de la cuenta | `src/utils/bankAccount.js` | CBU/CVU (22 dígitos, dos dígitos verificadores), CUIT (módulo 11), alias, texto del titular y del banco |
+| Datos bancarios | `src/services/bank.service.js`, `src/models/bankChange.model.js` | Pedido del cambio con contraseña, link de confirmación, aplicar, avisar y registrar |
+| Comprobantes | `src/models/receipt.model.js`, `src/utils/receiptUpload.js` | Archivos en MongoDB, tipo confirmado por los primeros bytes, borrado a los 90 días |
+| Transferencia | `src/services/transfer.service.js` | Crear con la copia de la cuenta, mandar el comprobante, confirmar, rechazar, cola del panel y ver un comprobante |
+| Orden | `src/models/order.model.js` | Estado `por-confirmar`, `payment.provider` y el subdocumento `transfer` |
+| Emails | `src/utils/transferEmails.js`, `src/utils/bankEmails.js` | Con el formato de la tienda (`renderEmail`) |
+| Rutas | `POST /api/orders/:oid/transfer`, `.../transfer/confirm`, `.../transfer/reject`; `GET /api/settings/bank`, `POST /api/settings/bank/change`, `POST /api/settings/bank/confirm`, `PUT /api/settings/bank/enabled`; `GET /orders/:oid/comprobantes/:rid`, `GET /admin/datos-bancarios/confirmar` | |
+
+**Cambiar los datos bancarios** (solo el administrador general):
+1. Carga los datos y su contraseña. El servidor valida CBU y CUIT con sus dígitos verificadores, comprueba la contraseña (5 intentos cada 15 minutos, como el ingreso) y guarda el pedido con el hash de un token que vence a los 30 minutos.
+2. Le llega un email con los datos y un link. Abrir el link muestra la cuenta nueva junto a la actual y un botón; **abrirlo no cambia nada**.
+3. El botón confirma con un `findOneAndDelete` del pedido atado a quien lo hizo: el link sirve una vez y no lo puede usar otro administrador. Se aplica, se registra y se manda un aviso a todos los administradores con el CBU viejo y el nuevo enmascarados, quién y desde qué IP.
+4. Activar la transferencia es aparte y también queda registrado. Apagarla no pide nada.
+
+**Pagar con transferencia:**
+1. `createOrderFromCart` lee `paymentMethod`. Con transferencia (y la tienda ofreciéndola) guarda una **copia de la cuenta** en la orden y un plazo de 48 horas.
+2. `submitTransfer` recibe hasta 3 archivos de 2 MB (JPG, PNG, WebP o PDF) en memoria y/o el número de operación. Guarda cada archivo con su SHA-256, busca el mismo número o el mismo archivo en otras compras, y pasa la orden a `por-confirmar` con un `findOneAndUpdate` condicionado a `pendiente`. Si otro envío ganó, borra los archivos que acaba de guardar.
+3. `confirmTransfer` (ventas o administrador) pasa de `por-confirmar` a `pagada` de forma condicional, arranca el envío, registra quién confirmó y manda el email de compra confirmada. Los comprobantes quedan con `deleteAfter` a 90 días y un índice TTL los borra.
+4. `rejectTransfer` vuelve a `pendiente` con el motivo y 24 horas de plazo.
+5. `expireStaleOrders` cancela las transferencias sin comprobante pasado su plazo; las de Mercado Pago siguen con sus 2 horas. Las que esperan confirmación no vencen.
+
+### Por qué
+
+- **Datos bancarios en el panel y no en variables de entorno:** el encargado los cambia sin depender del desarrollador ni reiniciar la tienda, y queda un registro propio (el plan gratuito de Render no guarda historial de variables). El riesgo es que una sesión robada cambie el CBU para desviar pagos; por eso el cambio pide la contraseña **y** la casilla de email, avisa a todos los administradores y cada compra guarda la cuenta que vio el comprador.
+- **Dígitos verificadores:** un CBU mal copiado manda la plata a otra cuenta o la hace rebotar. El mismo cálculo que hace el home banking ataja el error antes de mostrarlo a los compradores.
+- **Comprobantes en MongoDB:** el disco de Render se borra en cada deploy, y un servicio de archivos (Cloudinary, S3) sumaba otra cuenta y más claves. Con 2 MB por archivo y borrado a los 90 días entra en los 512 MB del plan gratuito de Atlas. Si el volumen crece, el paso siguiente es moverlos a almacenamiento de objetos.
+- **Tipo por los primeros bytes:** el navegador declara el tipo que quiera. Un "PNG" que no empieza con la firma de PNG se rechaza; SVG no se acepta porque puede llevar scripts.
+- **Ver un comprobante:** ruta con sesión (dueño, ventas o administrador), `Cache-Control: private, no-store`, `nosniff` y una política de contenido `sandbox` sin nada permitido. Los PDF se descargan en vez de abrirse, porque el visor de PDF del navegador no funciona con esa política.
+- **Confirmar por la plata y no por el comprobante:** un comprobante se puede editar. La pantalla y el email a la tienda lo dicen, y el aviso de número o archivo repetido ayuda a detectar uno reusado.
+- **Estado propio `por-confirmar`:** así la compra no vence mientras espera a la tienda, no entra en la cola de despacho (que solo lista pagadas) y se distingue en el panel de ventas y en "Mis compras".
+- **Arrepentimiento:** con el comprobante sin revisar la compra se cancela y el email aclara que, si la transferencia se acreditó, se devuelve a la cuenta de origen. Con la compra pagada, el reintegro es por transferencia.
+
+### Tests
+
+`test/transfer.test.js` (25 tests):
+- CBU, CVU y CUIT válidos e inválidos;
+- el cambio de datos se aplica recién con el link, avisa a todos los administradores, queda registrado y el link sirve una vez;
+- contraseña incorrecta (y bloqueo a los 5 intentos), CBU o CUIT mal copiados, campos extra y operadores no guardan nada;
+- ventas y compradores reciben 403; el link no sirve a otro administrador ni vencido; tres confirmaciones a la vez aplican una;
+- no se activa sin cuenta; activar y apagar queda registrado;
+- el checkout no ofrece la transferencia apagada, guarda la copia de la cuenta (aunque después cambie), reserva 48 horas y manda los datos por email; Mercado Pago no puede pagar esa compra;
+- el comprobante pasa a "esperando confirmación", avisa a ventas y al administrador y ya no vence; alcanza con el número o con un PDF;
+- envíos vacíos, archivos falsos, SVG, de más de 2 MB, más de 3 archivos y números inválidos se rechazan sin guardar nada; compras ajenas, de Mercado Pago o ya enviadas también;
+- dos envíos a la vez dejan una transición y ningún archivo suelto; el número o archivo repetido se marca y solo lo ve la tienda;
+- confirmar deja la compra pagada, arranca el envío, registra y avisa; el comprador no puede confirmar; dos confirmaciones a la vez aplican una;
+- rechazar exige motivo, lo escapa en el email, da 24 horas y permite reenviar;
+- el comprobante lo ven solo el dueño y la tienda, con las cabeceras de aislamiento; los PDF se descargan; borrado responde 410;
+- vencimiento a las 48 horas sin tocar la regla de 2 horas; arrepentimiento con el comprobante enviado; compras viejas sin forma de pago siguen como antes.
+
+`e2e/transfer.spec.js` (escritorio y celular): registro, checkout con transferencia, cuenta en pantalla y por email, error junto al campo sin comprobante, subida del comprobante, el administrador lo ve en la cola y confirma, y el comprador recibe la confirmación con el número de operación.
+
+---
+
+## Tema claro en la familia del índigo (15/12/2026)
+
+### Qué cambió
+
+- El tema claro tenía la franja de arriba y el pie en índigo, pero el resto seguía en ciruela (un tono vino): los rótulos de las categorías, las etiquetas de la vitrina del inicio, el texto de los botones verdes, los títulos y el texto general, y un tinte rosado en fondos, tarjetas y bordes. Ahora todo va en la familia del índigo `#140d4f`.
+- Los botones principales siguen verdes, con el texto en índigo en lugar de ciruela, en claro y en oscuro.
+- También cambian el fondo del encabezado, la etiqueta "sin stock", la sombra y el fondo detrás de los diálogos, el color de la barra del navegador en celular (`theme-color`), el favicon y los emails (franja, botón y textos).
+- El tema oscuro (grafito) no tenía ciruela: solo cambia el texto de los botones verdes.
+
+### Cómo funciona
+
+| Token (claro) | Antes | Ahora |
+|---|---|---|
+| `--bg` / `--bg-2` | `#f5f1f4` / `#ece8f4` | `#f3f2f8` / `#eae8f4` |
+| `--surface` / `--surface-2` | `#fcfafb` / `#ede6ec` | `#fbfbfe` / `#ecebf5` |
+| `--border` / `--border-hover` / `--border-strong` | `#ddd2db` / `#bfafbc` / `#85738a` | `#d9d7e8` / `#b9b5d3` / `#75719a` |
+| `--text` / `--text-soft` / `--muted` | `#1c0b19` / `#3f2d3c` / `#5e4b5b` | `#140d4f` / `#353160` / `#56527a` |
+| `--on-accent`, `--caption-bg` | `var(--ciruela)` | `var(--indigo)` |
+
+El token `--ciruela` se quitó de `public/css/styles.css`; la paleta de los emails (`src/utils/emailLayout.js`) usa los mismos valores.
+
+### Por qué
+
+- **Una sola familia de color:** el índigo ya era el color de la franja y el pie. Con el ciruela en el resto, la página tenía dos oscuros distintos peleando, y los neutros rosados se veían sucios junto al azul.
+- **Verde con índigo y no todo índigo:** el verde es lo más reconocible de la tienda y marca la acción principal. Con texto índigo se lee igual de bien que con ciruela (9,4:1 sobre verde, 12:1 sobre menta) y queda en la misma familia que el pie.
+- **Contraste medido** sobre fondo, campos, tarjeta y superficie 2: texto 14,5:1 o más, secundario 6:1 o más, precios y links 4,9:1 o más, bordes de campos 3,8:1 o más.
+
+### Tests
+
+`test/theme.test.js` mide cada par de colores contra los valores reales del CSS en los dos temas. Ahora también comprueba que no quede ningún ciruela en la hoja de estilos y que los botones verdes y los rótulos de categoría usen el índigo.
+
+Revisado en el navegador: inicio, categorías, catálogo, detalle de producto y checkout, en 1280 y 375 px, en claro y en oscuro.
+
+---
+
+## Fotos de productos en la base, achicadas en el navegador (15/12/2026)
+
+### Qué cambió
+
+- Las fotos que sube el administrador ya no van al disco (`public/image/uploads/`), que Render borra en cada deploy o reinicio: se guardan en MongoDB y se sirven en `/image/subidas/<id>.webp`.
+- El formulario del producto pide el formato a la vista: JPG, PNG o WebP, con el lado más corto de al menos 400 px. El navegador la achica a 1200 px como máximo y la convierte a WebP (o JPG si no sabe hacer WebP) antes de subirla: una foto de celular de varios MB queda en unos 100 a 200 KB.
+- Una foto nueva se puede **elegir** de la compu, **arrastrar** al recuadro, **pegar** con Ctrl+V (por ejemplo, copiada de otro sitio o una captura) o **traer de un link**:
+  - "Traer y guardar": el servidor la descarga, el navegador la achica y queda una copia en la tienda;
+  - "Usar el link sin copiar": la dirección `https` queda tal cual como foto del producto.
+- Al elegir una foto subida aparece "Borrar esta imagen subida", que no deja borrarla si la usa un producto o una compra.
+- El selector muestra las fotos subidas (fecha, medidas, peso y si vinieron de un link) y todas las de fábrica, incluidas las del catálogo de ejemplo (`/image/productos/`).
+- **Corregido:** al editar un producto con una foto que no estaba en la lista (las del catálogo de ejemplo, o un link), el selector quedaba vacío. Ahora la foto actual aparece elegida.
+
+### Cómo funciona
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Reglas | `public/js/imageRules.js` | Formatos, lado mínimo, 1200 px, calidad y tope de 1 MB, iguales para el panel y el servidor |
+| Achicar | `public/js/imageResize.js` | `createImageBitmap` + canvas → WebP (o JPG con fondo blanco), una segunda pasada si quedó pesada |
+| Panel | `public/js/admin.js`, `src/views/admin.handlebars` | Elegir, arrastrar, pegar, link, borrar y la foto actual en el selector |
+| Formato y medidas | `src/utils/imageInfo.js` | Lee tipo, ancho y alto del encabezado de PNG, JPEG y WebP, sin librerías |
+| Guardar y servir | `src/models/productImage.model.js`, `src/services/productImages.service.js`, `src/routes/productImages.route.js` | Archivo, medidas, huella SHA-256 y origen; listado del panel; borrado protegido |
+| Traer de un link | `src/utils/remoteImage.js`, `POST /api/products/images/fetch` | Descarga con los controles de abajo y se la devuelve al panel |
+
+1. El panel lee la foto con `createImageBitmap`, comprueba el formato y el lado mínimo, la dibuja en un canvas a 1200 px y la exporta en WebP con calidad 0,85.
+2. `POST /api/products/images` la recibe en memoria (hasta 1 MB), vuelve a leer tipo y medidas desde los bytes (no el tipo que declara el navegador) y la guarda. Si la misma foto ya estaba (misma huella), devuelve esa en lugar de guardar otra copia; un índice único resuelve dos subidas iguales a la vez.
+3. `GET /image/subidas/<id>.<ext>` responde con `Cache-Control: public, max-age=31536000, immutable` y un `ETag` con la huella: cada foto tiene su propio id y nunca cambia, así que el navegador la pide una sola vez. Va antes de leer la sesión, porque una imagen no la necesita.
+4. "Traer y guardar" llama a `POST /api/products/images/fetch`, que descarga la imagen y se la devuelve al panel; el panel la achica y la sube como cualquier otra, con el link anotado como origen. Traerla no guarda nada por sí sola.
+
+### Por qué
+
+- **En la base y no en un servicio de archivos:** no suma cuentas, claves ni dependencias, y alcanza para el tamaño de la tienda. Achicadas, las fotos pesan unos 100 KB: entran miles en los 512 MB de Atlas gratis. Si algún día el catálogo crece mucho, cambiar a Cloudinary o R2 toca el servicio de imágenes y la ruta que las sirve, no el panel ni los productos.
+- **Las de fábrica siguen en el repo:** no se pierden en los deploys (están en git), el seed y los tests las necesitan como archivos, y servirlas desde la carpeta no le suma consultas ni transferencia a Atlas.
+- **Achicar en el navegador:** el servidor no necesita una librería de imágenes (las buenas, como sharp, traen binarios nativos), y la foto viaja ya liviana. El servidor igual comprueba tipo, medidas y peso, porque al endpoint se lo puede llamar sin el panel.
+- **Traer de un link desde el servidor:** el navegador no puede leer los píxeles de una imagen de otro sitio (CORS). Que el servidor pida una dirección escrita por alguien abre la puerta a usarlo para llegar a la red interna (SSRF). Por eso `remoteImage.js`:
+  - acepta solo `https` en el puerto 443, sin usuario ni contraseña en el link;
+  - resuelve cada nombre y rechaza si alguna dirección es privada, local, reservada o de metadatos de la nube (`169.254.169.254`); la conexión usa esa misma resolución (`lookup` propio), así no hay una segunda consulta que se pueda cambiar en el medio;
+  - sigue hasta 3 redirecciones revisando cada una;
+  - corta a los 10 segundos y a los 15 MB, y exige que sea una imagen PNG, JPEG o WebP de verdad.
+- **"Usar el link sin copiar" sigue existiendo:** ya se podía, y sirve para fotos del fabricante que se actualizan. El panel avisa que si el otro sitio la borra, el producto se queda sin foto.
+- **Borrado protegido:** las compras guardan la foto que tenía el producto al comprarse. Borrar una foto en uso rompería "Mis compras".
+
+### Tests
+
+`test/uploads.test.js` (15 tests, reemplaza a los de la carpeta):
+- lectura de tipo y medidas de PNG, JPG y WebP; SVG y GIF no pasan;
+- subir guarda en la base, sirve con caché inmutable y responde 304 con el ETag;
+- JPG y PNG también; la misma foto dos veces (o tres a la vez) queda una sola;
+- el link de origen se anota y uno interno se rechaza;
+- fotos chicas, sin achicar, falsas, SVG o de más de 1 MB se rechazan sin guardar nada; solo el administrador sube, trae o borra;
+- un producto con la foto subida la muestra; una dirección inventada da 404;
+- el selector del panel ofrece las subidas y las de fábrica, y pide el formato;
+- borrar protege las fotos de productos y de compras;
+- traer de un link sigue redirecciones y no guarda nada; rechaza páginas, fotos chicas, redirecciones a direcciones internas, bucles y links `http`, a IP privadas, `localhost`, con usuario o con otro puerto;
+- `isPublicAddress` y la resolución bloquean las direcciones internas; las fotos de fábrica se siguen sirviendo.
+
+`e2e/productImages.spec.js` (escritorio y celular): el administrador abre un producto nuevo, una foto de 300 × 200 se rechaza con el motivo, una de 2400 × 1800 queda en 1200 × 900, elegida en el selector y servida con caché inmutable.
+
+Revisado a mano en el navegador: una imagen de 11,3 MB quedó en 408 KB; una pegada con Ctrl+V, una arrastrada y una traída de un link real (219 KB en PNG → 71 KB en WebP, con la transparencia) se subieron y quedaron elegidas.
+
+---
+
+## Tres roles: comprador, ventas y despacho, administrador general (14/12/2026)
+
+### Qué cambió
+
+- Hay un rol nuevo, **ventas y despacho**, entre el comprador y el administrador:
+  - ve **Ventas** y **Envíos** en el panel, el detalle de cualquier compra y despacha (número de seguimiento, lista para retirar, entregada);
+  - no ve **Productos** ni **Usuarios**, ni las tarifas de envío, y la API le responde 403 si intenta cambiar productos, ajustes o roles.
+- El **administrador general** (el `admin` de siempre) tiene una pantalla nueva, **Usuarios y roles** (`/admin/usuarios`):
+  - qué puede hacer cada rol, en tres tarjetas;
+  - el equipo de la tienda y una búsqueda por el principio del email;
+  - un botón para dar o quitar el rol de ventas, con confirmación;
+  - los últimos 20 cambios de rol: cuándo, a quién, de qué a qué y quién lo hizo.
+- En el encabezado, ventas ve "Panel de ventas" y el administrador "Administrar".
+- `npm run dev:memory` crea también `ventas@tienda.test`.
+
+### Cómo funciona
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Roles | `src/utils/roles.js` | `ROLES`, nombres para mostrar, `isStaff`, roles que se asignan desde el panel y la primera página del panel de cada uno |
+| Permisos | `requireRole(...roles)`, `requireAdmin`, `requireStaff` en `src/middlewares/auth.middleware.js` | `requireStaff` deja pasar a ventas y al administrador; las vistas reciben `isAdmin`, `isStaff` y `panelHome` |
+| Cambio de rol | `changeRole` en `src/services/users.service.js`, `PATCH /api/users/:uid/role` | Valida, cambia y registra |
+| Registro de cambios | `src/models/auditLog.model.js` | Quién, qué, sobre quién, antes, después, IP y fecha |
+| Pantalla | `src/views/adminUsers.handlebars`, `partials/userRoleTable.handlebars`, `public/js/adminUsers.js` | Equipo, búsqueda, botones e historial |
+
+1. El valor de `role` sigue siendo `"user"` o `"admin"` para las cuentas que ya existían, y se suma `"ventas"`. No hay migración: las cuentas de Atlas quedan como estaban.
+2. `changeRole` acepta solo `"user"` o `"ventas"`, rechaza la propia cuenta y las de administradores, y cambia el rol con un `findOneAndUpdate` condicionado al rol que leyó. Si dos pedidos llegan a la vez, el segundo no encuentra el rol viejo y no escribe un segundo registro.
+3. El rol se lee de la base en cada pedido (`attachUser`), así que dar o quitar el rol aplica en el siguiente clic de esa persona, sin que tenga que volver a iniciar sesión.
+4. Ventas no se cuenta como visita en las estadísticas de productos, igual que el administrador.
+
+### Por qué
+
+- **Valores de siempre para los roles viejos:** cambiar `"admin"` por otro nombre obligaba a migrar las cuentas de Atlas y abría una ventana en la que un deploy a medias dejaba sin panel al administrador.
+- **El administrador general no se crea desde el panel:** una sesión robada de un administrador no puede crear otro administrador para quedarse, ni sacar al dueño. Se crea con `npm run seed` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`), que exige acceso a la base.
+- **Ventas no ve las tarifas ni el catálogo:** despachar no necesita cambiar precios, y un error en una tarifa o en un precio se cobra en todas las compras siguientes.
+- **Registro aparte y sin rutas para editarlo:** un cambio de permisos tiene que poder reconstruirse después. El email del que hizo el cambio se copia para que el registro siga teniendo sentido aunque esa cuenta se borre.
+- **Búsqueda por el principio del email:** usa el índice único de `email` en vez de recorrer todas las cuentas; el texto se escapa, así una búsqueda como `(a+)+$` no cuelga la base. Se suma un índice en `role` para listar el equipo.
+- **En celular** las tablas de usuarios pasan a tarjetas (nombre, rol y botón uno debajo del otro) y la barra del panel ajusta el relleno para que las cuatro secciones entren en 320 px.
+
+### Tests
+
+`test/roles.test.js` (13 tests):
+- ventas ve ventas, envíos y el detalle de cualquier compra, y despacha;
+- ventas recibe 403 en el catálogo, los ajustes, los roles y la pantalla de usuarios, sin cambiar nada;
+- el panel de envíos no le muestra las tarifas ni las secciones del administrador;
+- el encabezado lleva a ventas a su panel; el comprador no ve ninguno, ni compras ajenas, ni puede despachar;
+- dar el rol aplica sin volver a iniciar sesión, queda registrado y se puede quitar; repetir un rol no registra nada;
+- no se crea ni se quita un administrador general desde el panel, ni se cambia el rol propio;
+- roles inválidos, operadores de Mongo, arrays, textos de 10.000 caracteres, ids rotos y campos extra (`email`, `sessionVersion`) no cambian nada;
+- tres cambios a la vez dejan un solo registro;
+- la pantalla escapa los nombres y las búsquedas con caracteres de regex no rompen;
+- una cuenta vieja sin el campo `role` sigue entrando como comprador.
+
+`e2e/roles.spec.js` (escritorio y celular): el administrador busca una cuenta nueva, le da el rol con la confirmación y lo ve en el historial; esa persona entra al panel de ventas desde el menú de la cuenta, ve Ventas y Envíos sin las tarifas, y `/admin` le responde 403.
+
+---
+
+## Emails con el formato de la tienda (14/12/2026)
+
+### Qué cambió
+
+- Los seis emails de la tienda salen con la identidad visual del sitio: confirmar el email, crear una contraseña nueva, compra confirmada, compra despachada, lista para retirar y arrepentimiento.
+- Cada uno tiene la franja ciruela con el nombre en menta, una etiqueta de estado con color ("Pago aprobado", "En camino", "Falta un paso"), un título grande, el detalle de la compra cuando corresponde, una caja con el dato que hay que guardar (número de operación, de seguimiento, de trámite, dirección del local) y un botón verde para ir a la compra.
+- El número de pago de Mercado Pago ahora se llama "N.º de operación", como en el comprobante de Mercado Pago.
+- `npm run emails:preview` escribe todos los emails con datos de ejemplo en `.emails/` (fuera del repo) para revisarlos en el navegador sin mandar nada.
+
+### Cómo funciona
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| `renderEmail` | `src/utils/emailLayout.js` | Recibe los datos del email (etiqueta, título, saludo, párrafos, detalle, total, caja destacada, botón, aclaración) y devuelve `{ html, text }` |
+| Armados por email | `orderPaidEmail`, `shippingEmail`, `withdrawalEmail` en `src/utils/orderEmails.js`; `verificationEmail` y `resetEmail` | Asunto y contenido de cada email, sin tocar la base |
+| Envíos | `sendOrderPaidEmail`, `sendShippingEmail`, `sendWithdrawalEmail`, `sendVerificationEmail`, `sendResetEmail` | Buscan a quien recibe y llaman a `mailer.send`, igual que antes |
+| Vista previa | `scripts/preview-emails.js` | Llama a los armados con una compra de ejemplo y escribe `.html` y `.txt` |
+
+1. Cada email describe su contenido como datos; `renderEmail` arma con ellos el HTML y el texto plano. Las dos versiones salen del mismo objeto, así no pueden decir cosas distintas.
+2. El HTML es una tabla de 600 px con los estilos en línea. En pantallas de menos de 620 px ocupa todo el ancho con menos margen.
+3. Los colores son los tokens de `public/css/styles.css`: ciruela, verde, menta y los neutros del tema claro; los del tema oscuro (grafito) van en un `@media (prefers-color-scheme: dark)`.
+4. Los envíos no cambiaron: siguen saliendo una sola vez en la misma transición que antes (pago aprobado, envío que avanza, pedido de arrepentimiento).
+
+### Por qué
+
+- **Tablas y estilos en línea:** Gmail y Outlook descartan buena parte del CSS de un `<style>`, y Outlook de escritorio no entiende flexbox ni grid. Lo que está en línea se ve igual en todos.
+- **Sin imágenes:** el nombre de la tienda es texto. Muchos clientes bloquean las imágenes hasta que la persona las habilita, y Gmail no muestra SVG.
+- **Modo oscuro:** Apple Mail, Mail de iOS y Outlook aplican el `@media`; Outlook.com usa los selectores `[data-ogsc]`. Gmail no lee esas reglas e invierte los colores por su cuenta: por eso la franja de arriba ya es oscura y el botón es verde con texto ciruela, que se lee bien invertido o no.
+- **Botón "a prueba de balas":** una celda con fondo verde y un link con relleno, en lugar de un `<button>` o un link con `display:block`, que Outlook de escritorio dibuja como texto suelto.
+- **Contraste medido:** texto del botón y de las etiquetas 10,1:1; texto secundario 7,7:1 en claro y 6,8:1 en oscuro; total 5,9:1 y 11,8:1. Las etiquetas de estado llevan además un ícono, así el color no es la única señal.
+- **Sin MJML ni plantillas nuevas:** el formato es una sola función de unas 190 líneas. Una dependencia para compilar emails no se justifica con seis emails.
+- **Escapado:** todo texto pasa por `escapeHtml` en el HTML (títulos de productos, nombres, direcciones, links). El texto plano no se escapa porque no se interpreta.
+- **Armado separado del envío:** se puede probar y previsualizar cada email sin base ni Brevo.
+
+### Tests
+
+`test/emailLayout.test.js` (8 tests):
+- los seis emails salen en HTML con el formato, preparados para el modo oscuro, y con texto plano;
+- ninguno carga imágenes, hojas de estilo ni scripts de afuera;
+- el texto plano trae el detalle, el total, el número de operación y el link;
+- el dato clave de cada aviso va destacado (seguimiento, dirección del local, trámite, link de confirmación);
+- un título, nombre o link con `<script>` sale escapado en el HTML;
+- sin `APP_URL` el email sale sin botón; una compra vieja sin envío ni número de operación no lo rompe;
+- el texto plano no deja líneas vacías de más.
+
+Los tests de cada email (`orderEmail`, `shipping`, `emailVerification`, `passwordReset`) siguen pasando sin cambios, salvo el texto "N.º de operación".
 
 ---
 

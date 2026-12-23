@@ -1,5 +1,6 @@
 import { CATEGORIES, subcategoryLabel } from "../../public/js/catalogSchema.js";
 import { priceDrop } from "./priceHistory.js";
+import { exactMoney } from "./money.js";
 // Helpers disponibles en todas las vistas de Handlebars.
 const moneyFormatter = new Intl.NumberFormat("es-AR", {
   style: "currency",
@@ -31,6 +32,8 @@ export default {
   lte: (a, b) => Number(a) <= Number(b),
   startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
   money: (value) => moneyFormatter.format(Number(value) || 0),
+  // Lo que se transfiere y se busca en la cuenta: con centavos si los tiene.
+  exactMoney: (value) => exactMoney(value),
   multiply: (a, b) => Number(a) * Number(b),
   // Posición para leer ("1 de 5"): el índice de Handlebars empieza en 0.
   inc: (value) => Number(value) + 1,

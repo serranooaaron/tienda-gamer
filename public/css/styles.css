@@ -1,52 +1,53 @@
 /* ===================== Tokens ===================== */
 :root {
   color-scheme: light;
-  /* Claro: blanco roto con un toque ciruela (sin blanco puro en grandes superficies), texto ciruela
-     y verdes oscurecidos para que los precios y links se lean (los verdes de la paleta no llegan). */
-  --bg: #f5f1f4;
-  --bg-2: #ece8f4;
-  --surface: #fcfafb;
-  --surface-2: #ede6ec;
-  --border: #ddd2db;
-  --border-hover: #bfafbc;
-  --border-strong: #85738a;
-  --text: #1c0b19;
-  --text-soft: #3f2d3c;
-  --muted: #5e4b5b;
+  /* Claro: blanco roto con un toque índigo, el mismo azul de la franja de arriba y el pie (sin
+     blanco puro en grandes superficies), texto índigo y verdes oscurecidos para que los precios y
+     links se lean (los verdes de la paleta no llegan). Contraste medido sobre bg, bg-2, surface y
+     surface-2: texto 14,5:1 o más, secundario 6:1 o más, bordes de campos 3,8:1 o más. */
+  --bg: #f3f2f8;
+  --bg-2: #eae8f4;
+  --surface: #fbfbfe;
+  --surface-2: #ecebf5;
+  --border: #d9d7e8;
+  --border-hover: #b9b5d3;
+  --border-strong: #75719a;
+  --text: #140d4f;
+  --text-soft: #353160;
+  --muted: #56527a;
   --accent: #1f6f63;
   --accent-2: #11703f;
   --focus: #140d4f;
   --ok-text: #146c3a;
   --warn: #8a5a00;
   --danger: #b42318;
-  --flag-out-bg: #4a3a48;
-  --flag-out-text: #fcfafb;
-  --header-bg: rgb(245 241 244 / 0.88);
-  --showcase-tag-bg: rgb(28 11 25 / 0.88);
-  --backdrop: rgb(28 11 25 / 0.45);
-  --shadow-color: 28 11 25;
+  --flag-out-bg: #3a3566;
+  --flag-out-text: #fbfbfe;
+  --header-bg: rgb(243 242 248 / 0.88);
+  --showcase-tag-bg: rgb(20 13 79 / 0.88);
+  --backdrop: rgb(20 13 79 / 0.45);
+  --shadow-color: 20 13 79;
   --glow-1: rgb(78 166 153 / 0.14);
   --glow-2: rgb(20 13 79 / 0.08);
-  /* Paleta de la tienda: https://coolors.co/1c0b19-140d4f-4ea699-2dd881-6fedb7 */
-  --ciruela: #1c0b19;
+  /* Paleta de la tienda: índigo, teal, verde y menta. */
   --indigo: #140d4f;
   --teal: #4ea699;
   --verde: #2dd881;
   --menta: #6fedb7;
-  /* Rellenos de los botones principales y marcas: verde a menta con texto ciruela, en los dos temas. */
+  /* Rellenos de los botones principales y marcas: verde a menta con texto índigo (9,4:1), en los dos temas. */
   --accent-strong: var(--verde);
   --accent-strong-2: var(--menta);
-  --on-accent: var(--ciruela);
+  --on-accent: var(--indigo);
   /* Banda índigo: beneficios, etiqueta del destacado. Texto claro en los dos temas. */
   --band: var(--indigo);
   /* Franja del rótulo de cada categoría, sobre la foto. */
-  --caption-bg: var(--ciruela);
-  --band-text: #f4eef3;
+  --caption-bg: var(--indigo);
+  --band-text: #f4f3fb;
   --band-muted: #c9c0e6;
   --warn-fill: #f5b83d;
   /* Fondo de las fotos de producto: centro blanco como las fotos, borde suave. */
   --photo-1: #ffffff;
-  --photo-2: #e7e2ea;
+  --photo-2: #e6e5ef;
   /* Derivados: se recalculan con el tema activo. */
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --ok-soft: color-mix(in srgb, var(--ok-text) 10%, transparent);
@@ -90,12 +91,12 @@
     --shadow-color: 0 0 0;
     --glow-1: rgb(78 166 153 / 0.12);
     --glow-2: rgb(32 37 44 / 0.6);
-    --on-accent: #0f1216;
+    --on-accent: var(--indigo);
     --band: #0a0c0f;
     --band-text: #eef1f4;
     --band-muted: #a3adb9;
     --caption-bg: #0a0c0f;
-    /* Fondo de las fotos: blanco a gris neutro, sin el tinte ciruela del claro. */
+    /* Fondo de las fotos: blanco a gris neutro, sin el tinte índigo del claro. */
     --photo-2: #e4e7eb;
   }
 }
@@ -131,12 +132,12 @@
   --shadow-color: 0 0 0;
   --glow-1: rgb(78 166 153 / 0.12);
   --glow-2: rgb(32 37 44 / 0.6);
-  --on-accent: #0f1216;
+  --on-accent: var(--indigo);
   --band: #0a0c0f;
   --band-text: #eef1f4;
   --band-muted: #a3adb9;
   --caption-bg: #0a0c0f;
-  /* Fondo de las fotos: blanco a gris neutro, sin el tinte ciruela del claro. */
+  /* Fondo de las fotos: blanco a gris neutro, sin el tinte índigo del claro. */
   --photo-2: #e4e7eb;
 }
 
@@ -1069,6 +1070,7 @@ h1, h2 { text-wrap: balance; }
 .admin-nav a:hover { color: var(--text); }
 .admin-nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent-2); }
 .admin-nav + .page-head { padding-top: 24px; }
+@media (max-width: 420px) { .admin-nav { gap: 0; } .admin-nav a { padding: 8px 8px; font-size: 0.88rem; } }
 /* Ventas: filtros, lo más vendido y la tabla de compras */
 .sales-filters { align-items: flex-end; margin-bottom: 16px; }
 .sales-filters .field { flex: 1 1 170px; min-width: 0; }
@@ -1161,6 +1163,22 @@ h1, h2 { text-wrap: balance; }
 .thumb-upload .btn:active { transform: translateY(1px); }
 .thumb-upload input:focus-visible + .btn { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 .thumb-upload .btn.is-busy { opacity: 0.5; cursor: progress; pointer-events: none; }
+.thumb-picker select { min-width: 0; }
+.thumb-delete { align-self: flex-start; margin-top: 8px; }
+/* Recuadro para una foto nueva: elegir, arrastrar, pegar o traer de un link. */
+.thumb-drop { display: grid; gap: 12px; margin-top: 12px; padding: 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); transition: border-color .15s, background-color .15s; min-width: 0; }
+.thumb-drop.is-over { border-color: var(--accent-2); background: var(--accent-soft); }
+.thumb-drop.is-busy { cursor: progress; }
+.thumb-drop__rules { margin: 0; font-size: 0.88rem; color: var(--text-soft); overflow-wrap: anywhere; }
+.thumb-drop .thumb-upload { margin-top: 0; }
+.thumb-link { display: grid; gap: 6px; min-width: 0; }
+.thumb-link label { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+.thumb-link__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.thumb-link__actions .btn { min-height: 40px; }
+.thumb-link .field__hint { margin: 0; overflow-wrap: anywhere; }
+.thumb-status { margin: 0; font-size: 0.88rem; color: var(--ok-text); overflow-wrap: anywhere; }
+.thumb-status:empty { display: none; }
+.thumb-status.is-error { color: var(--danger); }
 
 /* ===================== Responsive base ===================== */
 /* ===================== Compras ===================== */
@@ -1558,6 +1576,61 @@ h1, h2 { text-wrap: balance; }
 .ship-admin__form .field { flex: 1 1 200px; }
 
 .ship-queue { margin-top: 24px; }
+
+/* ===================== Transferencia bancaria ===================== */
+.bank-settings__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.bank-data { display: grid; gap: 6px 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin: 0; }
+.bank-data > div { display: grid; gap: 2px; min-width: 0; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.bank-data dt { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.bank-data dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; overflow-wrap: anywhere; }
+.bank-data__number { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.02rem; font-weight: 700; letter-spacing: 0.02em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.bank-data--copy dd .btn { min-height: 32px; }
+.bank-change > summary { list-style: none; width: fit-content; cursor: pointer; }
+.bank-change > summary::-webkit-details-marker { display: none; }
+.bank-change__form { display: grid; gap: 14px; margin-top: 14px; }
+.bank-change__grid { display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.bank-history summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.bank-history ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.88rem; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.bank-confirm { max-width: 860px; }
+.bank-compare { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin: 16px 0; }
+.bank-compare__old { opacity: 0.85; }
+.bank-confirm__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.transfer { display: grid; gap: 14px; margin-bottom: 20px; padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--warn-fill); }
+.transfer h3 { font-size: 1rem; margin: 0; }
+.transfer__lead { margin: 0; }
+.transfer__form, .transfer__reject { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.transfer__form .btn, .transfer__reject .btn { justify-self: start; }
+.transfer__files { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.transfer__files a { color: var(--accent-2); font-weight: 600; text-decoration: underline; }
+.transfer__review { display: grid; gap: 12px; padding: 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.transfer__review .field__hint { margin: 0; }
+.notice--warn { border-color: color-mix(in srgb, var(--warn) 40%, transparent); background: var(--warn-soft); color: var(--text); }
+.pay-choice__title { margin-top: 20px; }
+
+.transfer-queue { margin-bottom: 24px; }
+.transfer-queue__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.transfer-queue__item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--warn-fill); }
+.transfer-queue__who { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.transfer-queue__amount { font-variant-numeric: tabular-nums; }
+.transfer-queue__item small { flex-basis: 100%; color: var(--muted); overflow-wrap: anywhere; }
+.transfer-queue__item .btn { margin-left: auto; }
+
+/* ===================== Usuarios y roles ===================== */
+.roles-guide__list { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.roles-guide__item { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); min-width: 0; }
+.roles-guide__item p { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.users-table__action { text-align: right; white-space: nowrap; }
+.users-table__action .btn { min-height: 36px; }
+/* En pantallas angostas cada cuenta es una tarjeta: nombre, rol y botón uno debajo del otro. */
+@media (max-width: 560px) {
+  .users-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .users-table, .users-table tbody, .users-table tr, .users-table td { display: block; width: 100%; min-width: 0; }
+  .users-table tr { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .users-table tr:last-child { border-bottom: 0; }
+  .users-table td { padding: 2px 0; border: 0; max-width: none; }
+  .users-table .users-table__action { text-align: left; padding-top: 8px; white-space: normal; }
+}
 .ship-queue__empty { margin: 0; padding: 14px 16px; border-radius: var(--radius); border: 1px dashed var(--border); }
 .ship-settings { margin-top: 32px; }
 .ship-settings__form { display: grid; gap: 16px; }
