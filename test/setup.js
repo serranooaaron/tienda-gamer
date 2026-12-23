@@ -2,7 +2,7 @@
 // así nunca se toca la base real, y deja cada test con la base vacía.
 import crypto from "node:crypto";
 import mongoose from "mongoose";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { iniciarMongoEnMemoria } from "../scripts/mongo-memoria.js";
 import Cart from "../src/models/cart.model.js";
 import Order from "../src/models/order.model.js";
 import Product from "../src/models/product.model.js";
@@ -25,7 +25,8 @@ let mongod;
 
 export const mochaHooks = {
   async beforeAll() {
-    mongod = await MongoMemoryServer.create();
+    // También borra las bases que dejaron corridas interrumpidas.
+    ({ mongod } = await iniciarMongoEnMemoria());
     await mongoose.connect(mongod.getUri("tienda-test"));
     // Espera los índices únicos: sin esto, los tests de duplicados podrían pasar de largo.
     await Promise.all([Product.init(), User.init(), Cart.init(), Order.init(), RevokedToken.init(), Setting.init(), AuditLog.init(), ProductImage.init(), Receipt.init(), BankChange.init(), BankNotice.init(), Favorite.init()]);
