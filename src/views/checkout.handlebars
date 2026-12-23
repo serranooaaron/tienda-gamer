@@ -138,9 +138,23 @@
       <dl>
         <div><dt>Unidades</dt><dd>{{totalItems}}</dd></div>
         <div><dt>Productos</dt><dd>{{money totalAmount}}</dd></div>
+        <div class="summary-discount" data-discount-row hidden><dt>Cupón <span data-discount-code></span></dt><dd data-discount></dd></div>
         <div><dt>Envío</dt><dd data-shipping-cost>Elegí cómo recibirla</dd></div>
         <div class="cart__total"><dt>Total</dt><dd data-total aria-live="polite">{{money totalAmount}}</dd></div>
       </dl>
+      {{!-- Cupón: el servidor dice cuánto descuenta y lo vuelve a calcular al confirmar. --}}
+      <form class="coupon" data-coupon-form novalidate>
+        <label class="coupon__label" for="coupon-code">¿Tenés un cupón?</label>
+        <div class="coupon__row">
+          <input class="input coupon__input" id="coupon-code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-describedby="err-coupon" />
+          <button class="btn btn--sm coupon__apply" type="submit">Aplicar</button>
+        </div>
+        <p class="field__error" id="err-coupon" data-coupon-error hidden></p>
+      </form>
+      <p class="coupon__applied" data-coupon-applied hidden>
+        <span data-coupon-text></span>
+        <button class="btn btn--ghost btn--sm" type="button" data-coupon-remove>Quitar cupón</button>
+      </p>
       {{#if needsVerification}}
         <p class="notice" role="alert">Confirma tu email para pagar: te enviamos un link a <strong class="verify__email">{{user.email}}</strong>. Tu carrito queda guardado.</p>
         <button class="btn btn--primary btn--block" type="button" data-verify-resend>Reenviar email</button>

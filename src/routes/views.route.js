@@ -4,7 +4,7 @@ import Product from "../models/product.model.js";
 import Cart from "../models/cart.model.js";
 import Order from "../models/order.model.js";
 import { ORDERS_LIMIT } from "./orders.route.js";
-import { escapeRegex } from "../utils/regex.js";
+import { accentInsensitiveRegex, escapeRegex } from "../utils/regex.js";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import __dirname from "../../dirname.js";
@@ -33,6 +33,8 @@ import { INSTALLMENT_OPTIONS, getPaymentSettings, getShippingSettings } from "..
 import { checkoutShipping, orderShipping, shippingBadge } from "../utils/shippingView.js";
 import { SHIPPING_METHODS, ZONES } from "../utils/shipping.js";
 import { priceChart, priceDrop } from "../utils/priceHistory.js";
+import { PERCENT_MAX, couponsPanel } from "../services/coupons.service.js";
+
 import { LOW_STOCK, lowStockReport } from "../services/lowStock.service.js";
 import { MAX_FAVORITES, favoriteIdsOf, listFavorites } from "../services/favorites.service.js";
 import { CATEGORY_BANNERS, PROMO, catalogHref } from "../data/homeBanners.js";
@@ -301,7 +303,8 @@ viewsRouter.get("/products", async (req, res) => {
     if (category) base.category = category;
     if (available) base.stock = mongoose.trusted({ $gt: 0 });
     if (q) {
-      const pattern = mongoose.trusted({ $regex: escapeRegex(q), $options: "i" });
+      // Sin distinguir acentos: "raton" encuentra "Ratón".
+      const pattern = mongoose.trusted({ $regex: accentInsensitiveRegex(q), $options: "i" });
       base.$or = [{ title: pattern }, { description: pattern }];
     }
     const filter = { ...base, ...filtersToMatch(filters, category) };
@@ -861,6 +864,15 @@ viewsRouter.get("/restablecer", async (req, res) => {
       person: owner ? { email: owner.email, first_name: owner.first_name, last_name: owner.last_name } : null,
       passwordRules: passwordChecks("").map(({ id, label }) => ({ id, label })),
     });
+  } catch (error) {
+    return renderError(res, 500, "No es posible mostrar esta página");
+  }
+});
+
+// Cupones de descuento: crear, activar y desactivar.
+viewsRouter.get("/admin/cupones", requireAdmin, async (req, res) => {
+  try {
+    return res.render("adminCoupons", { title: "Cupones de descuento", coupons: await couponsPanel(), percentMax: PERCENT_MAX });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar esta página");
   }

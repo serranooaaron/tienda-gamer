@@ -58,9 +58,9 @@ export const buildFaq = () => [
         id: "elegir-producto",
         q: "¿Cómo encuentro el producto que necesito?",
         a: [
-          "En Productos puedes filtrar por categoría, marca, tipo y características de la ficha técnica (por ejemplo, conexión, socket o tipo de panel), y cada opción te muestra cuántos productos quedan. También puedes tocar la burbuja \"¿Te ayudo a elegir?\" y el asistente te guía paso a paso: categoría, presupuesto y marca.",
+          "En Productos, el buscador te sugiere productos, categorías y marcas mientras escribes, sin importar los acentos (\"raton\" encuentra \"Ratón\"). También puedes filtrar por categoría, marca, tipo y características de la ficha técnica (por ejemplo, conexión, socket o tipo de panel), y cada opción te muestra cuántos productos quedan. También puedes tocar la burbuja \"¿Te ayudo a elegir?\" y el asistente te guía paso a paso: categoría, presupuesto y marca.",
         ],
-        keywords: "buscar filtro ficha tecnica marca categoria recomendacion",
+        keywords: "buscar buscador sugerencias acentos filtro ficha tecnica marca categoria recomendacion",
       },
     ],
   },
@@ -76,6 +76,15 @@ export const buildFaq = () => [
           "Esta tienda es una demostración y usa Mercado Pago en modo de prueba: no se cobra dinero real.",
         ],
         keywords: "mercado pago tarjeta credito debito efectivo cuotas",
+      },
+      {
+        id: "cupones",
+        q: "¿Cómo uso un cupón de descuento?",
+        a: [
+          "En la revisión de la compra, escribe el código en \"¿Tenés un cupón?\" y toca \"Aplicar\": el resumen muestra cuánto descuenta antes de confirmar. El descuento es sobre los productos, no sobre el envío.",
+          "Cada cupón se usa una vez por cuenta y puede tener compra mínima, vigencia o cantidad de usos. Si la compra se cancela (por ejemplo, porque venció la reserva), lo puedes volver a usar.",
+        ],
+        keywords: "cupon codigo descuento promocion oferta",
       },
       {
         id: "pago-rechazado",

@@ -59,6 +59,18 @@ const orderSchema = new mongoose.Schema({
   // Productos sin el envío. El total ya incluye el envío y es lo que cobra Mercado Pago.
   // Las compras anteriores a los envíos no tienen subtotal ni envío ("a coordinar").
   subtotal: { type: Number, min: 0 },
+  // Cupón aplicado: el código, su tipo y valor al comprar, y cuánto descontó de los productos.
+  // El total ya lo tiene restado: total = subtotal − descuento + envío.
+  discount: {
+    type: new mongoose.Schema({
+      coupon: { type: mongoose.Schema.Types.ObjectId, ref: "Coupon", required: true },
+      code: { type: String, required: true },
+      kind: { type: String, required: true },
+      value: { type: Number, required: true, min: 0 },
+      amount: { type: Number, required: true, min: 0 },
+    }, { _id: false }),
+    default: null,
+  },
   total: { type: Number, required: true, min: 0 },
   shipping: { type: shippingSchema, default: null },
   // "pendiente" hasta que Mercado Pago confirma el pago. Con transferencia, pasa a
