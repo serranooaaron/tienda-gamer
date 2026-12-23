@@ -23,7 +23,9 @@ const userSchema = new mongoose.Schema({
   // anteriores a la verificación no tienen el campo y cuentan como confirmadas; solo el
   // registro crea cuentas con false (ver isEmailVerified en utils/emailVerification.js).
   emailVerified: { type: Boolean },
-  cart: { type: mongoose.Schema.Types.ObjectId, ref: "Cart" }
+  // Último email con novedades de sus favoritos: como mucho uno cada 12 horas.
+  favoritesNotifiedAt: { type: Date, default: null },
+  cart:{ type: mongoose.Schema.Types.ObjectId, ref: "Cart" }
 }, { timestamps: true });
 
 // Equipo de la tienda en el panel de usuarios: las pocas cuentas con rol de ventas o administrador.

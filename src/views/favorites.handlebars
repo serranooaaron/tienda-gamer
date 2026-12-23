@@ -1,0 +1,56 @@
+<main class="container">
+  <header class="page-head">
+    <p class="eyebrow">Tu cuenta</p>
+    <h1>Mis favoritos</h1>
+    <p>Guardá productos para comprarlos después. Con los avisos prendidos te escribimos cuando bajan de precio o vuelven a tener stock.</p>
+  </header>
+
+  {{#unless emailVerified}}
+    <p class="notice notice--warn favorites__notice">Confirmá tu email para recibir los avisos. Mientras tanto, tus favoritos quedan guardados.</p>
+  {{/unless}}
+
+  <div {{#unless favorites.length}}hidden{{/unless}} data-favorites-filled>
+    <p class="favorites__count"><span data-favorites-count>{{favorites.length}}</span> de {{maxFavorites}} guardados</p>
+    <ul class="fav-list">
+      {{#each favorites}}
+        <li class="fav-item" data-favorite-item="{{product._id}}">
+          <a class="fav-item__media" href="/products/{{product._id}}" tabindex="-1" aria-hidden="true">
+            <img src="{{product.thumbnail}}" alt="" loading="lazy" width="120" height="90" />
+          </a>
+          <div class="fav-item__info">
+            <span class="product-card__brand">{{#if product.brand}}{{product.brand}}{{else}}{{categoryLabel product.category}}{{/if}}</span>
+            <h2 class="fav-item__title"><a href="/products/{{product._id}}">{{product.title}}</a></h2>
+            <p class="fav-item__price">
+              <strong>{{money product.price}}</strong>
+              {{#if cheaper}}<span class="badge badge--ok">Bajó {{money cheaper.amount}} (−{{cheaper.percent}} %) desde que lo guardaste</span>{{/if}}
+              {{#if pricier}}<span class="fav-item__note">Lo guardaste a {{money savedPrice}}</span>{{/if}}
+            </p>
+            {{#if onSale}}
+              {{#unless available}}<p class="fav-item__state"><span class="badge badge--out">Sin stock</span></p>{{/unless}}
+            {{else}}
+              <p class="fav-item__state"><span class="badge badge--out">Ya no está a la venta</span></p>
+            {{/if}}
+            <label class="check fav-item__notify">
+              <input type="checkbox" data-favorite-notify="{{product._id}}" {{#if notify}}checked{{/if}} />
+              Avisarme por email si baja de precio o vuelve el stock<span class="sr-only"> ({{product.title}})</span>
+            </label>
+          </div>
+          <div class="fav-item__actions">
+            {{#if available}}
+              <button class="btn btn--primary btn--sm" type="button" data-add-to-cart="{{product._id}}" aria-label="Agregar al carrito: {{product.title}}">Agregar al carrito</button>
+            {{/if}}
+            <button class="btn btn--ghost btn--sm" type="button" data-favorite-remove="{{product._id}}" aria-label="Quitar de favoritos: {{product.title}}">Quitar</button>
+          </div>
+        </li>
+      {{/each}}
+    </ul>
+  </div>
+
+  <div class="empty-state" {{#if favorites.length}}hidden{{/if}} data-favorites-empty>
+    <h3>Todavía no guardaste productos</h3>
+    <p>Tocá el corazón de un producto para guardarlo acá. Si baja de precio o vuelve a tener stock, te avisamos.</p>
+    <a class="btn btn--primary" href="/products">Ver productos</a>
+  </div>
+</main>
+
+<script src="/js/favorites.js" type="module"></script>

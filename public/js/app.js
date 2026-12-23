@@ -137,6 +137,39 @@ document.addEventListener("click", async (event) => {
   button.disabled = false;
 });
 
+// Corazón de favoritos en tarjetas y detalle: <button data-favorite="ID" aria-pressed="...">.
+// Guarda o quita sin recargar. No se deshabilita mientras espera (perdería el foco del
+// teclado): un segundo clic en el medio se ignora.
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-favorite]");
+  if (!button) return;
+  event.preventDefault();
+  if (button.dataset.busy) return;
+  const id = button.dataset.favorite;
+  const saved = button.getAttribute("aria-pressed") === "true";
+  button.dataset.busy = "1";
+  button.setAttribute("aria-busy", "true");
+  try {
+    await api(`/api/favorites/${encodeURIComponent(id)}`, { method: saved ? "DELETE" : "POST" });
+    // Todos los corazones del producto en la página (el detalle y sus relacionados, por ejemplo).
+    document.querySelectorAll("button[data-favorite]").forEach((item) => {
+      if (item.dataset.favorite === id) item.setAttribute("aria-pressed", String(!saved));
+    });
+    document.querySelectorAll("[data-favorite-hint]").forEach((item) => { if (item.dataset.favoriteHint === id) item.hidden = saved; });
+    document.querySelectorAll("[data-favorite-offer]").forEach((item) => { if (item.dataset.favoriteOffer === id) item.hidden = !saved; });
+    toast(saved ? "Lo quitamos de tus favoritos" : "Guardado en tus favoritos", saved ? {} : { action: { href: "/favoritos", label: "Ver favoritos" } });
+  } catch (error) {
+    if (error.status === 401) {
+      window.location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+      return;
+    }
+    toast(error.message, { type: "error" });
+  } finally {
+    delete button.dataset.busy;
+    button.removeAttribute("aria-busy");
+  }
+});
+
 // Aviso "confirma tu email": reenvía el link. El botón queda deshabilitado mientras envía.
 document.querySelectorAll("[data-verify-resend]").forEach((button) => button.addEventListener("click", async () => {
   button.disabled = true;

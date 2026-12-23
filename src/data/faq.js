@@ -8,6 +8,7 @@ import { SESSION_HOURS } from "../utils/auth.js";
 import { INTERESTS_DAYS } from "../utils/interests.js";
 import { VERIFY_HOURS } from "../utils/emailVerification.js";
 import { passwordChecks } from "../../public/js/passwordPolicy.js";
+import { ALERT_GAP_HOURS, MAX_FAVORITES } from "../services/favorites.service.js";
 
 const hours = (minutes) => `${minutes / 60} ${minutes / 60 === 1 ? "hora" : "horas"}`;
 
@@ -43,6 +44,15 @@ export const buildFaq = () => [
           "No se puede comprar más de lo que hay: el carrito te avisa y el stock se descuenta en el momento de confirmar, así dos personas no pueden llevarse la última unidad.",
         ],
         keywords: "agotado ultima unidad disponible",
+      },
+      {
+        id: "favoritos",
+        q: "¿Cómo me entero si un producto baja de precio o vuelve a tener stock?",
+        a: [
+          `Toca el corazón del producto para guardarlo en tus favoritos (hasta ${MAX_FAVORITES}). Si baja de precio o vuelve a tener stock, te mandamos un email con las novedades, como mucho uno cada ${ALERT_GAP_HOURS} horas.`,
+          "Los avisos se prenden y apagan producto por producto desde \"Mis favoritos\", en el menú de tu cuenta. Para recibirlos tienes que tener el email confirmado.",
+        ],
+        keywords: "favorito corazon guardar aviso alerta baja precio oferta stock lista deseos",
       },
       {
         id: "elegir-producto",

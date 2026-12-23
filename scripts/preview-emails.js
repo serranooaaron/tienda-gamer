@@ -10,6 +10,7 @@ import { resetEmail } from "../src/utils/passwordReset.js";
 import { escapeHtml } from "../src/utils/mailer.js";
 import { transferInstructionsEmail, transferReceivedEmail, transferRejectedEmail, transferToReviewEmail } from "../src/utils/transferEmails.js";
 import { bankChangeConfirmEmail, bankChangedEmail } from "../src/utils/bankEmails.js";
+import { favoritesEmail } from "../src/utils/favoriteEmails.js";
 
 const outDir = path.resolve(process.argv[2] || path.join(__dirname, ".emails"));
 const base = "https://tienda-gamer.example";
@@ -57,6 +58,11 @@ const emails = {
   "transferencia-para-revisar": transferToReviewEmail({ order: transferOrder, user: { first_name: "Martín" }, base }),
   "transferencia-rechazada": transferRejectedEmail({ order: transferOrder, user, base }),
   "transferencia-confirmada": orderPaidEmail({ order: paidByTransfer, user, base }),
+  "favoritos-uno": favoritesEmail({ user, base, changes: [{ productId: "1", title: "Mouse Logitech G203 Lightsync", price: 69990, previousPrice: 79950, backInStock: false }] }),
+  "favoritos-varios": favoritesEmail({ user, base, changes: [
+    { productId: "1", title: "Mouse Logitech G203 Lightsync", price: 69990, previousPrice: 79950, backInStock: false },
+    { productId: "2", title: "Placa de video Sapphire Pulse RX 7700 XT 12 GB GDDR6", price: 1089000, previousPrice: null, backInStock: true },
+  ] }),
   "banco-confirmar": bankChangeConfirmEmail({ user: { first_name: "Admin" }, base, data: bank, minutes: 30, link: `${base}/admin/datos-bancarios/confirmar?token=ejemplo` }),
   "banco-aviso": bankChangedEmail({ user: { first_name: "Admin" }, base, actorEmail: "admin@tienda-gamer.example", before: { ...bank, cbu: "0170099220000067797370", holder: "Tienda Gamer SRL" }, after: bank, at: createdAt, ip: "190.0.0.1" }),
 };

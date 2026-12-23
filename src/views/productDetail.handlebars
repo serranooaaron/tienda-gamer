@@ -71,6 +71,17 @@
           <button class="btn btn--block" type="button" disabled>Producto agotado</button>
         {{/if}}
 
+        <div class="detail__favorite">
+          {{> favoriteButton variant="full"}}
+          {{!-- Qué significa guardarlo: favorites.js lo muestra u oculta según el corazón. --}}
+          <p class="detail__favorite-hint" data-favorite-hint="{{_id}}" {{#unless (includes @root.favoriteIds _id)}}hidden{{/unless}}>
+            Guardado. Te avisamos por email si baja de precio{{#if (eq stock 0)}} o cuando vuelva a haber stock{{/if}}. <a href="/favoritos">Ver mis favoritos</a>
+          </p>
+          {{#if (eq stock 0)}}
+            <p class="detail__favorite-hint" data-favorite-offer="{{_id}}" {{#if (includes @root.favoriteIds _id)}}hidden{{/if}}>Guardalo en favoritos y te avisamos cuando vuelva a haber stock.</p>
+          {{/if}}
+        </div>
+
         <ul class="detail__perks">
           <li>🔒 Tu carrito queda guardado en tu cuenta</li>
           {{#if warrantyMonths}}<li>🛡️ Garantía de {{warrantyMonths}} {{#if (eq warrantyMonths 1)}}mes{{else}}meses{{/if}}</li>{{/if}}

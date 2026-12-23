@@ -1,0 +1,16 @@
+{{!-- Corazón de favoritos (favorites.js lo prende y lo apaga). variant: "icon" en las tarjetas,
+      "full" en el detalle. Sin sesión es un link al ingreso que vuelve a esta página. --}}
+{{#if @root.user}}
+  <button class="fav-btn fav-btn--{{variant}}" type="button" data-favorite="{{_id}}"
+    aria-pressed="{{#if (includes @root.favoriteIds _id)}}true{{else}}false{{/if}}"
+    {{#if (eq variant "icon")}}aria-label="Guardar en favoritos: {{title}}" title="Guardar en favoritos"{{/if}}>
+    <svg class="fav-btn__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.3s-7.4-4.5-9.2-9C1.5 8 3.6 4.6 7.1 4.6c2 0 3.7 1.1 4.9 2.9 1.2-1.8 2.9-2.9 4.9-2.9 3.5 0 5.6 3.4 4.3 6.7-1.8 4.5-9.2 9-9.2 9z" /></svg>
+    {{#if (eq variant "full")}}<span>Guardar en favoritos</span>{{/if}}
+  </button>
+{{else}}
+  <a class="fav-btn fav-btn--{{variant}}" href="/login?next={{encode @root.currentPath}}"
+    {{#if (eq variant "icon")}}aria-label="Ingresá para guardar en favoritos: {{title}}" title="Guardar en favoritos"{{/if}}>
+    <svg class="fav-btn__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.3s-7.4-4.5-9.2-9C1.5 8 3.6 4.6 7.1 4.6c2 0 3.7 1.1 4.9 2.9 1.2-1.8 2.9-2.9 4.9-2.9 3.5 0 5.6 3.4 4.3 6.7-1.8 4.5-9.2 9-9.2 9z" /></svg>
+    {{#if (eq variant "full")}}<span>Guardar en favoritos</span>{{/if}}
+  </a>
+{{/if}}

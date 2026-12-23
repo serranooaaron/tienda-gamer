@@ -30,6 +30,8 @@ export default {
   and: (...args) => args.slice(0, -1).every(Boolean),
   gt: (a, b) => Number(a) > Number(b),
   lte: (a, b) => Number(a) <= Number(b),
+  // ¿La lista tiene el id? (por ejemplo, los favoritos de quien mira la página).
+  includes: (list, value) => Array.isArray(list) && list.includes(String(value)),
   startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
   money: (value) => moneyFormatter.format(Number(value) || 0),
   // Lo que se transfiere y se busca en la cuenta: con centavos si los tiene.

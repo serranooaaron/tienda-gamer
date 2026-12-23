@@ -10,6 +10,7 @@ import { sizeProblem } from "../../public/js/imageRules.js";
 import { ProductInputError, applyCatalogRules, pickProductFields } from "../utils/productInput.js";
 import { applyImport, planImport, previewOf } from "../services/catalogImport.js";
 import { priceChangeUpdate, priceEntry } from "../utils/priceHistory.js";
+import { removeFavoritesOfProduct } from "../services/favorites.service.js";
 
 const productsRouter = express.Router();
 
@@ -302,6 +303,8 @@ productsRouter.delete("/:pid", requireAdmin, async (req, res) => {
       return res
         .status(404)
         .json({ status: "error", message: "Producto no encontrado" });
+    // Sus favoritos ya no apuntan a nada: se borran con el producto.
+    await removeFavoritesOfProduct(deletedProduct._id);
 
     res.status(204).send({});
   } catch (error) {
