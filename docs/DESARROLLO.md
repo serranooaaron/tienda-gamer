@@ -20,6 +20,7 @@ src/
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   services/favorites.service.js  Favoritos: guardar, quitar, avisos por producto y el barrido que manda los emails
+  services/search.service.js  Sugerencias del buscador: productos, categorías y marcas sin distinguir acentos
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
   utils/emailLayout.js      Formato de todos los emails: HTML para clientes de correo y texto plano con los mismos datos
   utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento
@@ -38,6 +39,49 @@ scripts/mongo-memoria.js    MongoDB en memoria para dev:memory, tests y e2e, y l
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Buscador con sugerencias (23/12/2026)
+
+### Qué cambió
+
+- Al escribir en el buscador del catálogo aparece una lista con hasta seis productos (foto, nombre, marca y precio, y "Sin stock" si no hay), las categorías y las marcas que coinciden, y al final "Buscar … en todo el catálogo".
+- El buscador ya no distingue acentos: "microfono" encuentra "Micrófono" y "raton" encuentra "Ratón". Vale para las sugerencias y para la búsqueda del catálogo.
+- En las sugerencias, las palabras pueden ir en cualquier orden: "logitech mouse" encuentra "Mouse Logitech G203".
+
+### Piezas
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `accentInsensitiveRegex`, `foldAccents` | `src/utils/regex.js` | Patrón sin acentos (escapado) y texto sin acentos para comparar |
+| `suggest` | `src/services/search.service.js` | Productos a la venta que tienen todas las palabras en el título, los más vistos primero; categorías y marcas |
+| `GET /api/products/suggest?q=` | `src/routes/products.route.js` | Público, con `Cache-Control: public, max-age=60`. Va antes de `/:pid` |
+| Combobox | `src/views/home.handlebars`, `public/js/searchSuggest.js` | Campo con `role="combobox"` y lista `role="listbox"` agrupada |
+
+### Cómo funciona
+
+1. Con dos letras o más, y después de 180 ms sin teclear, el navegador pide las sugerencias. Una consulta anterior que todavía no respondió se cancela (`AbortController`), y una respuesta que llega para un texto que ya cambió se descarta.
+2. El servidor corta el texto a 60 caracteres, lo separa en hasta cinco palabras y arma un `$and` de patrones sin acentos sobre el título (y sobre la marca para las marcas). Cada patrón está escapado: solo agrega clases de caracteres, sin cuantificadores, así que no hay riesgo de ReDoS.
+3. La lista se arma con `textContent`: un nombre de producto con HTML se muestra como texto.
+4. **Teclado:** flecha abajo y arriba recorren las opciones (`aria-activedescendant`), Enter abre la elegida y Escape cierra la lista. Sin opción elegida, Enter busca como siempre. Un texto oculto anuncia cuántas sugerencias hay.
+5. **Mouse y toque:** las opciones son links, así que se abren con el clic o el toque. Tocar fuera de la lista la cierra.
+
+### Por qué así
+
+- **Sin JavaScript sigue siendo el formulario de siempre:** el combobox se suma al campo que ya existía.
+- **Por título y no por descripción:** en las sugerencias, una palabra suelta de la descripción traía productos que no tenían nada que ver. El catálogo sigue buscando en las dos.
+- **Caché de un minuto:** la respuesta no depende de quién la pide, y el navegador no repite la consulta si se borra y se vuelve a escribir lo mismo.
+- **Límite conocido:** la búsqueda con expresiones regulares no usa índice. Con el tamaño del catálogo responde en milisegundos; con miles de productos habría que pasar a un índice de texto o a Atlas Search.
+
+### Celular
+
+- En pantallas de hasta 420 px el precio va debajo del nombre, para que el título no se corte en medio de una palabra. En escritorio la lista mide al menos 420 px, aunque el campo sea más angosto.
+- Cada opción mide al menos 44 px de alto.
+
+### Tests
+
+`test/search.test.js` (10): acentos y orden de las palabras, categorías y marcas, más vistos primero y como mucho seis, productos pausados, sin stock, textos cortos, operadores y patrones raros, la caché, el catálogo sin acentos, el escapado del patrón, el combobox en la página y los nombres con HTML.
 
 ---
 
