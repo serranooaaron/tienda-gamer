@@ -20,6 +20,7 @@ src/
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   services/favorites.service.js  Favoritos: guardar, quitar, avisos por producto y el barrido que manda los emails
+  services/lowStock.service.js  Stock bajo: la lista del panel y el aviso por email al administrador
   services/search.service.js  Sugerencias del buscador: productos, categorías y marcas sin distinguir acentos
   services/coupons.service.js  Cupones de descuento: validar, reservar y devolver usos, y el panel del administrador
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
@@ -40,6 +41,43 @@ scripts/mongo-memoria.js    MongoDB en memoria para dev:memory, tests y e2e, y l
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Aviso de stock bajo (23/12/2026)
+
+### Qué cambió
+
+- El panel de productos tiene una sección "Stock bajo" con los productos a la venta que tienen 3 unidades o menos, con cuántas personas los tienen en favoritos y un link que busca el producto en la tabla para editarlo.
+- El administrador general recibe un email cuando un producto entra en stock bajo, con todos los productos nuevos juntos.
+
+### Piezas
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `LOW_STOCK` | `src/services/lowStock.service.js` | El umbral: 3, el mismo que muestra "Últimas unidades" en las tarjetas |
+| `lowStockReport` | `src/services/lowStock.service.js` | La lista del panel: agotados primero y, con las mismas unidades, los más guardados en favoritos |
+| `sweepLowStockAlerts` | `src/services/lowStock.service.js`, `src/server.js` | Cada 30 minutos (no al arrancar), avisa los productos que entraron en stock bajo |
+| `lowStockAlerted` | `src/models/product.model.js` | Ya se avisó esta bajada |
+| Email | `src/utils/lowStockEmails.js` | Hasta 15 productos con sus unidades y favoritos |
+| Vista | `src/views/admin.handlebars` (`#stock-bajo`) | La sección del panel |
+
+### Cómo funciona
+
+1. **Reposición:** el barrido primero pone `lowStockAlerted: false` en los productos que ya tienen más de 3 unidades o que se pausaron, así una bajada futura se vuelve a avisar.
+2. **Bajadas nuevas:** busca los productos a la venta con 3 unidades o menos que todavía no se avisaron y reserva cada uno con un `findOneAndUpdate` condicional. Dos barridos a la vez no avisan dos veces.
+3. **Email:** sale a cada cuenta con rol de administrador general. Si no sale ninguno, se devuelve la reserva y el aviso queda para la vuelta siguiente.
+
+### Por qué así
+
+- **Una vez por bajada:** un producto que pasa de 3 a 2 y después a 0 no manda tres emails. La lista del panel siempre muestra el estado actual.
+- **Barrido y no eventos:** el stock baja en las compras y en las ediciones, y sube con las cancelaciones y la reposición. El barrido compara el estado sin engancharse en cada lugar.
+- **Los favoritos ordenan:** entre dos productos con las mismas unidades, conviene reponer primero el que más gente espera.
+- **Umbral fijo:** es el mismo número que ve el comprador ("Últimas 3"). Si hiciera falta un umbral por producto, iría como campo del producto.
+
+### Tests
+
+`test/lowStock.test.js` (10): orden de la lista y productos pausados, la sección del panel (solo administrador general, escapado, vacía), un aviso por bajada y de nuevo tras reponer, varios en un email, email que falla, dos barridos a la vez, productos sin el campo nuevo y el escapado del email.
 
 ---
 

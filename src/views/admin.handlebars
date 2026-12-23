@@ -119,6 +119,28 @@
     {{/if}}
   </section>
 
+  {{!-- Stock bajo: lo que hay que reponer primero. Un email avisa cuando un producto entra en esta lista. --}}
+  <section class="low-stock" id="stock-bajo" aria-labelledby="low-stock-title">
+    <div class="sales-list-head">
+      <h2 class="low-stock__title" id="low-stock-title">Stock bajo</h2>
+      <p class="field__hint">Productos a la venta con {{lowStockLimit}} unidades o menos{{#if lowStock.length}} · {{lowStock.length}}{{/if}}</p>
+    </div>
+    {{#if lowStock.length}}
+      <ul class="low-stock__list">
+        {{#each lowStock}}
+          <li class="low-stock__item">
+            <span class="badge {{#if (eq stock 0)}}badge--out{{else}}badge--warn{{/if}}">{{#if (eq stock 0)}}Sin stock{{else if (eq stock 1)}}Queda 1{{else}}Quedan {{stock}}{{/if}}</span>
+            <span class="low-stock__name">{{title}} <small>{{code}}</small></span>
+            {{#if favorites}}<span class="low-stock__favs"><span aria-hidden="true">♥</span> {{favorites}} en favoritos</span>{{/if}}
+            <a class="btn btn--sm btn--ghost" href="/admin?q={{encode code}}#productos" aria-label="Buscar {{title}} en la tabla para editarlo">Buscar</a>
+          </li>
+        {{/each}}
+      </ul>
+    {{else}}
+      <p class="field__hint low-stock__empty">Ningún producto a la venta tiene {{lowStockLimit}} unidades o menos.</p>
+    {{/if}}
+  </section>
+
   <section class="most-viewed" aria-labelledby="most-viewed-title">
     <h2 class="sr-only" id="most-viewed-title">Lo más visto</h2>
     <div class="most-viewed__card">
@@ -141,7 +163,7 @@
     </div>
   </section>
 
-  <form class="toolbar" method="GET" action="/admin" role="search">
+  <form class="toolbar" id="productos" method="GET" action="/admin" role="search">
     <div class="toolbar__search">
       <label class="sr-only" for="admin-q">Buscar producto</label>
       <input class="input" id="admin-q" name="q" type="search" value="{{q}}" placeholder="Buscar por nombre o código…" maxlength="60" />
