@@ -8,6 +8,7 @@
       <span class="product-card__flag">{{#if (eq stock 1)}}Última unidad{{else}}Últimas {{stock}}{{/if}}</span>
     {{/if}}
   </a>
+  {{> favoriteButton variant="icon"}}
   <div class="product-card__body">
     <span class="product-card__brand">{{#if brand}}{{brand}}{{else}}{{categoryLabel category}}{{/if}}</span>
     <h3 class="product-card__title"><a href="/products/{{_id}}" title="{{title}}">{{title}}</a></h3>

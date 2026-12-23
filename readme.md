@@ -28,6 +28,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Checkout con revisión de la compra, orden con número propio y descuento de stock
 - Pago con Mercado Pago o por transferencia bancaria: la tienda muestra la cuenta, el comprador manda el comprobante y/o el número de operación, y ventas confirma el pago antes de despachar
 - Página "Mis compras" con el historial y el detalle de cada orden
+- Favoritos: un corazón en cada producto, la página "Mis favoritos" y un email cuando un favorito baja de precio o vuelve a tener stock
 
 **Roles**
 - **Comprador:** compra, ve sus compras y pide el arrepentimiento.
@@ -141,6 +142,7 @@ A tener en cuenta:
 | `/cart` | Carrito del usuario (requiere sesión) |
 | `/checkout` | Revisión y confirmación de la compra (requiere sesión) |
 | `/orders` | Mis compras (requiere sesión) |
+| `/favoritos` | Mis favoritos y sus avisos (requiere sesión) |
 | `/orders/:oid` | Detalle de una compra (dueño, ventas o administrador) |
 | `/orders/:oid/comprobantes/:rid` | Comprobante de una transferencia (dueño, ventas o administrador) |
 | `/login`, `/register` | Ingreso y registro |
@@ -161,6 +163,8 @@ A tener en cuenta:
 | `POST` | `/api/carts` (devuelve el carrito propio) | Con sesión |
 | `GET` `PUT` `DELETE` | `/api/carts/:cid` y `/api/carts/:cid/products/:pid` | Dueño del carrito |
 | `POST` `GET` | `/api/orders` (compra el carrito propio; lista las compras propias) | Con sesión |
+| `GET` | `/api/favorites` (los favoritos propios) | Con sesión |
+| `POST` `DELETE` `PATCH` | `/api/favorites/:pid` (guardar, quitar, `{ notify }` para los avisos) | Con sesión |
 | `GET` | `/api/orders/:oid` | Dueño de la compra, ventas o administrador |
 | `PATCH` | `/api/orders/:oid/shipping` (avanzar el envío) | Ventas o administrador |
 | `POST` | `/api/orders/:oid/transfer` (comprobante y/o número de operación, multipart) | Dueño de la compra |

@@ -54,6 +54,7 @@ const pairs = (t) => [
   ["badge aviso", t.warn, mix(t.warn, t.surface, 0.1), 4.5],
   ["badge sin stock", t.danger, mix(t.danger, t.surface, 0.1), 4.5],
   ["error sobre tarjeta", t.danger, t.surface, 4.5],
+  ["corazón de favoritos", t.fav, t.surface, 3],
   ["borde de campo sobre tarjeta", t["border-strong"], t.surface, 3],
   ["borde de campo sobre fondo", t["border-strong"], t.bg, 3],
   ["foco sobre fondo", t.focus, t.bg, 3],

@@ -33,6 +33,7 @@ import { INSTALLMENT_OPTIONS, getPaymentSettings, getShippingSettings } from "..
 import { checkoutShipping, orderShipping, shippingBadge } from "../utils/shippingView.js";
 import { SHIPPING_METHODS, ZONES } from "../utils/shipping.js";
 import { priceChart, priceDrop } from "../utils/priceHistory.js";
+import { MAX_FAVORITES, favoriteIdsOf, listFavorites } from "../services/favorites.service.js";
 import { CATEGORY_BANNERS, PROMO, catalogHref } from "../data/homeBanners.js";
 import { WITHDRAWAL_REASON_MAX, WITHDRAWAL_WINDOW_DAYS, userWithdrawals, withdrawableOrders } from "../services/withdrawal.service.js";
 
@@ -50,6 +51,15 @@ viewsRouter.use(async (req, res, next) => {
       res.locals.cartCount = cart ? cart.products.reduce((sum, item) => sum + item.quantity, 0) : 0;
     } catch {
       // Si falla el conteo, la pagina se muestra igual con el carrito en 0.
+    }
+  }
+  // Productos guardados en favoritos, para marcar el corazón de cada tarjeta.
+  res.locals.favoriteIds = [];
+  if (req.user) {
+    try {
+      res.locals.favoriteIds = await favoriteIdsOf(req.user.id);
+    } catch {
+      // Sin la lista, los corazones se muestran vacíos y la página sale igual.
     }
   }
   // Formas de pago (cuotas sin interés) para precios, detalle y carrito. Si no se pueden leer,
@@ -465,6 +475,21 @@ viewsRouter.get("/checkout", requireAuth, async (req, res) => {
     });
   } catch (error) {
     return renderError(res, 500, "No es posible mostrar tu compra");
+  }
+});
+
+// Mis favoritos: los productos guardados, cuánto cambió su precio y los avisos de cada uno.
+viewsRouter.get("/favoritos", requireAuth, async (req, res) => {
+  try {
+    const favorites = await listFavorites(req.user.id);
+    return res.render("favorites", {
+      title: "Mis favoritos",
+      favorites,
+      maxFavorites: MAX_FAVORITES,
+      emailVerified: req.user.emailVerified,
+    });
+  } catch {
+    return renderError(res, 500, "No pudimos mostrar tus favoritos. Probá de nuevo en un rato");
   }
 });
 

@@ -5,6 +5,7 @@ import connectMongoDB from "./config/db.js";
 import { expireStaleOrders } from "./services/payments.service.js";
 import { retryBankNotices } from "./services/bank.service.js";
 import { closeForgottenReceipts } from "./services/transfer.service.js";
+import { sweepFavoriteAlerts } from "./services/favorites.service.js";
 import __dirname from "../dirname.js";
 
 //inicializamos las variables de entorno
@@ -33,6 +34,14 @@ const closeReceipts = () =>
 const sweepOrders = () => expireOrders().then(closeReceipts);
 sweepOrders();
 setInterval(sweepOrders, 10 * 60 * 1000).unref();
+
+// Avisos de favoritos (bajas de precio y vuelta del stock): cada 30 minutos, sin el arranque
+// para que un reinicio no dispare emails apenas sube el servidor.
+const sweepFavorites = () =>
+  sweepFavoriteAlerts()
+    .then((count) => count && console.log(`Avisos de favoritos enviados: ${count}`))
+    .catch((error) => console.error(`No se pudieron revisar los favoritos: ${error.message}`));
+setInterval(sweepFavorites, 30 * 60 * 1000).unref();
 
 // Avisos de cambios bancarios que no salieron: se reintentan cada 5 minutos.
 const retryNotices = () =>
