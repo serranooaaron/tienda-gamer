@@ -73,9 +73,14 @@
         {{#if category}}<input type="hidden" name="category" value="{{category}}" />{{/if}}
         {{#each hiddenFilters}}<input type="hidden" name="{{name}}" value="{{value}}" />{{/each}}
         <div class="toolbar">
-          <div class="toolbar__search">
+          {{!-- Buscador con sugerencias (searchSuggest.js): combobox con lista de productos, categorías
+                y marcas. Sin JavaScript, es el buscador de siempre. --}}
+          <div class="toolbar__search search-suggest" data-search-suggest>
             <label class="sr-only" for="q">Buscar</label>
-            <input class="input" id="q" name="q" type="search" value="{{q}}" placeholder="Buscar por nombre o descripción…" maxlength="60" />
+            <input class="input" id="q" name="q" type="search" value="{{q}}" placeholder="Buscar por nombre o descripción…" maxlength="60"
+              autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-suggestions" />
+            <div class="search-suggest__panel" id="q-suggestions" role="listbox" aria-label="Sugerencias de búsqueda" hidden></div>
+            <p class="sr-only" aria-live="polite" data-suggest-status></p>
           </div>
           <button class="btn btn--primary" type="submit">Buscar</button>
           <label class="check">
@@ -145,3 +150,4 @@
 </main>
 
 <script src="/js/filters.js" type="module"></script>
+<script src="/js/searchSuggest.js" type="module"></script>

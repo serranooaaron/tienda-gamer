@@ -4,7 +4,7 @@ import Product from "../models/product.model.js";
 import Cart from "../models/cart.model.js";
 import Order from "../models/order.model.js";
 import { ORDERS_LIMIT } from "./orders.route.js";
-import { escapeRegex } from "../utils/regex.js";
+import { accentInsensitiveRegex, escapeRegex } from "../utils/regex.js";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import __dirname from "../../dirname.js";
@@ -301,7 +301,8 @@ viewsRouter.get("/products", async (req, res) => {
     if (category) base.category = category;
     if (available) base.stock = mongoose.trusted({ $gt: 0 });
     if (q) {
-      const pattern = mongoose.trusted({ $regex: escapeRegex(q), $options: "i" });
+      // Sin distinguir acentos: "raton" encuentra "Ratón".
+      const pattern = mongoose.trusted({ $regex: accentInsensitiveRegex(q), $options: "i" });
       base.$or = [{ title: pattern }, { description: pattern }];
     }
     const filter = { ...base, ...filtersToMatch(filters, category) };
