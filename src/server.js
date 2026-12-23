@@ -6,6 +6,7 @@ import { expireStaleOrders } from "./services/payments.service.js";
 import { retryBankNotices } from "./services/bank.service.js";
 import { closeForgottenReceipts } from "./services/transfer.service.js";
 import { sweepFavoriteAlerts } from "./services/favorites.service.js";
+import { sweepLowStockAlerts } from "./services/lowStock.service.js";
 import __dirname from "../dirname.js";
 
 //inicializamos las variables de entorno
@@ -42,6 +43,14 @@ const sweepFavorites = () =>
     .then((count) => count && console.log(`Avisos de favoritos enviados: ${count}`))
     .catch((error) => console.error(`No se pudieron revisar los favoritos: ${error.message}`));
 setInterval(sweepFavorites, 30 * 60 * 1000).unref();
+
+// Stock bajo: un email al administrador cuando un producto queda con 3 unidades o menos.
+// Mismo ritmo que los favoritos y tampoco al arrancar.
+const sweepLowStock = () =>
+  sweepLowStockAlerts()
+    .then((count) => count && console.log(`Avisos de stock bajo: ${count} productos`))
+    .catch((error) => console.error(`No se pudo revisar el stock bajo: ${error.message}`));
+setInterval(sweepLowStock, 30 * 60 * 1000).unref();
 
 // Avisos de cambios bancarios que no salieron: se reintentan cada 5 minutos.
 const retryNotices = () =>

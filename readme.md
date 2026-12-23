@@ -37,6 +37,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 
 **Para el administrador general** (`/admin`)
 - Resumen del catálogo (productos, unidades, sin stock, pausados)
+- Stock bajo: lista de productos con 3 unidades o menos y email al administrador cuando uno entra en esa lista
 - Alta, edición, borrado y pausa de productos
 - Fotos de productos: elegirlas, arrastrarlas, pegarlas o traerlas de un link de otro sitio; el panel las achica a 1200 px en WebP y se guardan en la base (o se usa el link tal cual)
 - Datos de la cuenta para transferencias: se cambian con la contraseña y un link de confirmación por email, y cada cambio avisa a todos los administradores

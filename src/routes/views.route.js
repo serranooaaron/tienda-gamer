@@ -33,6 +33,7 @@ import { INSTALLMENT_OPTIONS, getPaymentSettings, getShippingSettings } from "..
 import { checkoutShipping, orderShipping, shippingBadge } from "../utils/shippingView.js";
 import { SHIPPING_METHODS, ZONES } from "../utils/shipping.js";
 import { priceChart, priceDrop } from "../utils/priceHistory.js";
+import { LOW_STOCK, lowStockReport } from "../services/lowStock.service.js";
 import { MAX_FAVORITES, favoriteIdsOf, listFavorites } from "../services/favorites.service.js";
 import { CATEGORY_BANNERS, PROMO, catalogHref } from "../data/homeBanners.js";
 import { WITHDRAWAL_REASON_MAX, WITHDRAWAL_WINDOW_DAYS, userWithdrawals, withdrawableOrders } from "../services/withdrawal.service.js";
@@ -929,8 +930,10 @@ viewsRouter.get("/admin", requireAdmin, async (req, res) => {
       ]),
     ]);
 
-    const [bank, history] = await Promise.all([getBankSettings(), bankHistory()]);
+    const [bank, history, lowStock] = await Promise.all([getBankSettings(), bankHistory(), lowStockReport()]);
     return res.render("admin", {
+      lowStock,
+      lowStockLimit: LOW_STOCK,
       title: "Administrar productos",
       bank: { ...bank, account: bank.account ? { ...bank.account, cuit: formatCuit(bank.account.cuit), masked: maskCbu(bank.account.cbu) } : null },
       bankHistory: history,
