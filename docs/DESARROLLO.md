@@ -19,6 +19,7 @@ src/
   services/orders.service.js  Checkout: convierte el carrito en una orden, con su envío
   services/payments.service.js  Pago con Mercado Pago: preferencia, vuelta, avisos firmados y vencimiento de las compras
   services/unusedPayments.service.js  Pagos aprobados que ninguna compra usó: registro, avisos y lista para reintegrar
+  services/withdrawal.service.js  Arrepentimiento: pedido del comprador, aviso a la tienda, lista por resolver y registro de la devolución
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   services/favorites.service.js  Favoritos: guardar, quitar, avisos por producto y el barrido que manda los emails
@@ -27,7 +28,7 @@ src/
   services/coupons.service.js  Cupones de descuento: validar, reservar y devolver usos, y el panel del administrador
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
   utils/emailLayout.js      Formato de todos los emails: HTML para clientes de correo y texto plano con los mismos datos
-  utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento
+  utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento y devolución del pago
   utils/money.js            Montos exactos con centavos para lo que se transfiere y se busca en la cuenta
   utils/nextPath.js         A dónde se vuelve después de ingresar: solo páginas propias
   utils/                    Validación de entradas, límite de intentos, formato de imágenes y descarga segura de links
@@ -44,6 +45,52 @@ scripts/mongo-memoria.js    MongoDB en memoria para dev:memory, tests y e2e, y l
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Devolución de compras con arrepentimiento (30/12/2026)
+
+### Qué se agregó
+
+Antes, el arrepentimiento de una compra pagada quedaba anotado en la compra y nada más: la tienda no recibía ningún aviso, una transferencia no se podía marcar como devuelta, la compra seguía sumando como venta y el stock no volvía.
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `requestWithdrawal` | `src/services/withdrawal.service.js` | Además de registrar el pedido, avisa por email a ventas y al administrador si puede haber plata para devolver |
+| `awaitsRefund`, `pendingWithdrawals` | `src/services/withdrawal.service.js` | Qué compras tienen la devolución sin resolver, para el detalle y para la lista de Ventas |
+| `registerRefund` | `src/services/withdrawal.service.js`, `POST /api/orders/:oid/arrepentimiento/devolucion` | Registra la transferencia de vuelta, o que la del comprador nunca se acreditó |
+| `withdrawal.refund` | `src/models/order.model.js` | Cuándo se resolvió, el monto, el número de operación y quién lo registró |
+| `withdrawalStaffEmail`, `refundEmail` | `src/utils/orderEmails.js` | El aviso a la tienda y el del pago devuelto al comprador |
+| `SOLD` | `src/services/sales.service.js` | Qué cuenta como venta: pagada y sin arrepentimiento |
+
+### Cómo funciona
+
+1. El comprador pide el arrepentimiento. Si la compra estaba pagada, o se cancela con un comprobante que nadie había confirmado, ventas y el administrador reciben un email con el trámite, el monto, la forma de pago, el motivo y qué hacer.
+2. La compra aparece en "Arrepentimientos por resolver", arriba en Ventas, y deja de sumar en ingresos, unidades y más vendidos. Debajo del resumen se ve cuánto falta devolver.
+3. **Con transferencia:** la tienda transfiere a la cuenta de origen y registra el número desde la compra. En la misma operación la compra se cancela y se guarda la devolución; después vuelve el stock y se libera el cupón.
+4. **Con el comprobante sin confirmar:** la compra ya se había cancelado y el stock ya había vuelto. Se registra la devolución, o "No se acreditó" si la plata nunca entró. El stock no se suma otra vez.
+5. **Con Mercado Pago:** se devuelve desde la cuenta de Mercado Pago. El aviso firmado del reintegro cancela la compra y completa la devolución (`applyPayment` en `payments.service.js`).
+6. En todos los casos el comprador recibe un email y ve el resultado en el detalle de su compra.
+
+### Por qué así
+
+- **La lista sale de los datos de la compra**, sin un estado nuevo. Por eso también aparecen los arrepentimientos pedidos antes de este cambio, sin migrar nada.
+- **Una sola actualización condicional** guarda la devolución y cancela la compra (`cancelOrder` con `match` y `set`). Si dos personas la registran a la vez, una sola lo logra: el stock vuelve una vez y sale un solo email.
+- **El stock vuelve al registrar la devolución**, no al pedirla: hasta ese momento los productos pueden estar en manos del comprador. Si ya se habían despachado, la pantalla pide esperar a tenerlos de vuelta.
+- **Mercado Pago no tiene botón de devolución.** El reintegro se hace en su panel y la tienda reacciona al aviso, así el estado sale siempre de lo que informa Mercado Pago.
+- **El comprador no ve quién registró la devolución:** la vista recibe `byEmail` solo para ventas y el administrador.
+- **El motivo es texto del comprador:** sale escapado en el email y en la página.
+- Cada registro queda en el registro de cambios (`pago.devuelto`, `pago.sin-acreditar`).
+
+### Límites conocidos
+
+- Un reintegro parcial de Mercado Pago no cierra el trámite: el pago sigue aprobado y la compra queda en la lista.
+- Se devuelve el total de la compra. Los productos que vuelven y no se pueden vender se descuentan a mano desde Productos.
+- La lista muestra las 50 compras más viejas; las demás se ven con el filtro "Con arrepentimiento".
+
+### Tests
+
+`test/refunds.test.js` (15): aviso a la tienda en cada caso y cuándo no se manda, motivo escapado, email que falla, devolución con stock y registro de cambios, dos registros a la vez, comprobante sin confirmar, permisos, datos inválidos, reintegro de Mercado Pago con y sin arrepentimiento, totales de ventas, lista y detalle, compra ya despachada y pedidos anteriores. `e2e/transfer.spec.js` recorre el arrepentimiento y la devolución después de la compra.
 
 ---
 
