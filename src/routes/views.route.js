@@ -9,7 +9,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import __dirname from "../../dirname.js";
 import { requireAdmin, requireAuth, requireStaff } from "../middlewares/auth.middleware.js";
-import { isStaff } from "../utils/roles.js";
+import { isAdminRole, isStaff } from "../utils/roles.js";
 import { usersPanel } from "../services/users.service.js";
 import { bankHistory, findPendingChange, getBankSettings } from "../services/bank.service.js";
 import { MAX_RECEIPTS_PER_ORDER, TRANSFER_HOURS, currentDuplicates, findReceipt, transferQueue } from "../services/transfer.service.js";
@@ -42,6 +42,7 @@ import { MAX_FAVORITES, favoriteIdsOf, listFavorites } from "../services/favorit
 import { CATEGORY_BANNERS, PROMO, catalogHref } from "../data/homeBanners.js";
 import { WITHDRAWAL_REASON_MAX, WITHDRAWAL_WINDOW_DAYS, awaitsRefund, pendingWithdrawals, userWithdrawals, withdrawableOrders } from "../services/withdrawal.service.js";
 import { errorPage, logServerError } from "../utils/errorResponses.js";
+import { COMMENT_MAX, listReviews, ratingBreakdown, reviewStatus, reviewedBy, wasReceived } from "../services/reviews.service.js";
 
 const categoryLabel = (value) => CATEGORY_LABELS[value] || value;
 
@@ -378,6 +379,31 @@ viewsRouter.get("/products", async (req, res) => {
     return pageFailure(res, error, "No es posible mostrar los productos");
   }
 });
+// Qué significa cada puntaje, en el orden en que se eligen las estrellas.
+const RATING_LABELS = ["Muy malo", "Malo", "Regular", "Bueno", "Muy bueno"].map((label, index) => ({ value: index + 1, label }));
+
+// Números de página de las reseñas, con anterior y siguiente. Con muchas, solo las cercanas.
+const reviewPages = (productId, { page, totalPages }) => {
+  if (totalPages < 2) return null;
+  const link = (number) => `/products/${productId}?resenas=${number}#resenas`;
+  const first = Math.max(1, Math.min(page - 1, totalPages - 2));
+  const near = [first, first + 1, first + 2].filter((number) => number <= totalPages);
+  return [
+    ...(page > 1 ? [{ link: link(page - 1), label: "Reseñas anteriores", symbol: "←" }] : []),
+    ...near.map((number) => ({ link: link(number), number, active: number === page })),
+    ...(page < totalPages ? [{ link: link(page + 1), label: "Reseñas siguientes", symbol: "→" }] : []),
+  ];
+};
+
+const productReviews = async (req, productId) => {
+  const [list, breakdown, status] = await Promise.all([
+    listReviews({ productId, page: req.query.resenas, viewerId: req.user?.id, withHidden: isAdminRole(req.user?.role) }),
+    ratingBreakdown(productId),
+    reviewStatus({ user: req.user, productId }),
+  ]);
+  return { list: list.reviews, pages: reviewPages(productId, list), breakdown, status, ratings: RATING_LABELS, commentMax: COMMENT_MAX };
+};
+
 viewsRouter.get("/products/:pid", async (req, res) => {
   try {
     const pid = req.params.pid;
@@ -390,9 +416,10 @@ viewsRouter.get("/products/:pid", async (req, res) => {
     await countView(req, res, product._id);
     if (isVisitor(req)) recordInterest(req, res, { category: product.category, brand: product.brand });
 
-    const related = await Product.find({ category: product.category, status: true, _id: mongoose.trusted({ $ne: product._id }) })
-      .limit(4)
-      .lean();
+    const [related, reviews] = await Promise.all([
+      Product.find({ category: product.category, status: true, _id: mongoose.trusted({ $ne: product._id }) }).limit(4).lean(),
+      productReviews(req, product._id),
+    ]);
 
     // Ficha técnica en secciones, solo con los datos cargados.
     const specs = specSheet(product.category, product.specs);
@@ -401,6 +428,7 @@ viewsRouter.get("/products/:pid", async (req, res) => {
       title: product.title,
       product,
       related,
+      reviews,
       specs,
       drop: priceDrop(product, now),
       chart: priceChart(product, now),
@@ -631,6 +659,14 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
       unconfirmed: order.status === "cancelada",
       dispatched: wasDispatched(order),
     } : null;
+    // Con la compra recibida, el comprador puede opinar de los productos que siguen a la venta.
+    const productIds = order.items.map((item) => item.product);
+    const canReview = isOwner && !staff && wasReceived(order);
+    const [published, reviewed] = canReview ? await Promise.all([
+      Product.find({ _id: mongoose.trusted({ $in: productIds }), status: true }).select("_id").lean(),
+      reviewedBy(req.user.id, productIds),
+    ]) : [[], new Set()];
+    const reviewLabels = new Map(published.map(({ _id }) => [String(_id), reviewed.has(String(_id)) ? "Ver tu reseña" : "Dejar una reseña"]));
     return res.render("orderDetail", {
       title: `Compra ${order.code}`,
       order,
@@ -641,7 +677,7 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
         ready: shipping.status === "preparando" && shipping.kind === "retiro",
         deliver: ["despachado", "listo-para-retirar"].includes(shipping.status),
       } : null,
-      items: order.items.map((item) => ({ ...item, subtotal: item.price * item.quantity })),
+      items: order.items.map((item) => ({ ...item, subtotal: item.price * item.quantity, review: reviewLabels.get(String(item.product)) ?? null })),
       justPlaced: req.query.nueva === "1",
       isOwner,
       staff,

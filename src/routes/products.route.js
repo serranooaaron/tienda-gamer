@@ -12,9 +12,14 @@ import { applyImport, planImport, previewOf } from "../services/catalogImport.js
 import { priceChangeUpdate, priceEntry } from "../utils/priceHistory.js";
 import { suggest } from "../services/search.service.js";
 import { removeFavoritesOfProduct } from "../services/favorites.service.js";
+import { removeReviewsOfProduct } from "../services/reviews.service.js";
+import reviewsRouter from "./reviews.route.js";
 import { serverError } from "../utils/errorResponses.js";
 
 const productsRouter = express.Router();
+
+// Reseñas de compradores de un producto.
+productsRouter.use("/:pid/reviews", reviewsRouter);
 
 // Traduce errores de Mongoose a respuestas claras en lugar de un 500 generico.
 const productErrorResponse = (res, error, fallbackMessage) => {
@@ -312,8 +317,8 @@ productsRouter.delete("/:pid", requireAdmin, async (req, res) => {
       return res
         .status(404)
         .json({ status: "error", message: "Producto no encontrado" });
-    // Sus favoritos ya no apuntan a nada: se borran con el producto.
-    await removeFavoritesOfProduct(deletedProduct._id);
+    // Sus favoritos y sus reseñas ya no apuntan a nada: se borran con el producto.
+    await Promise.all([removeFavoritesOfProduct(deletedProduct._id), removeReviewsOfProduct(deletedProduct._id)]);
 
     res.status(204).send({});
   } catch (error) {

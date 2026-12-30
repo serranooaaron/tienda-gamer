@@ -242,6 +242,7 @@
             <div class="order-line__info">
               <a href="/products/{{product}}"><strong>{{title}}</strong></a>
               <span>{{quantity}} × {{money price}}</span>
+              {{#if review}}<a class="order-line__review" href="/products/{{product}}#resenas">{{review}}<span class="sr-only"> de {{title}}</span></a>{{/if}}
             </div>
             <strong class="order-line__subtotal">{{money subtotal}}</strong>
           </article>

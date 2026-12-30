@@ -14,6 +14,8 @@ export const AUDIT_ACTIONS = [
   "pago.devuelto", "pago.sin-acreditar",
   // Cupones de descuento: alta y activación o desactivación.
   "cupon.creado", "cupon.activado",
+  // Reseñas ocultadas o vueltas a mostrar por el administrador.
+  "resena.ocultada", "resena.restaurada",
 ];
 
 const auditLogSchema = new mongoose.Schema({
@@ -23,7 +25,7 @@ const auditLogSchema = new mongoose.Schema({
   actorEmail: { type: String, required: true },
   // Sobre qué: una cuenta, una compra, un ajuste. label es lo que se muestra (email, código).
   target: {
-    kind: { type: String, required: true, enum: ["usuario", "ajuste", "compra", "cupon"] },
+    kind: { type: String, required: true, enum: ["usuario", "ajuste", "compra", "cupon", "resena"] },
     id: { type: mongoose.Schema.Types.ObjectId, required: true },
     label: { type: String, required: true },
   },

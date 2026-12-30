@@ -30,6 +30,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Página "Mis compras" con el historial y el detalle de cada orden
 - Cupones de descuento: el administrador los crea (porcentaje o monto fijo, compra mínima, vigencia y usos) y el comprador los aplica en el checkout, una vez por cuenta
 - Favoritos: un corazón en cada producto, la página "Mis favoritos" y un email cuando un favorito baja de precio o vuelve a tener stock
+- Reseñas de compradores: puntaje de 1 a 5 y comentario de quienes compraron y recibieron el producto, con el promedio en el catálogo y en el detalle
 
 **Roles**
 - **Comprador:** compra, ve sus compras y pide el arrepentimiento.
@@ -169,6 +170,9 @@ A tener en cuenta:
 | `POST` `GET` | `/api/orders` (compra el carrito propio; lista las compras propias) | Con sesión |
 | `GET` | `/api/favorites` (los favoritos propios) | Con sesión |
 | `POST` `DELETE` `PATCH` | `/api/favorites/:pid` (guardar, quitar, `{ notify }` para los avisos) | Con sesión |
+| `GET` | `/api/products/:pid/reviews?page=1` (reseñas de un producto) | Público |
+| `PUT` `DELETE` | `/api/products/:pid/reviews` (dejar, cambiar o borrar la reseña propia) | Quien compró y recibió el producto |
+| `PATCH` | `/api/products/:pid/reviews/:rid` (`{ hidden }`: ocultar o volver a mostrar) | Administrador |
 | `GET` | `/api/orders/:oid` | Dueño de la compra, ventas o administrador |
 | `PATCH` | `/api/orders/:oid/shipping` (avanzar el envío) | Ventas o administrador |
 | `POST` | `/api/orders/:oid/transfer` (comprobante y/o número de operación, multipart) | Dueño de la compra |

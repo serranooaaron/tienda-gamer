@@ -62,6 +62,15 @@ export const buildFaq = () => [
         ],
         keywords: "buscar buscador sugerencias acentos filtro ficha tecnica marca categoria recomendacion",
       },
+      {
+        id: "resenas",
+        q: "¿Cómo dejo una reseña de un producto?",
+        a: [
+          "Cuando tu compra figura como entregada, entra a \"Mis compras\", abre la compra y toca \"Dejar una reseña\" en el producto. Eliges de 1 a 5 estrellas y, si quieres, escribes un comentario. Solo opinan quienes compraron y recibieron el producto.",
+          "Se publica con tu nombre y la inicial de tu apellido. Puedes editarla o borrarla cuando quieras. La tienda oculta las reseñas con insultos, datos personales o publicidad; una reseña oculta ya no se puede cambiar.",
+        ],
+        keywords: "opinion opinar puntaje estrellas calificar comentario valoracion compradores",
+      },
     ],
   },
   {

@@ -111,6 +111,31 @@ test("compra con transferencia: datos de la cuenta, comprobante y confirmación 
     await expect(page).toHaveURL(/\/products/);
   };
 
+  await test.step("la tienda la marca retirada y el comprador deja su reseña", async () => {
+    await loginAs("admin@e2e.test", process.env.E2E_ADMIN_PASSWORD);
+    await page.goto(orderUrl);
+    await page.getByRole("button", { name: "Avisar que está lista para retirar" }).click();
+    await page.getByRole("button", { name: "Marcar retirada" }).click();
+    await expect(page.locator(".order-badges")).toContainText("Entregado");
+
+    await loginAs(email, password);
+    await page.goto(orderUrl);
+    await page.getByRole("link", { name: /Dejar una reseña/ }).click();
+    await expect(page).toHaveURL(/#resenas$/);
+    const reviews = page.locator("#resenas");
+    // Sin puntaje, avisa junto a las estrellas.
+    await reviews.getByRole("button", { name: "Publicar la reseña" }).click();
+    await expect(reviews.locator("#err-rating")).toHaveText("Elegí de 1 a 5 estrellas");
+    await reviews.locator(".star-input__star").nth(3).click();
+    await reviews.getByLabel(/Comentario/).fill("Llegó en perfecto estado");
+    await reviews.getByRole("button", { name: "Publicar la reseña" }).click();
+    await expect(page.getByText("¡Gracias por tu reseña!")).toBeVisible();
+    const mine = reviews.locator(".review", { hasText: "Tu reseña" });
+    await expect(mine).toContainText("Llegó en perfecto estado");
+    await expect(mine).toContainText("Tomás V.");
+    await expect(page.locator(".detail__info .rating")).toContainText("reseña");
+  });
+
   await test.step("se arrepiente y la tienda registra la devolución", async () => {
     await loginAs(email, password);
     await page.goto("/arrepentimiento");

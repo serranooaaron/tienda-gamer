@@ -1,0 +1,95 @@
+{{!-- Reseñas de un producto: resumen, formulario de quien puede opinar y la lista por páginas. --}}
+<section class="section reviews" id="resenas" aria-labelledby="reviews-title" data-reviews="{{product._id}}">
+  <div class="section__head">
+    <h2 id="reviews-title">Reseñas de compradores</h2>
+  </div>
+
+  <div class="reviews__layout">
+    <div class="reviews__side">
+      {{#if product.ratingCount}}
+        <div class="reviews__summary">
+          <p class="reviews__score"><strong>{{score product.ratingAvg}}</strong> <span>de 5</span></p>
+          <p class="reviews__total"><span class="stars" style="--score: {{product.ratingAvg}}" aria-hidden="true"></span> {{product.ratingCount}} {{#if (eq product.ratingCount 1)}}reseña{{else}}reseñas{{/if}}</p>
+          <ul class="reviews__bars">
+            {{#each reviews.breakdown}}
+              <li>
+                <span aria-hidden="true">{{rating}} ★</span>
+                <span class="reviews__bar" aria-hidden="true"><span style="width: {{percent}}%"></span></span>
+                <span aria-hidden="true">{{count}}</span>
+                <span class="sr-only">{{rating}} {{#if (eq rating 1)}}estrella{{else}}estrellas{{/if}}: {{count}} {{#if (eq count 1)}}reseña{{else}}reseñas{{/if}}</span>
+              </li>
+            {{/each}}
+          </ul>
+        </div>
+      {{/if}}
+
+      {{#if reviews.status.can}}
+        {{#with reviews.status}}
+          <form class="review-form" data-review-form novalidate>
+            <h3>{{#if mine}}Tu reseña{{else}}Contá cómo te resultó{{/if}}</h3>
+            <fieldset class="star-input" aria-describedby="err-rating">
+              <legend>Puntaje</legend>
+              <div class="star-input__row">
+                {{#each @root.reviews.ratings}}
+                  <label class="star-input__star" title="{{label}}">
+                    <input class="sr-only" type="radio" name="rating" value="{{value}}" data-label="{{label}}" {{#if (eq value ../mine.rating)}}checked{{/if}} />
+                    <span aria-hidden="true">★</span><span class="sr-only">{{value}} de 5: {{label}}</span>
+                  </label>
+                {{/each}}
+                <span class="star-input__label" data-review-rating-label aria-hidden="true"></span>
+              </div>
+              <p class="form-error" id="err-rating" data-review-error="rating" role="alert" hidden></p>
+            </fieldset>
+            <div class="field">
+              <label for="review-comment">Comentario <span class="field__hint">(opcional)</span></label>
+              <textarea class="input" id="review-comment" name="comment" rows="4" maxlength="{{@root.reviews.commentMax}}" aria-describedby="review-hint err-comment">{{mine.comment}}</textarea>
+              <span class="field__hint" id="review-hint">Se publica con tu nombre y la inicial de tu apellido.</span>
+              <p class="form-error" id="err-comment" data-review-error="comment" role="alert" hidden></p>
+            </div>
+            <div class="review-form__actions">
+              <button class="btn btn--primary" type="submit">{{#if mine}}Guardar los cambios{{else}}Publicar la reseña{{/if}}</button>
+              {{#if mine}}<button class="btn btn--ghost" type="button" data-review-delete>Borrar</button>{{/if}}
+            </div>
+          </form>
+        {{/with}}
+      {{else}}
+        <p class="reviews__note">
+          {{#if (eq reviews.status.reason "oculta")}}La tienda ocultó tu reseña porque no cumple las normas.
+          {{else if (eq reviews.status.reason "en-camino")}}Vas a poder opinar cuando recibas tu compra.
+          {{else if (eq reviews.status.reason "tienda")}}Opinan los compradores. {{#if isAdmin}}Podés ocultar las reseñas con insultos, datos personales o publicidad.{{/if}}
+          {{else}}Solo opinan quienes compraron y recibieron este producto.{{/if}}
+        </p>
+      {{/if}}
+    </div>
+
+    <div class="reviews__main">
+      {{#if reviews.list.length}}
+        <ol class="review-list">
+          {{#each reviews.list}}
+            <li class="review {{#if hidden}}review--hidden{{/if}}">
+              <div class="review__head">
+                <span class="stars" style="--score: {{rating}}" aria-hidden="true"></span><span class="sr-only">{{rating}} de 5 estrellas</span>
+                {{#if mine}}<span class="badge badge--ok">Tu reseña</span>{{/if}}
+                {{#if hidden}}<span class="badge badge--out">Oculta</span>{{/if}}
+              </div>
+              {{#if comment}}<p class="review__comment">{{comment}}</p>{{/if}}
+              <p class="review__meta"><strong>{{author}}</strong> · Compra verificada · <time datetime="{{isoDate createdAt}}">{{mediumDate createdAt}}</time>{{#if edited}} · editada{{/if}}</p>
+              {{#if @root.isAdmin}}
+                <button class="btn btn--sm" type="button" data-review-visibility="{{_id}}" data-hide="{{#if hidden}}0{{else}}1{{/if}}">{{#if hidden}}Volver a mostrar{{else}}Ocultar{{/if}}<span class="sr-only"> la reseña de {{author}}</span></button>
+              {{/if}}
+            </li>
+          {{/each}}
+        </ol>
+        {{#if reviews.pages}}
+          <nav class="pagination" aria-label="Páginas de reseñas">
+            {{#each reviews.pages}}
+              <a class="pagination__link {{#if active}}pagination__link--active{{/if}}" href="{{link}}" {{#if active}}aria-current="page"{{/if}}>{{#if label}}<span class="sr-only">{{label}}</span><span aria-hidden="true">{{symbol}}</span>{{else}}{{number}}{{/if}}</a>
+            {{/each}}
+          </nav>
+        {{/if}}
+      {{else}}
+        <p class="reviews__empty">Todavía no tiene reseñas.{{#if reviews.status.can}} La tuya puede ser la primera.{{/if}}</p>
+      {{/if}}
+    </div>
+  </div>
+</section>
