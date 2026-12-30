@@ -1616,11 +1616,17 @@ h1, h2 { text-wrap: balance; }
 .transfer-queue__item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--warn-fill); }
 .transfer-queue__who { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .transfer-queue__amount { font-variant-numeric: tabular-nums; }
-.transfer-queue__item small { flex-basis: 100%; color: var(--muted); overflow-wrap: anywhere; }
+.transfer-queue__item small { flex-basis: 100%; min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+@media (min-width: 600px) { .transfer-queue__item small { flex: 1 1 calc(100% - 130px); } }
 .transfer-queue__item .btn { margin-left: auto; }
 .refund-queue__item { border-left-color: var(--danger); }
 .refund-queue__help { margin: 0 0 10px; }
-.unused-payment { margin-bottom: 16px; overflow-wrap: anywhere; }
+.unused-payment, .withdrawal-notice { margin-bottom: 16px; overflow-wrap: anywhere; }
+.refund { border-left-color: var(--danger); }
+.refund .notice { margin: 0; }
+.refund__reason { margin: 0; overflow-wrap: anywhere; }
+.refund__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.sales-withdrawn { margin: 10px 0 0; }
 
 /* ===================== Usuarios y roles ===================== */
 .roles-guide__list { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }

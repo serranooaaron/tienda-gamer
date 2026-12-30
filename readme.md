@@ -18,7 +18,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 
 **Para clientes**
 - Inicio con destacado que rota, cinta de destacados en movimiento, banner "Armá tu PC" y categorías con su filtro (por ejemplo, motherboards AM5)
-- Botón de arrepentimiento: el cliente revoca una compra y recibe un número de trámite; páginas de términos y garantía
+- Botón de arrepentimiento: el cliente revoca una compra y recibe un número de trámite; la tienda recibe un aviso, registra la devolución del pago y el stock vuelve; páginas de términos y garantía
 - Catálogo con búsqueda sin distinguir acentos y sugerencias mientras se escribe, filtro por categoría, solo con stock, orden por precio y paginación
 - Detalle de producto con selector de cantidad limitado al stock y productos relacionados
 - Historial de precios: "Bajó de precio" con el precio anterior solo si rigió una semana o más, y gráfico de los últimos 90 días
@@ -179,4 +179,5 @@ A tener en cuenta:
 | `GET` `POST` `PATCH` | `/api/coupons` · `/api/coupons/:id` (`{ active }`) | Administrador general |
 | `GET` `PUT` | `/api/settings/payments` (cuotas sin interés) | Administrador |
 | `POST` | `/api/orders/:oid/arrepentimiento` (botón de arrepentimiento) | Dueño de la compra |
+| `POST` | `/api/orders/:oid/arrepentimiento/devolucion` (`{ credited, operationNumber }`: registrar la transferencia devuelta, o que nunca se acreditó) | Ventas o administrador |
 | `GET` | `/api/health` | Público |

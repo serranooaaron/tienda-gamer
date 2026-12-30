@@ -1,4 +1,5 @@
-// Emails de una compra: confirmada, arrepentimiento y avisos de envío.
+// Emails de una compra: confirmada, arrepentimiento (pedido, aviso a la tienda y devolución) y
+// avisos de envío.
 // El de compra confirmada sale una sola vez, cuando la orden pasa a "pagada".
 // El detalle sale de la orden guardada (productos, precios y total de la compra), nunca de lo
 // que informe la URL ni del catálogo actual. El formato lo arma renderEmail.
@@ -7,7 +8,7 @@ import { exactMoney } from "./money.js";
 import { appUrl, mailer } from "./mailer.js";
 import { renderEmail } from "./emailLayout.js";
 import { methodLabel } from "./paymentMethods.js";
-import { CARRIERS, formatAddress } from "./shipping.js";
+import { CARRIERS, formatAddress, wasDispatched } from "./shipping.js";
 import { getShippingSettings } from "../services/settings.service.js";
 
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
@@ -92,7 +93,9 @@ export const withdrawalEmail = ({ order, user, base, code, cancelled, wasSubmitt
     ? (wasSubmitted
       ? "Cancelamos la compra y los productos volvieron al stock. Como ya nos mandaste el comprobante, si la transferencia se acreditó te la devolvemos a la cuenta de origen y te escribimos cuando la hagamos."
       : "Como la compra todavía no estaba pagada, la cancelamos y los productos volvieron al stock. No tenés que hacer nada más.")
-    : `Vamos a gestionar el reintegro del pago ${byTransfer ? "con una transferencia a la cuenta de origen" : "por Mercado Pago"} y a escribirte con los pasos para devolver el producto. La devolución no tiene costo para vos.`;
+    : `Vamos a gestionar el reintegro del pago ${byTransfer ? "con una transferencia a la cuenta de origen" : "por Mercado Pago"} y te avisamos por email cuando esté hecho. ${wasDispatched(order)
+      ? "También te escribimos con los pasos para devolver el producto. La devolución no tiene costo para vos."
+      : "Si todavía no recibiste el producto, no tenés que devolver nada."}`;
   return build(`Arrepentimiento de la compra ${order.code} · trámite ${code}`, {
     preheader: `Guardá el número de trámite ${code}.`,
     badge: { label: "Arrepentimiento recibido", tone: "info" },
@@ -104,6 +107,76 @@ export const withdrawalEmail = ({ order, user, base, code, cancelled, wasSubmitt
     cta: link ? { label: "Ver la compra", url: link } : null,
     note: DEMO_PAYMENT,
     siteUrl: base,
+  });
+};
+
+// Para la tienda: hay plata que devolver o, si nadie había confirmado la transferencia
+// (unconfirmed), hay que mirar si entró.
+export const withdrawalStaffEmail = ({ order, user, base, unconfirmed = false }) => {
+  const { link, greeting } = context(order, user, base);
+  const byTransfer = order.payment?.provider === "transferencia";
+  const method = byTransfer ? "Transferencia" : methodLabel(order.payment?.method) || "Mercado Pago";
+  const operation = byTransfer ? order.transfer?.operationNumber : order.payment?.id;
+  const amount = exactMoney(order.total);
+  const next = unconfirmed
+    ? "La compra ya se canceló y los productos volvieron al stock. Fijate si la transferencia se acreditó: si entró, devolvela a la cuenta de origen. En los dos casos, registralo desde la compra."
+    : byTransfer
+      ? "Hacé la transferencia a la cuenta de origen y registrá su número desde la compra: ahí se cancela, los productos vuelven al stock y le avisamos al comprador."
+      : "Devolvé el pago desde la cuenta de Mercado Pago. Cuando Mercado Pago lo confirme, la compra se cancela sola, los productos vuelven al stock y le avisamos al comprador.";
+  return build(unconfirmed ? `Hay que revisar una transferencia: arrepentimiento de ${order.code}` : `Hay que devolver ${amount}: arrepentimiento de ${order.code}`, {
+    preheader: `Trámite ${order.withdrawal.code}. ${method}, ${amount}.`,
+    badge: { label: unconfirmed ? "Para revisar" : "Para devolver", tone: "alert" },
+    title: "Un comprador pidió el arrepentimiento",
+    greeting,
+    intro: [["Pidieron el arrepentimiento de la compra ", { strong: order.code }, ` del ${dateTime.format(new Date(order.createdAt))}.`]],
+    facts: [
+      { label: "Número de trámite", value: order.withdrawal.code },
+      { label: "Monto", value: amount },
+      { label: operation ? `${method} · N.º de operación` : "Forma de pago", value: operation || method },
+    ],
+    body: [
+      [{ strong: "Qué hacer: " }, next],
+      ...(wasDispatched(order) ? ["La compra ya se había despachado: coordiná con el comprador la vuelta de los productos, sin costo para él."] : []),
+      ...(order.withdrawal.reason ? [`Motivo que escribió: ${order.withdrawal.reason}`] : []),
+    ],
+    cta: link ? { label: "Ver la compra", url: link } : null,
+    note: DEMO_PAYMENT,
+    siteUrl: base,
+  });
+};
+
+// Para el comprador: la devolución está hecha, o la transferencia nunca entró.
+export const refundEmail = ({ order, user, base }) => {
+  const { link, greeting } = context(order, user, base);
+  const { refund, code } = order.withdrawal;
+  const byTransfer = order.payment?.provider === "transferencia";
+  const amount = exactMoney(refund.amount);
+  const common = { greeting, cta: link ? { label: "Ver la compra", url: link } : null, note: DEMO_PAYMENT, siteUrl: base };
+  if (!refund.credited) {
+    return build(`La transferencia de la compra ${order.code} no se acreditó · Tienda Gamer`, {
+      ...common,
+      preheader: "La compra ya está cancelada y no hay un pago para devolver.",
+      badge: { label: "Trámite cerrado", tone: "info" },
+      title: "No encontramos tu transferencia",
+      intro: [["Revisamos la cuenta por el arrepentimiento de la compra ", { strong: order.code }, " y la transferencia no se acreditó, así que no hay un pago para devolver."]],
+      facts: [{ label: "Número de trámite", value: code }],
+      body: ["Si en tu banco figura como enviada, respondé este email con el comprobante y lo volvemos a mirar."],
+    });
+  }
+  return build(`Devolvimos el pago de la compra ${order.code} · Tienda Gamer`, {
+    ...common,
+    preheader: `Son ${amount}${byTransfer ? ", con una transferencia a la cuenta de origen" : ", por Mercado Pago"}.`,
+    badge: { label: "Pago devuelto", tone: "ok" },
+    title: "Ya te devolvimos el pago",
+    intro: [["Terminamos el arrepentimiento de la compra ", { strong: order.code }, `: te devolvimos ${amount} ${byTransfer ? "con una transferencia a la cuenta de origen" : "por Mercado Pago"}.`]],
+    facts: [
+      { label: "Número de trámite", value: code },
+      { label: "Monto", value: amount },
+      { label: "N.º de operación", value: refund.reference },
+    ],
+    body: [byTransfer
+      ? "Puede tardar unas horas en verse en tu cuenta."
+      : "Según el medio de pago, puede tardar unos días en verse en tu cuenta o en el resumen de la tarjeta."],
   });
 };
 
@@ -160,6 +233,14 @@ export const sendWithdrawalEmail = async (order, { code, cancelled, wasSubmitted
   const user = await findBuyer(order);
   if (!user) return false;
   await deliver(user, withdrawalEmail({ order, user, base: appUrl(), code, cancelled, wasSubmitted }));
+  return true;
+};
+
+// La devolución de un arrepentimiento, ya resuelta.
+export const sendRefundEmail = async (order) => {
+  const user = await findBuyer(order);
+  if (!user) return false;
+  await deliver(user, refundEmail({ order, user, base: appUrl() }));
   return true;
 };
 

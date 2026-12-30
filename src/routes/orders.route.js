@@ -7,7 +7,7 @@ import { ShippingError, advanceShipping } from "../services/shipping.service.js"
 import { CheckoutError, createOrderFromCart } from "../services/orders.service.js";
 import { startPayment } from "../services/payments.service.js";
 import { PaymentError } from "../services/mercadoPago.js";
-import { WithdrawalError, requestWithdrawal } from "../services/withdrawal.service.js";
+import { WithdrawalError, registerRefund, requestWithdrawal } from "../services/withdrawal.service.js";
 import { TransferError, confirmTransfer, findSubmittableOrder, rejectTransfer, submitTransfer } from "../services/transfer.service.js";
 import { limitReceiptUploads, receiveReceipts } from "../utils/receiptUpload.js";
 
@@ -74,6 +74,23 @@ ordersRouter.post("/:oid/arrepentimiento", async (req, res) => {
       return res.status(error.status).json({ status: "error", message: error.message, ...(error.code ? { code: error.code } : {}) });
     }
     return res.status(500).json({ status: "error", message: "No pudimos registrar el pedido. Probá de nuevo en unos minutos." });
+  }
+});
+
+// Ventas o el administrador: { credited, operationNumber }. Registra la transferencia de vuelta o,
+// con credited: false, que la del comprador nunca se acreditó.
+ordersRouter.post("/:oid/arrepentimiento/devolucion", requireStaff, async (req, res) => {
+  try {
+    const { credited, operationNumber } = req.body ?? {};
+    const order = await registerRefund({ orderId: req.params.oid, actor: req.user, credited, operationNumber, ip: req.ip });
+    const message = credited ? `Devolución de ${order.code} registrada: le avisamos al comprador` : `Trámite de ${order.code} cerrado: le avisamos al comprador`;
+    return res.json({ status: "success", message, payload: { status: order.status } });
+  } catch (error) {
+    if (error instanceof WithdrawalError) {
+      return res.status(error.status).json({ status: "error", message: error.message, ...(error.field ? { field: error.field } : {}) });
+    }
+    console.error("No pudimos registrar la devolución", error);
+    return res.status(500).json({ status: "error", message: "No pudimos registrar la devolución. Probá de nuevo en unos minutos." });
   }
 });
 

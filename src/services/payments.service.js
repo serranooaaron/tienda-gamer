@@ -11,7 +11,7 @@ import Order from "../models/order.model.js";
 import Product from "../models/product.model.js";
 import { PaymentError, mercadoPago } from "./mercadoPago.js";
 import { appUrl } from "../utils/mailer.js";
-import { sendOrderPaidEmail } from "../utils/orderEmails.js";
+import { sendOrderPaidEmail, sendRefundEmail } from "../utils/orderEmails.js";
 import { closeReceipts } from "./transfer.service.js";
 import { releaseCouponOf } from "./coupons.service.js";
 import { recordUnusedPayment, settleUnusedPayment } from "./unusedPayments.service.js";
@@ -43,11 +43,11 @@ const findOwnOrder = async (orderId, userId) => {
 
 // Cancela una orden y devuelve su stock. La transición es condicional: si dos procesos
 // cancelan a la vez (un aviso y el vencimiento), solo uno la encuentra y el stock vuelve una vez.
-// match: condiciones extra sobre la orden, dentro de la misma operación.
-export const cancelOrder = async (orderId, fromStatuses = [PAYABLE], reason = "vencida", match = {}) => {
+// match: condiciones extra sobre la orden; set: otros campos para guardar. Van en la misma operación.
+export const cancelOrder = async (orderId, fromStatuses = [PAYABLE], reason = "vencida", match = {}, set = {}) => {
   const cancelled = await Order.findOneAndUpdate(
     { ...match, _id: orderId, status: mongoose.trusted({ $in: fromStatuses }) },
-    { $set: { status: "cancelada", cancelReason: reason, cancelledAt: new Date() } },
+    { $set: { ...set, status: "cancelada", cancelReason: reason, cancelledAt: new Date() } },
     { returnDocument: "after" },
   ).lean();
   if (!cancelled) return null;
@@ -144,7 +144,18 @@ const applyPayment = async (order, payment) => {
       ? await cancelOrder(order._id, ["pagada"], reason, { "payment.id": paymentId })
       : await cancelOrder(order._id, [PAYABLE, "pagada"], reason, { $or: [{ status: PAYABLE }, { "payment.id": paymentId }] });
     if (cancelled) {
-      await Order.updateOne({ _id: order._id }, { $set: paymentInfo });
+      // Con el arrepentimiento pedido, este reintegro es la devolución que faltaba.
+      const refund = payment.status === "refunded" && cancelled.withdrawal?.code
+        ? { at: new Date(), credited: true, amount: Number(payment.transaction_amount) || order.total, reference: paymentId, byEmail: null }
+        : null;
+      const updated = await Order.findOneAndUpdate(
+        { _id: order._id },
+        { $set: { ...paymentInfo, ...(refund ? { "withdrawal.refund": refund } : {}) } },
+        { returnDocument: "after" },
+      ).lean();
+      if (refund) {
+        sendRefundEmail(updated).catch((error) => console.error(`No se pudo avisar la devolución de ${order.code}: ${error.message}`));
+      }
       return;
     }
     // Un intento cancelado de una compra pendiente sigue abajo, como un rechazo: queda anotado y

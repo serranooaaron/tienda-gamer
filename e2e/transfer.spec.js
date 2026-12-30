@@ -101,4 +101,33 @@ test("compra con transferencia: datos de la cuenta, comprobante y confirmación 
     expect(paid.text).toContain("Confirmamos tu transferencia");
     expect(paid.text).toContain("N.º de operación: 84512377");
   });
+
+  const loginAs = async (user, secret) => {
+    await page.context().clearCookies();
+    await page.goto("/login");
+    await page.getByLabel("Email", { exact: true }).fill(user);
+    await page.getByLabel("Contraseña", { exact: true }).fill(secret);
+    await page.getByRole("button", { name: "Ingresar" }).click();
+    await expect(page).toHaveURL(/\/products/);
+  };
+
+  await test.step("se arrepiente y la tienda registra la devolución", async () => {
+    await loginAs(email, password);
+    await page.goto("/arrepentimiento");
+    await page.getByRole("button", { name: "Pedir el arrepentimiento" }).click();
+    await expect(page.locator("[data-withdrawal-done]")).toContainText("con una transferencia a la cuenta de origen");
+
+    await loginAs("admin@e2e.test", process.env.E2E_ADMIN_PASSWORD);
+    await page.goto("/admin/ventas");
+    const code = (await lastEmail(request, email, "Arrepentimiento de la compra")).subject.match(/TG-\w+/)[0];
+    await page.locator(".refund-queue__item", { hasText: code }).getByRole("link", { name: "Resolver" }).click();
+    await expect(page).toHaveURL(orderUrl);
+    await page.getByLabel("Número de operación de la devolución").fill("90117745");
+    await page.getByRole("button", { name: "Registrar la devolución" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Sí, ya la hice" }).click();
+    await expect(page.locator(".order-badges")).toContainText("Cancelada");
+    await expect(page.locator(".withdrawal-notice")).toContainText("90117745");
+    const refunded = await lastEmail(request, email, "Devolvimos el pago");
+    expect(refunded.text).toContain("90117745");
+  });
 });
