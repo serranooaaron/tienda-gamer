@@ -17,6 +17,8 @@ src/
   services/bank.service.js    Datos bancarios: cambio con contraseña y confirmación por email, aviso y registro
   services/transfer.service.js  Pago por transferencia: comprobante, confirmación, rechazo y cola del panel
   services/orders.service.js  Checkout: convierte el carrito en una orden, con su envío
+  services/payments.service.js  Pago con Mercado Pago: preferencia, vuelta, avisos firmados y vencimiento de las compras
+  services/unusedPayments.service.js  Pagos aprobados que ninguna compra usó: registro, avisos y lista para reintegrar
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   services/favorites.service.js  Favoritos: guardar, quitar, avisos por producto y el barrido que manda los emails
@@ -41,6 +43,61 @@ scripts/mongo-memoria.js    MongoDB en memoria para dev:memory, tests y e2e, y l
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Varios pagos para una misma compra (29/12/2026)
+
+### Qué cambió
+
+- El vencimiento o el reintegro de un intento viejo ya no cancela una compra que se pagó con otro medio.
+- Un intento cancelado deja la compra pendiente: se puede pagar con otro medio hasta que venza la reserva. Antes la cancelaba.
+- Un pago que se aprueba cuando la compra ya estaba cancelada, o un segundo pago de la misma compra, queda registrado para reintegrar. Aparece en "Pagos para reintegrar" del panel de ventas y en el detalle de la compra, y sale un email a quien compró, a ventas y al administrador. Antes solo quedaba una línea en el log del servidor.
+
+### Piezas
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `applyPayment` | `src/services/payments.service.js` | Aplica a la compra lo que informa la API sobre un pago |
+| `cancelOrder` | `src/services/payments.service.js` | Acepta condiciones extra (`match`), que van en la misma operación que el cambio de estado |
+| `recordUnusedPayment` | `src/services/unusedPayments.service.js` | Registra un pago sin uso y manda los avisos |
+| `settleUnusedPayment` | `src/services/unusedPayments.service.js` | Lo marca como reintegrado cuando Mercado Pago avisa |
+| `refundQueue` | `src/services/unusedPayments.service.js` | La lista del panel: los más viejos primero |
+| `unusedPayments` | `src/models/order.model.js` | Los pagos sin uso de cada compra: número, monto, medio, motivo y estado |
+| Emails | `src/utils/unusedPaymentEmails.js` | Uno para quien compró y otro para la tienda |
+
+### Cómo funciona
+
+Una compra puede tener varios pagos: por ejemplo, un cupón de Rapipago que nunca se pagó y después una tarjeta. Cada aviso de Mercado Pago habla de un solo pago, así que siempre se compara su número con el del pago que la compra tiene guardado.
+
+| Llega un pago… | Compra pendiente | Pagada con ese pago | Pagada con otro | Cancelada |
+|---|---|---|---|---|
+| aprobado | pasa a pagada | nada (aviso repetido) | se registra como duplicado | se registra para reintegrar |
+| rechazado | sigue pendiente | nada | nada | nada |
+| cancelado | sigue pendiente | se cancela | nada | nada |
+| reintegrado o contracargo | se cancela | se cancela | nada | nada |
+
+1. **Aprobado:** se intenta pasar la compra de pendiente a pagada con una actualización condicional. Si no cambió nada, se vuelve a leer la compra: si la pagó ese mismo pago, es un aviso repetido; si no, el pago se registra como sin uso.
+2. **Registro:** la condición "este número no está en la lista" va en la misma operación que el alta. Un aviso repetido, o varios a la vez, dejan un registro y un solo juego de emails.
+3. **Reintegro:** se hace desde la cuenta de Mercado Pago. Cuando llega el aviso de que el pago se devolvió, pasa a "reintegrado" y sale de la lista. No se toca el estado ni el stock de la compra.
+4. **Intento fallido con otro en proceso:** el rechazo de una tarjeta no reemplaza los datos de un pago en efectivo que sigue en proceso, así la compra lo espera sus 3 días.
+
+### Por qué así
+
+- **La compra cancelada no se revive:** su stock volvió a la venta y otra persona pudo comprarlo. Devolver el pago es siempre correcto.
+- **El reintegro no se dispara solo:** mover plata queda en manos de una persona, que lo ve en la cuenta de Mercado Pago.
+- **Se vuelve a leer la compra después de intentar el cambio:** dos pagos aprobados a la vez leen los dos "pendiente". Decidir con la primera lectura perdería uno.
+- **Índice parcial:** solo entran las compras con un pago por reintegrar, que son muy pocas.
+
+### Límites conocidos
+
+- La lista depende del aviso de Mercado Pago para saber que el pago se devolvió. Si el webhook no está configurado, el pago sigue en la lista.
+- Un reintegro parcial no lo saca de la lista: Mercado Pago lo sigue informando como aprobado.
+- Los pagos de este tipo anteriores a este cambio no se registraron: están en los logs o en la cuenta de Mercado Pago.
+
+### Tests
+
+`test/unusedPayments.test.js`: intentos viejos cancelados, reintegrados y con contracargo, el reintegro del pago correcto, un intento cancelado y otro medio, el vencimiento, un pago en proceso con un rechazo en el medio, compra cancelada, duplicado, dos aprobados a la vez, avisos repetidos, los emails y su falla, el reintegro, la vuelta del comprador, el panel, los permisos y las compras anteriores sin el campo.
 
 ---
 
@@ -1262,7 +1319,7 @@ Cuando `express-handlebars` publique una versión que ya traiga `glob` 14.0.6 o 
 ### Por qué
 
 - **Atado a la transición y no a "se recibió un pago aprobado":** Mercado Pago puede avisar varias veces, y el comprador puede volver después del webhook. La transición condicional ocurre una sola vez, así que el email también, sin guardar un campo extra.
-- **Un pago aprobado para una compra vencida** no revive la compra (el stock pudo venderse) y por eso tampoco envía el email: queda en el log para el reintegro manual, como antes.
+- **Un pago aprobado para una compra vencida** no revive la compra (el stock pudo venderse) y por eso tampoco envía el email de confirmación: queda para reintegrar (ver "Varios pagos para una misma compra").
 - **Si el email falla, la compra queda pagada igual.** El email confirma; no es parte del pago.
 - **De paso:** el test de "olvidé mi contraseña" usaba la palabra `"corta"` como contraseña débil y ggshield la marcaba (ignorada en el panel de GitGuardian). Ahora es un texto generado.
 
@@ -1575,7 +1632,7 @@ En `test/assistant.test.js` (6 tests):
 - **Firma y consulta a la API:** la firma prueba que el aviso viene de Mercado Pago. Además, el estado nunca se toma del cuerpo del aviso: se consulta a la API con el token de la tienda.
 - **Transiciones condicionales:** `cancelOrder` usa `findOneAndUpdate({ _id, status: { $in: … } })`. De dos procesos que cancelan a la vez (un aviso repetido y el vencimiento), solo uno encuentra la orden y el stock vuelve una vez. Hay tests con avisos simultáneos.
 - **Responder 500 cuando falla:** Mercado Pago reintenta los avisos que no recibieron 200. Como todo es condicional, reintentar no aplica nada dos veces.
-- **Un pago aprobado para una orden ya cancelada no la revive:** el stock pudo venderse a otra persona. Queda en el log para un reintegro manual. Es un caso muy raro, porque la preferencia vence con la orden.
+- **Un pago aprobado para una orden ya cancelada no la revive:** el stock pudo venderse a otra persona. Queda para reintegrar en el panel de ventas (ver "Varios pagos para una misma compra"). Es un caso muy raro, porque la preferencia vence con la orden.
 - **2 horas de reserva:** alcanza para pagar con tarjeta o con dinero en cuenta, sin dejar el stock trabado un día entero. Los pagos en efectivo, que quedan "en proceso", tienen 3 días.
 
 ### Límites conocidos
