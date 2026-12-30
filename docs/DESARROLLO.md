@@ -46,6 +46,31 @@ Un patrón que se repite: **los módulos que necesitan el servidor y el navegado
 
 ---
 
+## Mongoose 9.13.6 y minimatch 11.0.13 (29/12/2026)
+
+### Qué cambió
+
+- `mongoose` pasó de 9.13.2 a 9.13.6, fijada en `package.json`. El driver `mongodb` sigue en 7.9.1.
+- `minimatch`, dentro de `express-handlebars`, pasó de 11.0.9 a 11.0.13 en el bloque `overrides`. `glob` y `brace-expansion` no cambian.
+- No cambia código de la tienda.
+
+### Por qué
+
+- **Mongoose:** aviso [GHSA-5cx5-32j5-vrmm](https://github.com/advisories/GHSA-5cx5-32j5-vrmm), corregido en 9.13.5. Si una app pasa un objeto del visitante como opciones de una consulta, una clave `__proto__` podía colar opciones, por ejemplo para devolver campos marcados `select: false`. La tienda arma esas opciones en el servidor (`limit`, `page`, `select` y `sort` en `products.route.js` y `views.route.js`), así que no estaba expuesta.
+- **minimatch:** aviso [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w), corregido en 11.0.10. `express-handlebars` la usa con las rutas de las plantillas, no con texto de los visitantes.
+- **Por qué estas versiones:** las dos tienen dos semanas o más publicadas. Mongoose 9.13.7 y 9.14 salieron hace menos de una semana.
+
+### Límite conocido
+
+`minimatch` 11.0.13 tiene otro aviso, [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr): un patrón armado a propósito puede trabar el proceso. Se corrige en 11.0.25, publicada el 25/12/2026 y que además pide versiones más nuevas de `brace-expansion` y `@isaacs/nonrecursive-glob-match`. Para explotarlo hay que elegir el patrón, y acá los patrones son fijos.
+
+### Tests
+
+- Suite completa sobre `mongodb-memory-server`: 521 tests en verde, incluidos los de inyección NoSQL con `sanitizeFilter`.
+- Punta a punta con Playwright: 16 tests en escritorio y celular.
+
+---
+
 ## Varios pagos para una misma compra (29/12/2026)
 
 ### Qué cambió
