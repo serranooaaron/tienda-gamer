@@ -9,7 +9,7 @@ Para instalar y ejecutar el proyecto, ver el [README](../readme.md).
 src/
   app.js                    Arma Express: cabeceras, rutas y vistas (sin abrir el puerto, para los tests)
   server.js                 Conecta la base, abre el puerto y apaga de forma ordenada
-  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios, foto de producto, comprobante, cambio bancario pendiente, aviso bancario pendiente)
+  models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios, foto de producto, comprobante, reseña, cambio bancario pendiente, aviso bancario pendiente)
   routes/                   API (/api/...) y vistas renderizadas en el servidor
   middlewares/              Sesión (rol, nombre y email leídos de la base), permisos, cabeceras de seguridad y manejo común de errores
   utils/roles.js            Roles (comprador, ventas y despacho, administrador general) y qué ve cada uno
@@ -23,6 +23,7 @@ src/
   services/shipping.service.js  Avance del envío desde el panel (despachado, listo para retirar, entregado)
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   services/favorites.service.js  Favoritos: guardar, quitar, avisos por producto y el barrido que manda los emails
+  services/reviews.service.js  Reseñas: quién puede opinar, promedio del producto, lista por páginas y moderación
   services/lowStock.service.js  Stock bajo: la lista del panel y el aviso por email al administrador
   services/search.service.js  Sugerencias del buscador: productos, categorías y marcas sin distinguir acentos
   services/coupons.service.js  Cupones de descuento: validar, reservar y devolver usos, y el panel del administrador
@@ -46,6 +47,55 @@ scripts/mongo-memoria.js    MongoDB en memoria para dev:memory, tests y e2e, y l
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Reseñas de compradores (30/12/2026)
+
+### Qué se agregó
+
+Quien compró un producto y ya lo recibió puede puntuarlo de 1 a 5 y dejar un comentario. El promedio se ve en las tarjetas del catálogo y en el detalle, donde también está la lista completa.
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `Review` | `src/models/review.model.js` | Producto, persona, puntaje, comentario (hasta 1000 caracteres) y si está oculta. Índice único por producto y persona |
+| `ratingAvg`, `ratingCount` | `src/models/product.model.js` | Promedio y cantidad de reseñas visibles, guardados en el producto |
+| Servicio | `src/services/reviews.service.js` | `reviewStatus`, `saveReview`, `deleteReview`, `setReviewHidden`, `listReviews`, `ratingBreakdown`, `refreshRating`, `removeReviewsOfProduct` |
+| API | `src/routes/reviews.route.js` | `GET`, `PUT` y `DELETE /api/products/:pid/reviews`; `PATCH /api/products/:pid/reviews/:rid` para el administrador |
+| Vistas | `partials/reviews.handlebars`, `partials/rating.handlebars` | La sección del detalle, y las estrellas con el número |
+| Navegador | `public/js/reviews.js` | Publicar, editar, borrar y moderar |
+| Compra | `orderDetail.handlebars` | "Dejar una reseña" o "Ver tu reseña" en cada producto recibido |
+
+### Cómo funciona
+
+1. `reviewStatus` busca las compras de la persona con ese producto. Vale una compra pagada, entregada y sin arrepentimiento (`wasReceived`). La página usa la misma función para mostrar el formulario o explicar por qué todavía no puede opinar.
+2. `PUT` crea la reseña o reemplaza la anterior: hay una sola por persona y producto. Solo se leen `rating` y `comment`; el autor sale de la sesión.
+3. Después de cada cambio, `refreshRating` calcula el promedio desde las reseñas visibles y lo guarda en el producto. Luego vuelve a calcularlo y, si otra reseña cambió en el medio, lo guarda de nuevo.
+4. El administrador puede ocultar una reseña desde el detalle del producto. Deja de verse y de contar, y el cambio queda en el registro (`resena.ocultada`, `resena.restaurada`) con el texto que tenía.
+5. Al borrar un producto se borran sus reseñas.
+
+### Por qué así
+
+- **Promedio guardado en el producto:** el catálogo muestra muchas tarjetas y no hace una consulta por cada una. Se recalcula entero en vez de sumar y restar, así un error no se arrastra. `pickProductFields` no incluye estos campos: ni el panel ni la importación pueden escribirlos.
+- **Ocultar en vez de borrar:** se puede deshacer y queda registrado. Quien la escribió no puede editarla ni borrarla, porque si no la publicaría otra vez.
+- **Nombre e inicial:** la reseña muestra "Ana P.". La API pública no devuelve el email ni el id de la cuenta.
+- **Las cuentas de la tienda no opinan,** aunque hayan comprado.
+- **Compras anteriores a los envíos:** no tienen forma de marcarse entregadas, así que alcanza con que estén pagadas.
+- **`{{> reviews}}` va sin sangría** en `productDetail.handlebars`: Handlebars suma la sangría del parcial a cada renglón, también dentro del comentario que se edita.
+
+### Hoja de estilos
+
+`styles.css` tenía una media query de celular sin cerrar, y todo lo que seguía solo se aplicaba en pantallas de hasta 520 px: en computadora, las sugerencias del buscador y el stock bajo del panel se veían sin diseño. `test/styles.test.js` revisa ahora que cada bloque se cierre.
+
+### Límites conocidos
+
+- El catálogo no se ordena por puntaje.
+- No se avisa por email que ya se puede opinar, ni al administrador que llegó una reseña.
+- Si alguien se arrepiente de la compra después de opinar, su reseña queda: el producto lo recibió.
+
+### Tests
+
+`test/reviews.test.js` (24): quién puede opinar y quién no, una reseña por persona, envíos a la vez, datos inválidos y campos de más, páginas, moderación y su registro, borrado de productos, productos y compras anteriores, y las vistas con el texto escapado. `test/styles.test.js` (1). La prueba de punta a punta de la transferencia ahora sigue hasta marcar la compra retirada y dejar una reseña.
 
 ---
 
