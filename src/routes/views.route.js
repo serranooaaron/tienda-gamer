@@ -26,6 +26,7 @@ import { CATEGORIES as CATALOG, GROUPS, specSheet } from "../../public/js/catalo
 import { ORDER_TTL_MINUTES, confirmPayment } from "../services/payments.service.js";
 import { PaymentError, paymentsConfigured } from "../services/mercadoPago.js";
 import { refundQueue } from "../services/unusedPayments.service.js";
+import { safeNext } from "../utils/nextPath.js";
 import { clearInterests, readInterests, recordInterest, topInterest } from "../utils/interests.js";
 import { catalogFacets, filtersToMatch, readCatalogFilters } from "../utils/catalogFilters.js";
 import { SALES_PERIODS, SALES_STATUSES, readSalesFilters, salesReport } from "../services/sales.service.js";
@@ -781,12 +782,8 @@ viewsRouter.get("/admin/envios", requireStaff, async (req, res) => {
   }
 });
 
-// Solo se aceptan rutas internas como destino tras el login (evita redirecciones abiertas a otros sitios).
-const safeNext = (value) =>
-  typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : "/products";
-
 const authPage = (view, title) => (req, res) => {
-  const next = safeNext(req.query.next);
+  const next = safeNext(req.query.next, "/products");
   if (req.user) return res.redirect(next);
   // El registro muestra la lista de requisitos de la contraseña desde el primer momento.
   return res.render(view, { title, next, passwordRules: passwordChecks("").map(({ id, label }) => ({ id, label })) });
