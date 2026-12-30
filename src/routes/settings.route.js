@@ -1,6 +1,7 @@
 import express from "express";
 import { requireAdmin } from "../middlewares/auth.middleware.js";
 import { BankError, confirmBankChange, getBankSettings, requestBankChange, setTransferEnabled } from "../services/bank.service.js";
+import { serverError } from "../utils/errorResponses.js";
 import {
   SettingsInputError, getPaymentSettings, getShippingSettings, updatePaymentSettings, updateShippingSettings,
 } from "../services/settings.service.js";
@@ -11,8 +12,8 @@ const settingsRouter = express.Router();
 settingsRouter.get("/payments", requireAdmin, async (_req, res) => {
   try {
     res.json({ status: "success", payload: await getPaymentSettings() });
-  } catch {
-    res.status(500).json({ status: "error", message: "No pudimos leer los ajustes de pago" });
+  } catch (error) {
+    serverError(res, error, "No pudimos leer los ajustes de pago");
   }
 });
 
@@ -21,15 +22,15 @@ settingsRouter.put("/payments", requireAdmin, async (req, res) => {
     res.json({ status: "success", payload: await updatePaymentSettings(req.body) });
   } catch (error) {
     if (error instanceof SettingsInputError) return res.status(400).json({ status: "error", message: error.message });
-    res.status(500).json({ status: "error", message: "No pudimos guardar los ajustes de pago" });
+    serverError(res, error, "No pudimos guardar los ajustes de pago");
   }
 });
 
 settingsRouter.get("/shipping", requireAdmin, async (_req, res) => {
   try {
     res.json({ status: "success", payload: await getShippingSettings() });
-  } catch {
-    res.status(500).json({ status: "error", message: "No pudimos leer los ajustes de envío" });
+  } catch (error) {
+    serverError(res, error, "No pudimos leer los ajustes de envío");
   }
 });
 
@@ -38,7 +39,7 @@ settingsRouter.put("/shipping", requireAdmin, async (req, res) => {
     res.json({ status: "success", payload: await updateShippingSettings(req.body) });
   } catch (error) {
     if (error instanceof SettingsInputError) return res.status(400).json({ status: "error", message: error.message });
-    res.status(500).json({ status: "error", message: "No pudimos guardar los ajustes de envío" });
+    serverError(res, error, "No pudimos guardar los ajustes de envío");
   }
 });
 
@@ -46,8 +47,7 @@ const bankFailure = (res, error, fallback) => {
   if (error instanceof BankError) {
     return res.status(error.status).json({ status: "error", message: error.message, ...(error.field ? { field: error.field } : {}) });
   }
-  console.error(fallback, error);
-  return res.status(500).json({ status: "error", message: fallback });
+  return serverError(res, error, fallback);
 };
 
 // Datos bancarios para la transferencia: solo el administrador general.

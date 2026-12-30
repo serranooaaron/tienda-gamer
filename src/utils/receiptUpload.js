@@ -4,6 +4,7 @@
 // primeros bytes de cada archivo.
 import multer from "multer";
 import { RECEIPT_TYPES } from "../models/receipt.model.js";
+import { serverError } from "./errorResponses.js";
 
 export const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
 export const MAX_RECEIPTS_PER_SUBMIT = 3;
@@ -71,7 +72,7 @@ export const receiveReceipts = (req, res, next) => {
   upload(req, res, (error) => {
     if (error) {
       const message = messageFor(error);
-      if (!message) return res.status(500).json({ status: "error", message: "No pudimos recibir el comprobante" });
+      if (!message) return serverError(res, error, "No pudimos recibir el comprobante");
       return res.status(400).json({ status: "error", message, field: "receipts" });
     }
     const files = req.files ?? [];

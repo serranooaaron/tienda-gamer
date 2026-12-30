@@ -12,6 +12,7 @@ import { applyImport, planImport, previewOf } from "../services/catalogImport.js
 import { priceChangeUpdate, priceEntry } from "../utils/priceHistory.js";
 import { suggest } from "../services/search.service.js";
 import { removeFavoritesOfProduct } from "../services/favorites.service.js";
+import { serverError } from "../utils/errorResponses.js";
 
 const productsRouter = express.Router();
 
@@ -26,7 +27,7 @@ const productErrorResponse = (res, error, fallbackMessage) => {
   if (error.code === 11000) {
     return res.status(409).json({ status: "error", message: "Ya existe un producto con ese titulo o codigo" });
   }
-  return res.status(500).json({ status: "error", message: fallbackMessage });
+  return serverError(res, error, fallbackMessage);
 };
 
 // Un solo producto destacado a la vez: al elegir uno nuevo se desmarca el anterior.
@@ -75,8 +76,7 @@ const imageFailure = (res, error, fallback) => {
   if (error instanceof ProductImageError || error instanceof RemoteImageError) {
     return res.status(error.status).json({ status: "error", message: error.message });
   }
-  console.error(fallback, error);
-  return res.status(500).json({ status: "error", message: fallback });
+  return serverError(res, error, fallback);
 };
 
 // Guarda una foto (ya achicada por el panel) y devuelve su dirección pública. Si vino de un
@@ -207,9 +207,7 @@ productsRouter.get("/", async (req, res) => {
 
     res.status(200).json(response);
   } catch (error) {
-    res
-      .status(500)
-      .json({ status: "error", message: "Error al listar los productos" });
+    serverError(res, error, "Error al listar los productos");
   }
 });
 
@@ -222,7 +220,7 @@ productsRouter.get("/suggest", async (req, res) => {
     res.set("Cache-Control", "public, max-age=60");
     return res.json({ status: "success", payload });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "No pudimos buscar sugerencias" });
+    return serverError(res, error, "No pudimos buscar sugerencias");
   }
 });
 
@@ -239,7 +237,7 @@ productsRouter.get("/:pid/stock", async (req, res) => {
     res.set("Cache-Control", "no-store");
     return res.json({ status: "success", payload: { stock: product.stock } });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "Error al consultar el stock" });
+    return serverError(res, error, "Error al consultar el stock");
   }
 });
 
@@ -260,10 +258,7 @@ productsRouter.get("/:pid", async (req, res) => {
 
     res.status(200).json({ status: "success", payload: product });
   } catch (error) {
-    res.status(500).json({
-      status: "error",
-      message: "Error al traer un producto por su id",
-    });
+    serverError(res, error, "Error al traer un producto por su id");
   }
 });
 
@@ -322,9 +317,7 @@ productsRouter.delete("/:pid", requireAdmin, async (req, res) => {
 
     res.status(204).send({});
   } catch (error) {
-    res
-      .status(500)
-      .json({ status: "error", message: "Error al borrar el producto" });
+    serverError(res, error, "Error al borrar el producto");
   }
 });
 

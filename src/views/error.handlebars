@@ -1,5 +1,9 @@
 <main class="container error-page">
   <h1>{{code}}</h1>
   <p>{{message}}</p>
-  <a class="btn btn--primary" href="/products">Ir al catálogo</a>
+  <div class="error-page__actions">
+    {{!-- Un enlace vacío vuelve a pedir esta misma dirección. --}}
+    {{#if canRetry}}<a class="btn btn--primary" href="">Volver a intentar</a>{{/if}}
+    <a class="btn {{#unless canRetry}}btn--primary{{/unless}}" href="/products">Ir al catálogo</a>
+  </div>
 </main>

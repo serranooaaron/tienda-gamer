@@ -41,6 +41,7 @@ import { LOW_STOCK, lowStockReport } from "../services/lowStock.service.js";
 import { MAX_FAVORITES, favoriteIdsOf, listFavorites } from "../services/favorites.service.js";
 import { CATEGORY_BANNERS, PROMO, catalogHref } from "../data/homeBanners.js";
 import { WITHDRAWAL_REASON_MAX, WITHDRAWAL_WINDOW_DAYS, awaitsRefund, pendingWithdrawals, userWithdrawals, withdrawableOrders } from "../services/withdrawal.service.js";
+import { errorPage, logServerError } from "../utils/errorResponses.js";
 
 const categoryLabel = (value) => CATEGORY_LABELS[value] || value;
 
@@ -114,8 +115,11 @@ const countView = async (req, res, productId) => {
   });
 };
 
-const renderError = (res, code, message) =>
-  res.status(code).render("error", { title: "Error", code, message });
+// Falla inesperada al armar una página: queda anotada y la página muestra el mensaje.
+const pageFailure = (res, error, message) => {
+  logServerError(res.req, error);
+  return errorPage(res, 500, message);
+};
 
 // Árbol del catálogo para la barra lateral: cuántos productos publicados hay por categoría,
 // tipo (subcategoría) y marca, en una sola agregación.
@@ -280,7 +284,7 @@ viewsRouter.get("/", async (req, res) => {
       forgotten: req.query.olvidado === "1",
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar la página de inicio");
+    return pageFailure(res, error, "No es posible mostrar la página de inicio");
   }
 });
 
@@ -371,18 +375,18 @@ viewsRouter.get("/products", async (req, res) => {
       hasFilters: Boolean(q || category || sort || available || activeFilters.length),
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar los productos");
+    return pageFailure(res, error, "No es posible mostrar los productos");
   }
 });
 viewsRouter.get("/products/:pid", async (req, res) => {
   try {
     const pid = req.params.pid;
     if (!mongoose.Types.ObjectId.isValid(pid)) {
-      return renderError(res, 404, "Ese producto no existe");
+      return errorPage(res, 404, "Ese producto no existe");
     }
 
     const product = await Product.findOne({ _id: pid, status: true }).lean();
-    if (!product) return renderError(res, 404, "Ese producto no existe o ya no está a la venta");
+    if (!product) return errorPage(res, 404, "Ese producto no existe o ya no está a la venta");
     await countView(req, res, product._id);
     if (isVisitor(req)) recordInterest(req, res, { category: product.category, brand: product.brand });
 
@@ -402,7 +406,7 @@ viewsRouter.get("/products/:pid", async (req, res) => {
       chart: priceChart(product, now),
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar este producto");
+    return pageFailure(res, error, "No es posible mostrar este producto");
   }
 });
 
@@ -435,7 +439,7 @@ viewsRouter.get("/cart", requireAuth, async (req, res) => {
       totalItems: items.reduce((acc, item) => acc + item.quantity, 0),
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar el carrito");
+    return pageFailure(res, error, "No es posible mostrar el carrito");
   }
 });
 
@@ -480,7 +484,7 @@ viewsRouter.get("/checkout", requireAuth, async (req, res) => {
       transferHours: TRANSFER_HOURS,
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar tu compra");
+    return pageFailure(res, error, "No es posible mostrar tu compra");
   }
 });
 
@@ -494,8 +498,8 @@ viewsRouter.get("/favoritos", requireAuth, async (req, res) => {
       maxFavorites: MAX_FAVORITES,
       emailVerified: req.user.emailVerified,
     });
-  } catch {
-    return renderError(res, 500, "No pudimos mostrar tus favoritos. Probá de nuevo en un rato");
+  } catch (error) {
+    return pageFailure(res, error, "No pudimos mostrar tus favoritos. Probá de nuevo en un rato");
   }
 });
 
@@ -512,7 +516,7 @@ viewsRouter.get("/orders", requireAuth, async (req, res) => {
       })),
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar tus compras");
+    return pageFailure(res, error, "No es posible mostrar tus compras");
   }
 });
 
@@ -574,8 +578,8 @@ viewsRouter.get("/orders/:oid/pago", requireAuth, async (req, res) => {
     const order = await confirmPayment({ orderId: req.params.oid, userId: req.user.id, paymentId });
     return res.redirect(303, `/orders/${order._id}?pago=1`);
   } catch (error) {
-    if (error instanceof PaymentError) return renderError(res, error.status, error.message);
-    return renderError(res, 500, "No pudimos confirmar el pago. Revisa tu compra en unos minutos");
+    if (error instanceof PaymentError) return errorPage(res, error.status, error.message);
+    return pageFailure(res, error, "No pudimos confirmar el pago. Revisa tu compra en unos minutos");
   }
 });
 
@@ -585,7 +589,7 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
     const order = mongoose.Types.ObjectId.isValid(oid) ? await Order.findById(oid).lean() : null;
     const staff = isStaff(req.user.role);
     const canSee = order && (staff || order.user.toString() === req.user.id);
-    if (!canSee) return renderError(res, 404, "Esa compra no existe");
+    if (!canSee) return errorPage(res, 404, "Esa compra no existe");
 
     const shipping = orderShipping(order, await getShippingSettings());
     const byTransfer = order.payment?.provider === "transferencia";
@@ -655,7 +659,7 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
       transfer,
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar esta compra");
+    return pageFailure(res, error, "No es posible mostrar esta compra");
   }
 });
 
@@ -665,8 +669,8 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
 viewsRouter.get("/orders/:oid/comprobantes/:rid", requireAuth, async (req, res) => {
   try {
     const found = await findReceipt({ orderId: req.params.oid, receiptId: req.params.rid, user: req.user, staff: isStaff(req.user.role) });
-    if (found.status === 404) return renderError(res, 404, "Ese comprobante no existe");
-    if (found.status === 410) return renderError(res, 410, "El comprobante se borró: se guardan 90 días después de cerrar la compra");
+    if (found.status === 404) return errorPage(res, 404, "Ese comprobante no existe");
+    if (found.status === 410) return errorPage(res, 410, "El comprobante se borró: se guardan 90 días después de cerrar la compra");
     const { receipt, name } = found;
     const isPdf = receipt.contentType === "application/pdf";
     // Con lean(), el archivo llega como Binary de BSON: su .buffer es el Buffer de Node.
@@ -681,7 +685,7 @@ viewsRouter.get("/orders/:oid/comprobantes/:rid", requireAuth, async (req, res) 
     });
     return res.send(body);
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar el comprobante");
+    return pageFailure(res, error, "No es posible mostrar el comprobante");
   }
 });
 
@@ -699,7 +703,7 @@ viewsRouter.get("/admin/datos-bancarios/confirmar", requireAdmin, async (req, re
       requestedAt: pending?.createdAt ?? null,
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar esta página");
+    return pageFailure(res, error, "No es posible mostrar esta página");
   }
 });
 
@@ -749,7 +753,7 @@ viewsRouter.get("/admin/ventas", requireStaff, async (req, res) => {
       })),
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar las ventas");
+    return pageFailure(res, error, "No es posible mostrar las ventas");
   }
 });
 
@@ -791,7 +795,7 @@ viewsRouter.get("/admin/envios", requireStaff, async (req, res) => {
       })),
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar los envíos");
+    return pageFailure(res, error, "No es posible mostrar los envíos");
   }
 });
 
@@ -819,8 +823,8 @@ viewsRouter.get("/arrepentimiento", async (req, res) => {
       windowDays: WITHDRAWAL_WINDOW_DAYS,
       reasonMax: WITHDRAWAL_REASON_MAX,
     });
-  } catch {
-    return renderError(res, 500, "No es posible mostrar el botón de arrepentimiento");
+  } catch (error) {
+    return pageFailure(res, error, "No es posible mostrar el botón de arrepentimiento");
   }
 });
 
@@ -846,7 +850,7 @@ viewsRouter.get("/perfil", requireAuth, async (req, res) => {
       passwordRules: passwordChecks("").map(({ id, label }) => ({ id, label })),
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar tu perfil");
+    return pageFailure(res, error, "No es posible mostrar tu perfil");
   }
 });
 
@@ -861,7 +865,7 @@ viewsRouter.get("/verificar", async (req, res) => {
     const owner = pending ? await User.findById(pending.user).select("email").lean() : null;
     return res.render("verify", { title: "Confirmar email", valid: Boolean(owner), token, email: owner?.email, verifyHours: VERIFY_HOURS });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar esta página");
+    return pageFailure(res, error, "No es posible mostrar esta página");
   }
 });
 
@@ -884,7 +888,7 @@ viewsRouter.get("/restablecer", async (req, res) => {
       passwordRules: passwordChecks("").map(({ id, label }) => ({ id, label })),
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar esta página");
+    return pageFailure(res, error, "No es posible mostrar esta página");
   }
 });
 
@@ -893,7 +897,7 @@ viewsRouter.get("/admin/cupones", requireAdmin, async (req, res) => {
   try {
     return res.render("adminCoupons", { title: "Cupones de descuento", coupons: await couponsPanel(), percentMax: PERCENT_MAX });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar esta página");
+    return pageFailure(res, error, "No es posible mostrar esta página");
   }
 });
 
@@ -903,7 +907,7 @@ viewsRouter.get("/admin/usuarios", requireAdmin, async (req, res) => {
     const panel = await usersPanel({ q: req.query.q, actorId: req.user.id });
     return res.render("adminUsers", { title: "Usuarios y roles", ...panel });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar esta página");
+    return pageFailure(res, error, "No es posible mostrar esta página");
   }
 });
 
@@ -992,7 +996,7 @@ viewsRouter.get("/admin", requireAdmin, async (req, res) => {
       ].filter((group) => group.images.length),
     });
   } catch (error) {
-    return renderError(res, 500, "No es posible mostrar el panel");
+    return pageFailure(res, error, "No es posible mostrar el panel");
   }
 });
 

@@ -10,13 +10,13 @@ import { PaymentError } from "../services/mercadoPago.js";
 import { WithdrawalError, registerRefund, requestWithdrawal } from "../services/withdrawal.service.js";
 import { TransferError, confirmTransfer, findSubmittableOrder, rejectTransfer, submitTransfer } from "../services/transfer.service.js";
 import { limitReceiptUploads, receiveReceipts } from "../utils/receiptUpload.js";
+import { serverError } from "../utils/errorResponses.js";
 
 const transferFailure = (res, error, fallback) => {
   if (error instanceof TransferError) {
     return res.status(error.status).json({ status: "error", message: error.message, ...(error.field ? { field: error.field } : {}) });
   }
-  console.error(fallback, error);
-  return res.status(500).json({ status: "error", message: fallback });
+  return serverError(res, error, fallback);
 };
 
 // Tope de órdenes por consulta: el listado no crece sin límite.
@@ -37,7 +37,7 @@ ordersRouter.post("/", requireVerifiedEmail, async (req, res) => {
     if (error instanceof CheckoutError) {
       return res.status(error.status).json({ status: "error", message: error.message, ...(error.field ? { field: error.field } : {}) });
     }
-    return res.status(500).json({ status: "error", message: "No se pudo completar la compra" });
+    return serverError(res, error, "No se pudo completar la compra");
   }
 });
 
@@ -50,7 +50,7 @@ ordersRouter.post("/:oid/pay", requireVerifiedEmail, async (req, res) => {
     return res.status(201).json({ status: "success", payload });
   } catch (error) {
     if (error instanceof PaymentError) return res.status(error.status).json({ status: "error", message: error.message });
-    return res.status(500).json({ status: "error", message: "No se pudo iniciar el pago" });
+    return serverError(res, error, "No se pudo iniciar el pago");
   }
 });
 
@@ -59,7 +59,7 @@ ordersRouter.get("/", async (req, res) => {
     const orders = await Order.find({ user: req.user.id }).sort({ createdAt: -1 }).limit(ORDERS_LIMIT).lean();
     return res.status(200).json({ status: "success", payload: orders });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "Error al traer las compras" });
+    return serverError(res, error, "Error al traer las compras");
   }
 });
 
@@ -73,7 +73,7 @@ ordersRouter.post("/:oid/arrepentimiento", async (req, res) => {
     if (error instanceof WithdrawalError) {
       return res.status(error.status).json({ status: "error", message: error.message, ...(error.code ? { code: error.code } : {}) });
     }
-    return res.status(500).json({ status: "error", message: "No pudimos registrar el pedido. Probá de nuevo en unos minutos." });
+    return serverError(res, error, "No pudimos registrar el pedido. Probá de nuevo en unos minutos.");
   }
 });
 
@@ -89,8 +89,7 @@ ordersRouter.post("/:oid/arrepentimiento/devolucion", requireStaff, async (req, 
     if (error instanceof WithdrawalError) {
       return res.status(error.status).json({ status: "error", message: error.message, ...(error.field ? { field: error.field } : {}) });
     }
-    console.error("No pudimos registrar la devolución", error);
-    return res.status(500).json({ status: "error", message: "No pudimos registrar la devolución. Probá de nuevo en unos minutos." });
+    return serverError(res, error, "No pudimos registrar la devolución. Probá de nuevo en unos minutos.");
   }
 });
 
@@ -101,7 +100,7 @@ ordersRouter.patch("/:oid/shipping", requireStaff, async (req, res) => {
     return res.status(200).json({ status: "success", payload: { shipping: order.shipping } });
   } catch (error) {
     if (error instanceof ShippingError) return res.status(error.status).json({ status: "error", message: error.message });
-    return res.status(500).json({ status: "error", message: "No pudimos actualizar el envío" });
+    return serverError(res, error, "No pudimos actualizar el envío");
   }
 });
 
@@ -156,7 +155,7 @@ ordersRouter.get("/:oid", async (req, res) => {
     if (!canSee) return res.status(404).json({ status: "error", message: "Compra no encontrada" });
     return res.status(200).json({ status: "success", payload: order });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "Error al traer la compra" });
+    return serverError(res, error, "Error al traer la compra");
   }
 });
 

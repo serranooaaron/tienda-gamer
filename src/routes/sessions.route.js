@@ -8,6 +8,7 @@ import { createLoginLimiter, loginLimiter, registerLimiter, waitMessage } from "
 import { passwordProblem } from "../../public/js/passwordPolicy.js";
 import { RESET_MINUTES, clearResets, consumeReset, findValidReset, sendResetEmail } from "../utils/passwordReset.js";
 import { VERIFY_HOURS, confirmEmail, isEmailVerified, markEmailVerified, sendVerificationEmail } from "../utils/emailVerification.js";
+import { serverError } from "../utils/errorResponses.js";
 
 const sessionsRouter = express.Router();
 
@@ -32,7 +33,7 @@ sessionsRouter.put("/profile", requireAuth, async (req, res) => {
     if (!updated) return res.status(401).json({ status: "error", message: "Debes iniciar sesion" });
     return res.json({ status: "success", message: "Datos guardados", payload: { first_name, last_name } });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "No fue posible guardar los datos" });
+    return serverError(res, error, "No fue posible guardar los datos");
   }
 });
 
@@ -73,7 +74,7 @@ sessionsRouter.put("/password", requireAuth, async (req, res) => {
     res.cookie(COOKIE_NAME, signToken(updated), cookieOptions());
     return res.json({ status: "success", message: "Contraseña cambiada. Cerramos tus sesiones en otros dispositivos." });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "No fue posible cambiar la contraseña" });
+    return serverError(res, error, "No fue posible cambiar la contraseña");
   }
 });
 
@@ -100,7 +101,7 @@ sessionsRouter.post("/forgot", async (req, res) => {
     res.json({ status: "success", message: FORGOT_MESSAGE });
     if (user) sendResetEmail(user).catch((error) => console.error(`No se pudo enviar el email de recuperación: ${error.message}`));
   } catch (error) {
-    if (!res.headersSent) res.status(500).json({ status: "error", message: "No fue posible procesar el pedido" });
+    if (!res.headersSent) serverError(res, error, "No fue posible procesar el pedido");
   }
 });
 
@@ -128,7 +129,7 @@ sessionsRouter.post("/reset", async (req, res) => {
     res.clearCookie(COOKIE_NAME, { ...cookieOptions(), maxAge: undefined });
     return res.json({ status: "success", message: "Listo: ya puedes ingresar con tu contraseña nueva." });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "No fue posible cambiar la contraseña" });
+    return serverError(res, error, "No fue posible cambiar la contraseña");
   }
 });
 
@@ -141,7 +142,7 @@ sessionsRouter.post("/verify", async (req, res) => {
     if (!user) return res.status(400).json({ status: "error", message: "El link venció o ya se usó. Ingresa y pide uno nuevo." });
     return res.json({ status: "success", message: "¡Listo! Tu email quedó confirmado: ya puedes pagar tus compras." });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "No fue posible confirmar el email" });
+    return serverError(res, error, "No fue posible confirmar el email");
   }
 });
 
@@ -158,7 +159,7 @@ sessionsRouter.post("/verify/resend", requireAuth, async (req, res) => {
     await sendVerificationEmail(user);
     return res.json({ status: "success", message: `Te enviamos un link nuevo a ${user.email}. Vence en ${VERIFY_HOURS} horas.` });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "No fue posible enviar el email" });
+    return serverError(res, error, "No fue posible enviar el email");
   }
 });
 
@@ -210,7 +211,7 @@ sessionsRouter.post("/register", async (req, res) => {
     if (error.name === "ValidationError") {
       return res.status(400).json({ status: "error", message: "Revisa los datos ingresados" });
     }
-    return res.status(500).json({ status: "error", message: "No fue posible crear la cuenta" });
+    return serverError(res, error, "No fue posible crear la cuenta");
   }
 });
 
@@ -244,7 +245,7 @@ sessionsRouter.post("/login", async (req, res) => {
     res.cookie(COOKIE_NAME, signToken(user), cookieOptions());
     return res.json({ status: "success", message: "Sesion iniciada", payload: { role: user.role } });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "No fue posible iniciar sesion" });
+    return serverError(res, error, "No fue posible iniciar sesion");
   }
 });
 
@@ -261,7 +262,7 @@ sessionsRouter.post("/logout", async (req, res) => {
     res.clearCookie(COOKIE_NAME, { ...cookieOptions(), maxAge: undefined });
     return res.json({ status: "success", message: "Sesion cerrada" });
   } catch (error) {
-    return res.status(500).json({ status: "error", message: "No fue posible cerrar la sesión" });
+    return serverError(res, error, "No fue posible cerrar la sesión");
   }
 });
 

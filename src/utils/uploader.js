@@ -2,6 +2,7 @@
 // sin tocar el disco: el disco de Render se borra en cada deploy. La guarda productImages.service.
 import multer from "multer";
 import { IMAGE_RULES } from "../../public/js/imageRules.js";
+import { serverError } from "./errorResponses.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -26,7 +27,7 @@ export const receiveProductImage = (req, res, next) => {
   upload(req, res, (error) => {
     if (error) {
       const message = uploadErrorMessage(error);
-      if (!message) return res.status(500).json({ status: "error", message: "No fue posible recibir la imagen" });
+      if (!message) return serverError(res, error, "No fue posible recibir la imagen");
       return res.status(400).json({ status: "error", message });
     }
     if (!req.file) return res.status(400).json({ status: "error", message: "Elige una imagen para subir" });
