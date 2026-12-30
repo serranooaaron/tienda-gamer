@@ -5,6 +5,7 @@ import Product from "../models/product.model.js";
 import User from "../models/user.model.js";
 import { requireAuth } from "../middlewares/auth.middleware.js";
 import { COOKIE_NAME, cookieOptions, signToken } from "../utils/auth.js";
+import { serverError } from "../utils/errorResponses.js";
 
 const cartRouter = express.Router();
 
@@ -91,10 +92,7 @@ const addProductToCartHandler = async (req, res) => {
       .status(200)
       .json({ status: "success", payload: updatedCart.products });
   } catch (error) {
-    return res.status(500).json({
-      status: "error",
-      message: "Error al agregar un producto al carrito",
-    });
+    return serverError(res, error, "Error al agregar un producto al carrito");
   }
 };
 
@@ -149,10 +147,7 @@ const updateCartProductQuantityHandler = async (req, res) => {
       .status(200)
       .json({ status: "success", payload: updatedCart.products });
   } catch (error) {
-    return res.status(500).json({
-      status: "error",
-      message: "Error al actualizar la cantidad del producto en el carrito",
-    });
+    return serverError(res, error, "Error al actualizar la cantidad del producto en el carrito");
   }
 };
 
@@ -189,10 +184,7 @@ const deleteCartProductHandler = async (req, res) => {
       .status(200)
       .json({ status: "success", payload: updatedCart.products });
   } catch (error) {
-    return res.status(500).json({
-      status: "error",
-      message: "Error al borrar un producto de el carrito",
-    });
+    return serverError(res, error, "Error al borrar un producto de el carrito");
   }
 };
 
@@ -273,10 +265,7 @@ const replaceCartProductsHandler = async (req, res) => {
       .status(200)
       .json({ status: "success", payload: populatedCart.products });
   } catch (error) {
-    return res.status(500).json({
-      status: "error",
-      message: "Error al actualizar los productos del carrito",
-    });
+    return serverError(res, error, "Error al actualizar los productos del carrito");
   }
 };
 
@@ -297,9 +286,7 @@ cartRouter.post("/", async (req, res) => {
 
     res.status(200).json({ status: "success", payload: cart });
   } catch (error) {
-    res
-      .status(500)
-      .json({ status: "error", message: "Error al crear el carrito" });
+    serverError(res, error, "Error al crear el carrito");
   }
 });
 
@@ -323,9 +310,7 @@ cartRouter.get("/:cid", async (req, res) => {
 
     res.status(200).json({ status: "success", payload: cart.products });
   } catch (error) {
-    res
-      .status(500)
-      .json({ status: "error", message: "Error al traer el carrito" });
+    serverError(res, error, "Error al traer el carrito");
   }
 });
 
@@ -363,10 +348,7 @@ cartRouter.delete("/:cid", async (req, res) => {
 
     res.status(200).json({ status: "success", payload: updatedCart.products });
   } catch (error) {
-    res.status(500).json({
-      status: "error",
-      message: "Error al borrar los productos de el carrito",
-    });
+    serverError(res, error, "Error al borrar los productos de el carrito");
   }
 });
 

@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import Product from "../models/product.model.js";
 import { CATEGORIES } from "../../public/js/catalogSchema.js";
 import { buildFaq } from "../data/faq.js";
+import { serverError } from "../utils/errorResponses.js";
 
 const assistantRouter = express.Router();
 const RESULTS = 3;
@@ -31,8 +32,8 @@ assistantRouter.get("/categories", async (_req, res) => {
       .filter(([key]) => byCategory.get(key))
       .map(([key, definition]) => ({ value: key, label: definition.label, count: byCategory.get(key) }));
     res.json({ status: "success", payload });
-  } catch {
-    res.status(500).json({ status: "error", message: "No pudimos cargar las categorías" });
+  } catch (error) {
+    serverError(res, error, "No pudimos cargar las categorías");
   }
 });
 
@@ -52,8 +53,8 @@ assistantRouter.get("/options", async (req, res) => {
     for (const { brand } of products) if (brand) brandCounts.set(brand, (brandCounts.get(brand) ?? 0) + 1);
     const brands = CATEGORIES[category].brands.filter((brand) => brandCounts.has(brand)).map((brand) => ({ value: brand, count: brandCounts.get(brand) }));
     res.json({ status: "success", payload: { category, label: CATEGORIES[category].label, total: prices.length, budgets, brands } });
-  } catch {
-    res.status(500).json({ status: "error", message: "No pudimos cargar las opciones" });
+  } catch (error) {
+    serverError(res, error, "No pudimos cargar las opciones");
   }
 });
 
@@ -81,8 +82,8 @@ assistantRouter.get("/products", async (req, res) => {
         catalogLink: `/products?${params}`,
       },
     });
-  } catch {
-    res.status(500).json({ status: "error", message: "No pudimos buscar productos" });
+  } catch (error) {
+    serverError(res, error, "No pudimos buscar productos");
   }
 });
 

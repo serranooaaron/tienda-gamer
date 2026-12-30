@@ -16,6 +16,7 @@ import { engine } from "express-handlebars";
 import viewsRouter from "./routes/views.route.js";
 import { attachUser } from "./middlewares/auth.middleware.js";
 import helpers from "./utils/handlebars.js";
+import { handleErrors, notFound } from "./middlewares/errors.js";
 import securityHeaders from "./middlewares/securityHeaders.js";
 import __dirname from "../dirname.js";
 
@@ -36,6 +37,11 @@ if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PRO
 // del resto de la API. Va antes del parser general, que no vuelve a leer un cuerpo ya leído.
 app.use("/api/products/import", express.json({ limit: "1mb" }));
 app.use(express.json({ limit: "100kb" }));
+// Un pedido sin datos llega como un objeto vacío: cada ruta responde qué falta en lugar de fallar.
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
 app.use(cookieParser());
 app.use(express.static(__dirname + "/public"));
 // Fotos de productos subidas desde el panel (guardadas en la base).
@@ -70,11 +76,8 @@ app.use("/api/coupons", couponsRouter);
 app.use("/api/favorites", favoritesRouter);
 app.use("/", viewsRouter);
 
-app.use((req, res) => {
-  if (req.originalUrl.startsWith("/api/")) {
-    return res.status(404).json({ status: "error", message: "Ruta no encontrada" });
-  }
-  return res.status(404).render("error", { title: "No encontrado", code: 404, message: "La página que buscas no existe." });
-});
+// Siempre al final: lo que ninguna ruta respondió y lo que falló en cualquiera de ellas.
+app.use(notFound);
+app.use(handleErrors);
 
 export default app;

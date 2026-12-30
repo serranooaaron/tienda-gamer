@@ -1,6 +1,7 @@
 import express from "express";
 import { requireAuth } from "../middlewares/auth.middleware.js";
 import { FavoriteError, addFavorite, listFavorites, removeFavorite, setNotify } from "../services/favorites.service.js";
+import { serverError } from "../utils/errorResponses.js";
 
 // Favoritos de quien tiene la sesión iniciada. Cada persona solo ve y toca los suyos.
 const favoritesRouter = express.Router();
@@ -8,7 +9,7 @@ favoritesRouter.use(requireAuth);
 
 const fail = (res, error, fallback) => {
   if (error instanceof FavoriteError) return res.status(error.status).json({ status: "error", message: error.message });
-  return res.status(500).json({ status: "error", message: fallback });
+  return serverError(res, error, fallback);
 };
 
 favoritesRouter.get("/", async (req, res) => {

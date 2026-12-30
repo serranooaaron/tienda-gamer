@@ -2,6 +2,7 @@ import express from "express";
 import Cart from "../models/cart.model.js";
 import { requireAdmin, requireAuth } from "../middlewares/auth.middleware.js";
 import { CouponError, checkCoupon, couponsPanel, createCoupon, setCouponActive } from "../services/coupons.service.js";
+import { serverError } from "../utils/errorResponses.js";
 
 const couponsRouter = express.Router();
 
@@ -9,7 +10,7 @@ const fail = (res, error, fallback) => {
   if (error instanceof CouponError) {
     return res.status(error.status).json({ status: "error", message: error.message, ...(error.field ? { field: error.field } : {}) });
   }
-  return res.status(500).json({ status: "error", message: fallback });
+  return serverError(res, error, fallback);
 };
 
 // Checkout: cuánto descuenta el cupón sobre el carrito guardado. No reserva nada: el descuento

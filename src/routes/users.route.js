@@ -2,6 +2,7 @@ import express from "express";
 import { requireAdmin } from "../middlewares/auth.middleware.js";
 import { UsersError, changeRole } from "../services/users.service.js";
 import { roleLabel } from "../utils/roles.js";
+import { serverError } from "../utils/errorResponses.js";
 
 // Cuentas de la tienda, solo para el administrador general.
 const usersRouter = express.Router();
@@ -17,7 +18,7 @@ usersRouter.patch("/:uid/role", requireAdmin, async (req, res) => {
     });
   } catch (error) {
     if (error instanceof UsersError) return res.status(error.status).json({ status: "error", message: error.message });
-    return res.status(500).json({ status: "error", message: "No pudimos cambiar el rol. Probá de nuevo" });
+    return serverError(res, error, "No pudimos cambiar el rol. Probá de nuevo");
   }
 });
 
