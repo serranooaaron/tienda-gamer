@@ -25,6 +25,7 @@ import User from "../models/user.model.js";
 import { CATEGORIES as CATALOG, GROUPS, specSheet } from "../../public/js/catalogSchema.js";
 import { ORDER_TTL_MINUTES, confirmPayment } from "../services/payments.service.js";
 import { PaymentError, paymentsConfigured } from "../services/mercadoPago.js";
+import { refundQueue } from "../services/unusedPayments.service.js";
 import { clearInterests, readInterests, recordInterest, topInterest } from "../utils/interests.js";
 import { catalogFacets, filtersToMatch, readCatalogFilters } from "../utils/catalogFilters.js";
 import { SALES_PERIODS, SALES_STATUSES, readSalesFilters, salesReport } from "../services/sales.service.js";
@@ -629,6 +630,12 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
       } : null,
       items: order.items.map((item) => ({ ...item, subtotal: item.price * item.quantity })),
       justPlaced: req.query.nueva === "1",
+      isOwner,
+      unusedPayments: (order.unusedPayments ?? []).map((unused) => ({
+        ...unused,
+        pending: unused.status === "por-reintegrar",
+        duplicated: unused.reason === "pago-duplicado",
+      })),
       // El aviso sale del estado guardado, nunca de lo que diga la URL.
       paymentState: isOwner ? paymentState(order) : staffPaymentState(order),
       justReturned: req.query.pago === "1",
@@ -688,7 +695,7 @@ viewsRouter.get("/admin/datos-bancarios/confirmar", requireAdmin, async (req, re
 viewsRouter.get("/admin/ventas", requireStaff, async (req, res) => {
   try {
     const filters = readSalesFilters(req.query);
-    const [{ summary, orders, total, page, totalPages }, transfers] = await Promise.all([salesReport(filters), transferQueue()]);
+    const [{ summary, orders, total, page, totalPages }, transfers, refunds] = await Promise.all([salesReport(filters), transferQueue(), refundQueue()]);
     // Los links de página conservan los filtros; los valores ya están validados.
     const pageLink = (number) => {
       const params = new URLSearchParams({ periodo: filters.period });
@@ -699,6 +706,8 @@ viewsRouter.get("/admin/ventas", requireStaff, async (req, res) => {
     };
     return res.render("adminSales", {
       title: "Ventas",
+      // Pagos aprobados que ninguna compra usó: hay que devolverlos desde Mercado Pago.
+      refunds,
       // Transferencias con el comprobante esperando que alguien confirme el pago.
       transfers: transfers.map((order) => ({
         ...order,

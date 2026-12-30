@@ -14,6 +14,7 @@ import { appUrl } from "../utils/mailer.js";
 import { sendOrderPaidEmail } from "../utils/orderEmails.js";
 import { closeReceipts } from "./transfer.service.js";
 import { releaseCouponOf } from "./coupons.service.js";
+import { recordUnusedPayment, settleUnusedPayment } from "./unusedPayments.service.js";
 
 const PAYABLE = "pendiente";
 // Una orden reserva su stock por 2 horas. La preferencia de Mercado Pago vence al mismo tiempo,
@@ -23,7 +24,9 @@ export const ORDER_TTL_MINUTES = 120;
 // hasta 3 días a que Mercado Pago avise el resultado.
 const IN_PROCESS_TTL_MINUTES = 3 * 24 * 60;
 const IN_PROCESS = ["pending", "in_process", "authorized"];
-// Estados de Mercado Pago que deshacen la compra: la orden se cancela y el stock vuelve.
+// Estados de un pago que ya no vale. Solo deshacen la compra que ese mismo pago pagó: una compra
+// puede tener varios intentos (un cupón de efectivo sin pagar y después una tarjeta), y el
+// vencimiento de uno viejo no toca la compra pagada con otro.
 const UNDO = ["cancelled", "refunded", "charged_back"];
 
 const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60 * 1000);
@@ -40,9 +43,10 @@ const findOwnOrder = async (orderId, userId) => {
 
 // Cancela una orden y devuelve su stock. La transición es condicional: si dos procesos
 // cancelan a la vez (un aviso y el vencimiento), solo uno la encuentra y el stock vuelve una vez.
-export const cancelOrder = async (orderId, fromStatuses = [PAYABLE], reason = "vencida") => {
+// match: condiciones extra sobre la orden, dentro de la misma operación.
+export const cancelOrder = async (orderId, fromStatuses = [PAYABLE], reason = "vencida", match = {}) => {
   const cancelled = await Order.findOneAndUpdate(
-    { _id: orderId, status: mongoose.trusted({ $in: fromStatuses }) },
+    { ...match, _id: orderId, status: mongoose.trusted({ $in: fromStatuses }) },
     { $set: { status: "cancelada", cancelReason: reason, cancelledAt: new Date() } },
     { returnDocument: "after" },
   ).lean();
@@ -121,8 +125,9 @@ const applyPayment = async (order, payment) => {
     throw new PaymentError(409, "El monto del pago no coincide con la compra");
   }
 
+  const paymentId = String(payment.id);
   const paymentInfo = {
-    "payment.id": String(payment.id),
+    "payment.id": paymentId,
     "payment.status": payment.status,
     "payment.statusDetail": payment.status_detail ?? null,
     "payment.method": payment.payment_method_id ?? null,
@@ -130,29 +135,48 @@ const applyPayment = async (order, payment) => {
   };
 
   if (UNDO.includes(payment.status)) {
-    // Cancelado o reintegrado: la orden se cancela (aunque estuviera pagada) y el stock vuelve una vez.
-    const cancelled = await cancelOrder(order._id, [PAYABLE, "pagada"], `pago ${payment.status}`);
-    if (cancelled) await Order.updateOne({ _id: order._id }, { $set: paymentInfo });
-    return;
-  }
-  if (payment.status === "approved" && order.status === "cancelada") {
-    // Pagó una orden que ya había vencido: no se revive (el stock pudo venderse a otro).
-    console.error(`Pago ${payment.id} aprobado para la orden cancelada ${order.code}: requiere reintegro manual`);
+    // Un pago que la compra no usó y la tienda devolvió: sale de la lista de reintegros.
+    if (await settleUnusedPayment(order._id, paymentId)) return;
+    const reason = `pago ${payment.status}`;
+    // Cancelado o reintegrado el pago que pagó la compra: se cancela y el stock vuelve una vez.
+    // Un reintegro con la compra todavía pendiente (el aviso de aprobado no llegó) también la cancela.
+    const cancelled = payment.status === "cancelled"
+      ? await cancelOrder(order._id, ["pagada"], reason, { "payment.id": paymentId })
+      : await cancelOrder(order._id, [PAYABLE, "pagada"], reason, { $or: [{ status: PAYABLE }, { "payment.id": paymentId }] });
+    if (cancelled) {
+      await Order.updateOne({ _id: order._id }, { $set: paymentInfo });
+      return;
+    }
+    // Un intento cancelado de una compra pendiente sigue abajo, como un rechazo: queda anotado y
+    // se puede pagar con otro medio hasta que venza la reserva.
   }
   // Un pago de Mercado Pago no puede aprobar una compra que eligió transferencia.
   if (byTransfer(order)) throw new PaymentError(409, "Esta compra se paga por transferencia");
   // Transición condicional: si la orden ya no está pendiente (otro aviso llegó antes),
   // no se toca. Un aviso repetido o tardío no cambia nada dos veces.
   const approved = payment.status === "approved";
+  // Un intento fallido no tapa a otro que sigue en proceso: la compra tiene que esperar a ese.
+  const failed = !approved && !IN_PROCESS.includes(payment.status);
+  const keepOther = failed
+    ? { $or: [{ "payment.id": mongoose.trusted({ $in: [null, paymentId] }) }, { "payment.status": mongoose.trusted({ $nin: IN_PROCESS }) }] }
+    : {};
   const nextStatus = approved ? { status: "pagada" } : {};
   // Con el pago aprobado, el envío pasa a "preparando" en la misma operación.
   const startShipping = approved && order.shipping
     ? { set: { "shipping.status": "preparando" }, push: { $push: { "shipping.events": { status: "preparando", at: new Date() } } } }
     : { set: {}, push: {} };
   const result = await Order.updateOne(
-    { _id: order._id, status: PAYABLE },
+    { ...keepOther, _id: order._id, status: PAYABLE },
     { $set: { ...paymentInfo, ...nextStatus, ...startShipping.set }, ...startShipping.push },
   );
+  if (approved && !result.modifiedCount) {
+    // Aprobado, pero la compra no lo tomó. Si no es el mismo pago que ya la pagó, la plata entró
+    // sin una compra que la use: queda para reintegrar.
+    const current = await Order.findById(order._id).select("code user status payment.id").lean();
+    const alreadyApplied = current?.status === "pagada" && current.payment?.id === paymentId;
+    if (current && !alreadyApplied) await recordUnusedPayment(current, payment);
+    return;
+  }
   // El email sale solo con la transición a "pagada", que pasa una vez: un aviso repetido o la
   // vuelta del comprador después del webhook no la repiten. Si el email falla, la compra
   // queda pagada igual y el error queda en el log.
