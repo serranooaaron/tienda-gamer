@@ -3,6 +3,7 @@ import { METHOD_IDS, SHIPPING_STATUSES } from "../utils/shipping.js";
 
 export const ORDER_STATUSES = ["pendiente", "por-confirmar", "pagada", "cancelada"];
 export const PAYMENT_PROVIDERS = ["mercadopago", "transferencia"];
+export const UNUSED_PAYMENT_REASONS = ["compra-cancelada", "pago-duplicado"];
 
 // Cada línea guarda una copia del producto: si después cambia el precio o se borra del
 // catálogo, la compra se sigue viendo como se hizo.
@@ -89,6 +90,20 @@ const orderSchema = new mongoose.Schema({
     method: { type: String, default: null },
     updatedAt: { type: Date, default: null }
   },
+  // Pagos de Mercado Pago aprobados que esta compra no usó (ya estaba cancelada o pagada con otro)
+  // y hay que devolver. Ver services/unusedPayments.service.js.
+  unusedPayments: {
+    type: [new mongoose.Schema({
+      id: { type: String, required: true },
+      amount: { type: Number, required: true, min: 0 },
+      method: { type: String, default: null },
+      reason: { type: String, enum: UNUSED_PAYMENT_REASONS, required: true },
+      status: { type: String, enum: ["por-reintegrar", "reintegrado"], required: true },
+      receivedAt: { type: Date, required: true },
+      refundedAt: { type: Date, default: null },
+    }, { _id: false })],
+    default: [],
+  },
   // Por qué y cuándo se canceló: "vencida" (nadie la pagó a tiempo) o el estado del pago
   // que la deshizo ("pago refunded", "pago cancelled"...).
   cancelReason: { type: String, default: null },
@@ -145,6 +160,8 @@ orderSchema.index({ "transfer.operationNumber": 1 }, { partialFilterExpression: 
 orderSchema.index({ "transfer.receipts.sha256": 1 }, { partialFilterExpression: { "transfer.receipts.sha256": { $type: "string" } } });
 // Cola de despacho del panel: compras pagadas con el envío en un estado, las más viejas primero.
 orderSchema.index({ status: 1, "shipping.status": 1, createdAt: 1 });
+// Pagos para reintegrar del panel de ventas: solo entran al índice las compras que tienen alguno.
+orderSchema.index({ "unusedPayments.status": 1, createdAt: 1 }, { partialFilterExpression: { "unusedPayments.status": "por-reintegrar" } });
 
 const Order = mongoose.model("Order", orderSchema);
 

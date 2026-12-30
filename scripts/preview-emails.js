@@ -11,6 +11,7 @@ import { escapeHtml } from "../src/utils/mailer.js";
 import { transferInstructionsEmail, transferReceivedEmail, transferRejectedEmail, transferToReviewEmail } from "../src/utils/transferEmails.js";
 import { bankChangeConfirmEmail, bankChangedEmail } from "../src/utils/bankEmails.js";
 import { favoritesEmail } from "../src/utils/favoriteEmails.js";
+import { unusedPaymentBuyerEmail, unusedPaymentStaffEmail } from "../src/utils/unusedPaymentEmails.js";
 
 const outDir = path.resolve(process.argv[2] || path.join(__dirname, ".emails"));
 const base = "https://tienda-gamer.example";
@@ -45,6 +46,8 @@ const transferOrder = {
 const paidByTransfer = { ...transferOrder, payment: { provider: "transferencia", id: "84512377", method: "transferencia" } };
 const pickup = { address: "Av. Rivadavia 5000, Caballito, CABA", hours: "Lunes a viernes de 10 a 19, sábados de 10 a 14" };
 
+const unused = { id: "1325874491", amount: 1264800, method: "visa", reason: "compra-cancelada" };
+
 const emails = {
   "verificacion": verificationEmail({ user, base, link: `${base}/verificar?token=ejemplo` }),
   "recuperar-contrasena": resetEmail({ user, base, link: `${base}/restablecer?token=ejemplo` }),
@@ -53,6 +56,9 @@ const emails = {
   "lista-para-retirar": shippingEmail({ order: pickupOrder, user, base, pickup }),
   "arrepentimiento-pagada": withdrawalEmail({ order, user, base, code: "ARR-58D21C", cancelled: false }),
   "arrepentimiento-pendiente": withdrawalEmail({ order, user, base, code: "ARR-58D21C", cancelled: true }),
+  "pago-para-devolver": unusedPaymentBuyerEmail({ order, unused, user, base }),
+  "pago-duplicado": unusedPaymentBuyerEmail({ order, unused: { ...unused, reason: "pago-duplicado" }, user, base }),
+  "pago-para-reintegrar-tienda": unusedPaymentStaffEmail({ order, unused, user: { first_name: "Martín" }, base }),
   "transferencia-datos": transferInstructionsEmail({ order: transferOrder, user, base }),
   "transferencia-recibida": transferReceivedEmail({ order: transferOrder, user, base }),
   "transferencia-para-revisar": transferToReviewEmail({ order: transferOrder, user: { first_name: "Martín" }, base }),

@@ -100,24 +100,18 @@ describe("Email de compra confirmada", () => {
     expect(sent[0].text).to.include("N.º de operación: 333");
   });
 
-  it("una compra vencida que se paga tarde no se revive ni envía el email", async () => {
+  it("una compra vencida que se paga tarde no se revive ni se confirma: el pago queda para reintegrar", async () => {
     const { agent, cartId } = await loginAs();
     const order = await buy(agent, cartId);
     await cancelOrder(order._id);
     pay(order);
-    // El sistema deja en el log que ese pago necesita un reintegro manual: acá se espera.
-    const originalError = console.error;
-    const errors = [];
-    console.error = (message) => errors.push(message);
-    try {
-      await handleNotification({ type: "payment", paymentId: "987654321" });
-      await settle();
-    } finally {
-      console.error = originalError;
-    }
-    expect(errors.join(" ")).to.include("reintegro manual");
-    expect((await Order.findById(order._id).lean()).status).to.equal("cancelada");
-    expect(sent).to.have.length(0);
+    await handleNotification({ type: "payment", paymentId: "987654321" });
+    await settle();
+    const saved = await Order.findById(order._id).lean();
+    expect(saved.status).to.equal("cancelada");
+    expect(saved.unusedPayments.map(({ id, status }) => ({ id, status }))).to.deep.equal([{ id: "987654321", status: "por-reintegrar" }]);
+    // Sale el aviso del reintegro (test/unusedPayments.test.js), nunca la confirmación de la compra.
+    expect(sent.filter((mail) => mail.subject.includes("confirmada"))).to.have.length(0);
   });
 
   it("si el email falla, la compra queda pagada igual", async () => {

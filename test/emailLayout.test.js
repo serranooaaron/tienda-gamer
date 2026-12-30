@@ -3,6 +3,7 @@ import { renderEmail } from "../src/utils/emailLayout.js";
 import { orderPaidEmail, shippingEmail, withdrawalEmail } from "../src/utils/orderEmails.js";
 import { verificationEmail } from "../src/utils/emailVerification.js";
 import { resetEmail } from "../src/utils/passwordReset.js";
+import { unusedPaymentBuyerEmail, unusedPaymentStaffEmail } from "../src/utils/unusedPaymentEmails.js";
 
 const base = "https://tienda.example";
 const user = { first_name: "Ana", last_name: "Gómez", email: "ana@example.com" };
@@ -21,6 +22,8 @@ const order = {
   },
 };
 
+const unused = { id: "1325874491", amount: 47900, method: "visa", reason: "compra-cancelada" };
+
 // Todos los emails que manda la tienda, armados con datos de ejemplo.
 const allEmails = () => ({
   verificacion: verificationEmail({ user, base, link: `${base}/verificar?token=abc` }),
@@ -29,6 +32,8 @@ const allEmails = () => ({
   despacho: shippingEmail({ order, user, base }),
   retiro: shippingEmail({ order: { ...order, shipping: { ...order.shipping, method: "retiro-local", status: "listo-para-retirar" } }, user, base, pickup: { address: "Av. Siempre Viva 742", hours: "" } }),
   arrepentimiento: withdrawalEmail({ order, user, base, code: "ARR-123456", cancelled: false }),
+  pagoParaDevolver: unusedPaymentBuyerEmail({ order, unused, user, base }),
+  pagoParaReintegrar: unusedPaymentStaffEmail({ order, unused, user, base }),
 });
 
 describe("Formato de los emails", () => {

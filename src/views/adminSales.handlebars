@@ -7,6 +7,28 @@
     </div>
   </header>
 
+  {{!-- Pagos aprobados que ninguna compra usó. Solo aparece cuando hay alguno. --}}
+  {{#if refunds.length}}
+    <section class="ship-queue transfer-queue" aria-labelledby="refund-queue-title">
+      <div class="sales-list-head">
+        <h2 id="refund-queue-title">Pagos para reintegrar</h2>
+        <p class="field__hint">{{refunds.length}} {{#if (eq refunds.length 1)}}pago{{else}}pagos{{/if}}</p>
+      </div>
+      <p class="field__hint refund-queue__help">Mercado Pago los aprobó, pero la compra ya estaba cancelada o pagada. Buscalos por su número en tu cuenta de Mercado Pago y devolvelos: salen solos de esta lista.</p>
+      <ul class="transfer-queue__list">
+        {{#each refunds}}
+          <li class="transfer-queue__item refund-queue__item">
+            <a class="sales-table__code" href="/orders/{{orderId}}">{{code}}</a>
+            <span class="transfer-queue__who">{{customer}}</span>
+            <strong class="transfer-queue__amount">{{exactMoney amount}}</strong>
+            <span class="badge badge--out">{{#if duplicated}}Pago duplicado{{else}}Compra cancelada{{/if}}</span>
+            <small>Pago N.º {{id}} · <time datetime="{{isoDate receivedAt}}">{{dateTime receivedAt}}</time></small>
+          </li>
+        {{/each}}
+      </ul>
+    </section>
+  {{/if}}
+
   {{!-- Transferencias con comprobante: se confirman desde el detalle de cada compra. --}}
   <section class="ship-queue transfer-queue" aria-labelledby="transfer-queue-title">
     <div class="sales-list-head">

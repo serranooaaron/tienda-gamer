@@ -27,6 +27,17 @@
     <p class="order-state">{{paymentState.message}}</p>
   {{/if}}
 
+  {{#each unusedPayments}}
+    <p class="notice {{#if pending}}notice--warn{{/if}} unused-payment">
+      {{#if pending}}
+        {{#if duplicated}}Mercado Pago aprobó otro pago de <strong>{{exactMoney amount}}</strong> cuando la compra ya estaba pagada.{{else}}Mercado Pago aprobó un pago de <strong>{{exactMoney amount}}</strong> cuando la compra ya estaba cancelada.{{/if}}
+        {{#if @root.isOwner}}Te lo vamos a devolver por el mismo medio: no tenés que hacer nada.{{else}}Devolvé el pago N.º <strong>{{id}}</strong> desde la cuenta de Mercado Pago; cuando se confirme el reintegro, este aviso se actualiza solo.{{/if}}
+      {{else}}
+        El pago N.º <strong>{{id}}</strong> de {{exactMoney amount}}, que la compra no usó, ya se reintegró ({{dateTime refundedAt}}).
+      {{/if}}
+    </p>
+  {{/each}}
+
   <div class="cart">
     <div class="checkout-main">
       {{#if transfer}}

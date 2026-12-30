@@ -1618,6 +1618,9 @@ h1, h2 { text-wrap: balance; }
 .transfer-queue__amount { font-variant-numeric: tabular-nums; }
 .transfer-queue__item small { flex-basis: 100%; color: var(--muted); overflow-wrap: anywhere; }
 .transfer-queue__item .btn { margin-left: auto; }
+.refund-queue__item { border-left-color: var(--danger); }
+.refund-queue__help { margin: 0 0 10px; }
+.unused-payment { margin-bottom: 16px; overflow-wrap: anywhere; }
 
 /* ===================== Usuarios y roles ===================== */
 .roles-guide__list { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }

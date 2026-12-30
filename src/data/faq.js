@@ -142,8 +142,8 @@ export const buildFaq = () => [
       {
         id: "cancelaciones",
         q: "¿Qué pasa si se cancela o se reintegra un pago?",
-        a: ["La compra pasa a \"cancelada\" y los productos vuelven al stock. En el detalle de la compra se explica el motivo."],
-        keywords: "devolucion reintegro reembolso cancelar",
+        a: ["La compra pasa a \"cancelada\" y los productos vuelven al stock. En el detalle de la compra se explica el motivo.", "Si Mercado Pago aprueba un pago cuando la compra ya estaba cancelada, o llega un segundo pago de la misma compra, te avisamos por email y te lo devolvemos por el mismo medio."],
+        keywords: "devolucion reintegro reembolso cancelar duplicado doble dos veces",
       },
     ],
   },
