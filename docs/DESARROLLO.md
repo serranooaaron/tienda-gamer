@@ -11,7 +11,7 @@ src/
   server.js                 Conecta la base, abre el puerto y apaga de forma ordenada
   models/                   Esquemas de Mongoose (producto, usuario, carrito, orden, token revocado, registro de cambios, foto de producto, comprobante, cambio bancario pendiente, aviso bancario pendiente)
   routes/                   API (/api/...) y vistas renderizadas en el servidor
-  middlewares/              Sesión (rol, nombre y email leídos de la base), permisos y cabeceras de seguridad
+  middlewares/              Sesión (rol, nombre y email leídos de la base), permisos, cabeceras de seguridad y manejo común de errores
   utils/roles.js            Roles (comprador, ventas y despacho, administrador general) y qué ve cada uno
   services/users.service.js   Usuarios y roles: dar o quitar el rol de ventas, con registro de cambios
   services/bank.service.js    Datos bancarios: cambio con contraseña y confirmación por email, aviso y registro
@@ -31,6 +31,7 @@ src/
   utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento y devolución del pago
   utils/money.js            Montos exactos con centavos para lo que se transfiere y se busca en la cuenta
   utils/nextPath.js         A dónde se vuelve después de ingresar: solo páginas propias
+  utils/errorResponses.js   Respuestas de error de la API y las páginas, y su registro en el servidor
   utils/                    Validación de entradas, límite de intentos, formato de imágenes y descarga segura de links
   services/productImages.service.js  Fotos de productos guardadas en la base: guardar, listar, servir y borrar
   data/                     Catálogo de ejemplo y funciones de seed
@@ -45,6 +46,47 @@ scripts/mongo-memoria.js    MongoDB en memoria para dev:memory, tests y e2e, y l
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Manejo común de errores (30/12/2026)
+
+### Qué se agregó
+
+Antes, lo que fallaba fuera de una ruta terminaba en la página genérica de Express, en inglés y sin el diseño de la tienda. Además, la mayoría de los errores 500 no dejaba ningún rastro en el registro del servidor.
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `handleErrors` | `src/middlewares/errors.js` | Recibe lo que ninguna ruta atajó: responde JSON en la API, la página de error en el resto y texto simple en las fotos |
+| `notFound` | `src/middlewares/errors.js` | El 404 de siempre, ahora junto al resto de los errores |
+| `serverError` | `src/utils/errorResponses.js` | Error 500 de una ruta de la API: anota la falla y responde el mensaje de esa ruta |
+| `errorPage` | `src/utils/errorResponses.js` | Página de error, con "Volver a intentar" cuando sirve |
+| Cuerpo vacío | `src/app.js` | Un pedido sin datos llega a las rutas como `{}` |
+
+### Cómo funciona
+
+1. Express manda a `handleErrors` cualquier error que una ruta no resolvió, también los de funciones `async`.
+2. Los errores del pedido responden con su código: datos mal formados y direcciones rotas (400), datos demasiado grandes (413) y formatos que no se pueden leer (415). No se anotan, porque no son fallas de la tienda.
+3. Todo lo demás es un 500 con un mensaje general. El detalle queda en el registro del servidor con el método y la dirección.
+4. Las rutas que ya tenían su propio mensaje lo mantienen, pero ahora pasan por `serverError` o `pageFailure` (en `views.route.js`) y la falla queda anotada.
+
+### Por qué así
+
+- **El mensaje del error nunca se muestra:** puede traer datos internos, como la dirección de la base. Solo se reconocen los códigos de una lista corta; cualquier otro cuenta como falla del servidor.
+- **La dirección se anota sin lo que sigue al `?`:** ahí viajan los links para confirmar el email y recuperar la contraseña.
+- **`Cache-Control: no-store` en los errores que llegan a `handleErrors`:** una foto se guarda un año en el navegador, y una falla no puede quedar guardada con ella.
+- **Si falla la propia página de error** se responde un texto simple, para no entrar en un círculo.
+- **"Volver a intentar" es un enlace vacío**, que vuelve a pedir la misma dirección. Así no hace falta escribir en la página la dirección que mandó el visitante. Solo aparece en errores 500 de páginas que se pueden pedir de nuevo sin repetir una acción.
+- **El cuerpo vacío se resuelve en un solo lugar:** en Express 5, `req.body` no existe si el pedido no trae datos. Ingresar, registrarse y cambiar el carrito respondían 500 en ese caso; ahora responden 400 y dicen qué falta.
+
+### Límites conocidos
+
+- Las fallas quedan en el registro de Render, que hay que ir a mirar: no se envía ningún aviso.
+- Si la falla impide leer la sesión, la página de error se muestra como si la persona no hubiera ingresado.
+
+### Tests
+
+`test/errors.test.js` (11): datos mal formados, demasiado grandes y en formatos desconocidos, el límite más alto de la importación, direcciones rotas, pedidos sin datos, sesión que no se puede leer, página de error con y sin "Volver a intentar", registro de las fallas sin datos privados, foto que falla y página de error que falla.
 
 ---
 
