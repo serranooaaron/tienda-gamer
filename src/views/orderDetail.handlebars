@@ -8,8 +8,16 @@
     </p>
   </header>
 
-  {{#if order.withdrawal.code}}
-    <p class="notice" role="status">Pediste el arrepentimiento de esta compra el {{dateTime order.withdrawal.requestedAt}} · trámite <strong>{{order.withdrawal.code}}</strong>.{{#if (eq order.status "pagada")}} Vamos a gestionar el reintegro del pago.{{/if}}</p>
+  {{#if withdrawal}}
+    <p class="notice withdrawal-notice" role="status">
+      {{#if isOwner}}Pediste el arrepentimiento{{else}}El comprador pidió el arrepentimiento{{/if}} de esta compra el {{dateTime withdrawal.requestedAt}} · trámite <strong>{{withdrawal.code}}</strong>.
+      {{#if withdrawal.refund}}
+        {{#if withdrawal.refund.credited}}{{#if isOwner}}Te devolvimos{{else}}Se devolvieron{{/if}} <strong>{{exactMoney withdrawal.refund.amount}}</strong> el {{dateTime withdrawal.refund.at}} · N.º de operación <strong>{{withdrawal.refund.reference}}</strong>.{{else}}Revisamos la cuenta el {{dateTime withdrawal.refund.at}} y la transferencia no se acreditó: no hay un pago para devolver.{{/if}}
+        {{#if withdrawal.refund.byEmail}}Lo registró {{withdrawal.refund.byEmail}}.{{/if}}
+      {{else if withdrawal.pending}}
+        {{#if isOwner}}{{#if withdrawal.unconfirmed}}Si tu transferencia se acreditó, te la devolvemos a la cuenta de origen.{{else}}Vamos a gestionar el reintegro del pago.{{/if}} Te avisamos por email.{{/if}}
+      {{/if}}
+    </p>
   {{/if}}
 
   {{#if justPlaced}}
@@ -40,6 +48,36 @@
 
   <div class="cart">
     <div class="checkout-main">
+      {{!-- Ventas o el administrador: qué falta para cerrar el arrepentimiento. --}}
+      {{#if (and staff withdrawal.pending)}}
+        <section class="transfer refund" aria-labelledby="refund-title">
+          <h2 id="refund-title">{{#if withdrawal.unconfirmed}}Revisar la transferencia{{else}}Devolver el pago{{/if}}</h2>
+          {{#if withdrawal.reason}}<p class="refund__reason"><strong>Motivo:</strong> {{withdrawal.reason}}</p>{{/if}}
+          {{#if withdrawal.dispatched}}<p class="notice notice--warn">Ya se había despachado. Registrá o hacé la devolución cuando los productos estén de vuelta: en ese momento se suman al stock. Si alguno no se puede vender, descontalo desde Productos.</p>{{/if}}
+          {{#if byTransfer}}
+            {{#if withdrawal.unconfirmed}}
+              <p class="transfer__lead">La compra se canceló con el comprobante sin confirmar y los productos ya volvieron al stock. Fijate en la cuenta si entraron <strong>{{exactMoney order.total}}</strong>.</p>
+            {{else}}
+              <p class="transfer__lead">Transferí <strong>{{exactMoney order.total}}</strong> a la cuenta de origen y registralo acá. La compra se cancela, los productos vuelven al stock y le avisamos al comprador.</p>
+            {{/if}}
+            <form class="transfer__form" data-refund="{{order._id}}" data-total="{{exactMoney order.total}}" novalidate>
+              <div class="field">
+                <label for="refund-operation">Número de operación de la devolución</label>
+                <input class="input" id="refund-operation" name="operationNumber" type="text" autocomplete="off" maxlength="30" aria-describedby="hint-refund err-refund" />
+                <small class="field__hint" id="hint-refund">Es el de la transferencia que hiciste vos, no el del comprobante del comprador.</small>
+                <p class="field__error" id="err-refund" data-error-for="operationNumber" hidden></p>
+              </div>
+              <div class="refund__actions">
+                <button class="btn btn--primary" type="submit">Registrar la devolución</button>
+                {{#if withdrawal.unconfirmed}}<button class="btn" type="button" data-refund-missing>No se acreditó</button>{{/if}}
+              </div>
+            </form>
+          {{else}}
+            <p class="transfer__lead">Devolvé el pago{{#if order.payment.id}} N.º <strong>{{order.payment.id}}</strong>{{/if}} desde la cuenta de Mercado Pago. Son <strong>{{exactMoney order.total}}</strong>. Cuando Mercado Pago lo confirme, la compra se cancela sola, los productos vuelven al stock y le avisamos al comprador.</p>
+          {{/if}}
+        </section>
+      {{/if}}
+
       {{#if transfer}}
         <section class="transfer" aria-labelledby="transfer-title">
           <h2 id="transfer-title">Pago por transferencia</h2>

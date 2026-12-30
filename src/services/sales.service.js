@@ -23,6 +23,7 @@ export const SALES_STATUSES = [
   { value: "pagada", label: "Pagadas" },
   { value: "pendiente", label: "Pendientes" },
   { value: "por-confirmar", label: "Esperando confirmación" },
+  { value: "arrepentimiento", label: "Con arrepentimiento" },
   { value: "cancelada", label: "Canceladas" },
   { value: "demo", label: "Demostración" },
 ];
@@ -58,10 +59,19 @@ const periodMatch = (period, now) => {
   return start ? { createdAt: mongoose.trusted({ $gte: start }) } : {};
 };
 
+// Una venta es una compra pagada sin arrepentimiento: esa plata hay que devolverla.
+const SOLD = { status: "pagada", "withdrawal.code": null };
+const isPaid = { $eq: ["$status", "pagada"] };
+const isWithdrawn = { $ne: [{ $ifNull: ["$withdrawal.code", null] }, null] };
+const isSold = { $and: [isPaid, { $not: [isWithdrawn] }] };
+const isOwed = { $and: [isPaid, isWithdrawn] };
+
 const statusMatch = (status) => {
   if (!status) return {};
   // Las compras hechas antes de los pagos no tienen estado.
   if (status === "demo") return { status: mongoose.trusted({ $exists: false }) };
+  if (status === "arrepentimiento") return { "withdrawal.code": mongoose.trusted({ $type: "string" }) };
+  if (status === "pagada") return SOLD;
   return { status };
 };
 
@@ -85,31 +95,34 @@ const summaryOf = async (match) => {
             $group: {
               _id: null,
               orders: { $sum: 1 },
-              paid: { $sum: { $cond: [{ $eq: ["$status", "pagada"] }, 1, 0] } },
-              revenue: { $sum: { $cond: [{ $eq: ["$status", "pagada"] }, "$total", 0] } },
+              paid: { $sum: { $cond: [isSold, 1, 0] } },
+              revenue: { $sum: { $cond: [isSold, "$total", 0] } },
+              // Pagadas con el arrepentimiento pedido, que todavía hay que devolver.
+              withdrawn: { $sum: { $cond: [isOwed, 1, 0] } },
+              withdrawnTotal: { $sum: { $cond: [isOwed, "$total", 0] } },
               // Pendientes de pago: las que esperan el pago y las transferencias por confirmar.
               pending: { $sum: { $cond: [{ $in: ["$status", ["pendiente", "por-confirmar"]] }, 1, 0] } },
               cancelled: { $sum: { $cond: [{ $eq: ["$status", "cancelada"] }, 1, 0] } },
             },
           },
         ],
-        // Lo más vendido: solo cuenta lo que se pagó.
+        // Lo más vendido: solo cuenta lo que se pagó y no hay que devolver.
         topProducts: [
-          { $match: { status: "pagada" } },
+          { $match: SOLD },
           { $unwind: "$items" },
           { $group: { _id: "$items.product", title: { $last: "$items.title" }, units: { $sum: "$items.quantity" }, revenue: { $sum: { $multiply: ["$items.price", "$items.quantity"] } } } },
           { $sort: { units: -1, revenue: -1, title: 1 } },
           { $limit: 5 },
         ],
         units: [
-          { $match: { status: "pagada" } },
+          { $match: SOLD },
           { $unwind: "$items" },
           { $group: { _id: null, units: { $sum: "$items.quantity" } } },
         ],
       },
     },
   ]);
-  const totals = result.totals[0] ?? { orders: 0, paid: 0, revenue: 0, pending: 0, cancelled: 0 };
+  const totals = result.totals[0] ?? { orders: 0, paid: 0, revenue: 0, withdrawn: 0, withdrawnTotal: 0, pending: 0, cancelled: 0 };
   return {
     ...totals,
     units: result.units[0]?.units ?? 0,

@@ -10,6 +10,8 @@ export const AUDIT_ACTIONS = [
   "banco.pedido", "banco.cambiado", "banco.activado", "banco.aviso-fallido",
   // Transferencias revisadas por ventas o el administrador.
   "pago.confirmado", "pago.rechazado",
+  // Arrepentimientos: transferencia devuelta, o cerrada porque el pago nunca se acreditó.
+  "pago.devuelto", "pago.sin-acreditar",
   // Cupones de descuento: alta y activación o desactivación.
   "cupon.creado", "cupon.activado",
 ];

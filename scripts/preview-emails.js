@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import __dirname from "../dirname.js";
-import { orderPaidEmail, shippingEmail, withdrawalEmail } from "../src/utils/orderEmails.js";
+import { orderPaidEmail, refundEmail, shippingEmail, withdrawalEmail, withdrawalStaffEmail } from "../src/utils/orderEmails.js";
 import { verificationEmail } from "../src/utils/emailVerification.js";
 import { resetEmail } from "../src/utils/passwordReset.js";
 import { escapeHtml } from "../src/utils/mailer.js";
@@ -48,6 +48,8 @@ const pickup = { address: "Av. Rivadavia 5000, Caballito, CABA", hours: "Lunes a
 
 const unused = { id: "1325874491", amount: 1264800, method: "visa", reason: "compra-cancelada" };
 
+const withdrawn = { code: "ARR-58D21C", reason: "No entra en el gabinete que tengo." };
+
 const emails = {
   "verificacion": verificationEmail({ user, base, link: `${base}/verificar?token=ejemplo` }),
   "recuperar-contrasena": resetEmail({ user, base, link: `${base}/restablecer?token=ejemplo` }),
@@ -56,6 +58,10 @@ const emails = {
   "lista-para-retirar": shippingEmail({ order: pickupOrder, user, base, pickup }),
   "arrepentimiento-pagada": withdrawalEmail({ order, user, base, code: "ARR-58D21C", cancelled: false }),
   "arrepentimiento-pendiente": withdrawalEmail({ order, user, base, code: "ARR-58D21C", cancelled: true }),
+  "arrepentimiento-tienda": withdrawalStaffEmail({ order: { ...paidByTransfer, withdrawal: withdrawn }, user: { first_name: "Martín" }, base }),
+  "arrepentimiento-tienda-revisar": withdrawalStaffEmail({ order: { ...transferOrder, withdrawal: withdrawn }, user: { first_name: "Martín" }, base, unconfirmed: true }),
+  "arrepentimiento-devuelto": refundEmail({ order: { ...paidByTransfer, withdrawal: { ...withdrawn, refund: { credited: true, amount: order.total, reference: "90117745" } } }, user, base }),
+  "arrepentimiento-sin-acreditar": refundEmail({ order: { ...transferOrder, withdrawal: { ...withdrawn, refund: { credited: false, amount: 0, reference: null } } }, user, base }),
   "pago-para-devolver": unusedPaymentBuyerEmail({ order, unused, user, base }),
   "pago-duplicado": unusedPaymentBuyerEmail({ order, unused: { ...unused, reason: "pago-duplicado" }, user, base }),
   "pago-para-reintegrar-tienda": unusedPaymentStaffEmail({ order, unused, user: { first_name: "Martín" }, base }),

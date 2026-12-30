@@ -137,15 +137,31 @@ const orderSchema = new mongoose.Schema({
     default: null,
   },
   // Botón de arrepentimiento: número de trámite, cuándo se pidió y el motivo (opcional).
+  // refund: cómo se resolvió la devolución del pago. credited es false cuando la transferencia
+  // nunca se acreditó; reference es el número de la transferencia de vuelta o del pago de Mercado
+  // Pago; byEmail, quién la registró (null si la avisó Mercado Pago).
   withdrawal: {
     code: { type: String, default: null },
     requestedAt: { type: Date, default: null },
-    reason: { type: String, default: null, maxLength: 500 }
+    reason: { type: String, default: null, maxLength: 500 },
+    refund: {
+      type: new mongoose.Schema({
+        at: { type: Date, required: true },
+        credited: { type: Boolean, required: true },
+        amount: { type: Number, required: true, min: 0 },
+        reference: { type: String, default: null, maxLength: 30 },
+        byEmail: { type: String, default: null },
+      }, { _id: false }),
+      default: null,
+    },
   }
 }, { timestamps: true });
 
 // Un número de trámite no se repite (solo cuenta en las compras que lo tienen).
 orderSchema.index({ "withdrawal.code": 1 }, { unique: true, partialFilterExpression: { "withdrawal.code": { $type: "string" } } });
+
+// Arrepentimientos por resolver del panel de ventas, los más viejos primero.
+orderSchema.index({ "withdrawal.requestedAt": 1 }, { partialFilterExpression: { "withdrawal.code": { $type: "string" } } });
 
 // "Mis compras": las órdenes de un usuario, de la más nueva a la más vieja.
 orderSchema.index({ user: 1, createdAt: -1 });

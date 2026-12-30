@@ -51,7 +51,7 @@ export const closeReceipts = (orderId) => Receipt.updateMany(
 
 const sendQuietly = (label, promise) => promise.catch((error) => console.error(`No se pudo enviar ${label}: ${error.message}`));
 
-const readOperation = (value) => {
+export const readOperation = (value) => {
   if (value === undefined || value === null || value === "") return null;
   const text = typeof value === "string" ? value.trim().replace(/\s+/g, "") : "";
   if (!OPERATION_FORMAT.test(text)) throw new TransferError(400, "El número de operación tiene entre 4 y 30 letras, números o guiones", "operationNumber");
@@ -165,7 +165,7 @@ export const submitTransfer = async ({ orderId, userId, files = [], operationNum
   return updated;
 };
 
-const audit = (actor, action, order, { before, after, ip }) => AuditLog.create({
+export const audit = (actor, action, order, { before, after, ip }) => AuditLog.create({
   action,
   actor: actor.id,
   actorEmail: actor.email,
@@ -180,7 +180,7 @@ const audit = (actor, action, order, { before, after, ip }) => AuditLog.create({
 // la de la revisión hecha. El registro se reintenta una vez; el plazo de los comprobantes lo
 // completa closeForgottenReceipts si queda sin poner.
 const quietly = (label, task) => Promise.resolve().then(task).catch((error) => console.error(`No se pudo ${label}: ${error.message}`));
-const auditTwice = (label, write) => quietly(label, () => write().catch(() => write()));
+export const auditTwice = (label, write) => quietly(label, () => write().catch(() => write()));
 
 // La pantalla de revisión manda la fecha del envío que muestra. Si el comprador mandó otro
 // comprobante después (por ejemplo, tras un rechazo), no coincide y la pestaña vieja no puede

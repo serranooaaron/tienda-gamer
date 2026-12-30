@@ -29,6 +29,31 @@
     </section>
   {{/if}}
 
+  {{!-- Arrepentimientos con el pago sin devolver. Solo aparece cuando hay alguno. --}}
+  {{#if withdrawals.length}}
+    <section class="ship-queue transfer-queue" aria-labelledby="withdrawal-queue-title">
+      <div class="sales-list-head">
+        <h2 id="withdrawal-queue-title">Arrepentimientos por resolver</h2>
+        <p class="field__hint">{{withdrawals.length}} {{#if (eq withdrawals.length 1)}}compra{{else}}compras{{/if}}</p>
+      </div>
+      <p class="field__hint refund-queue__help">Quien compró se arrepintió y hay que devolverle el pago. Los de Mercado Pago salen solos de la lista cuando se confirma el reintegro; los de transferencia, cuando registrás la devolución.</p>
+      <ul class="transfer-queue__list">
+        {{#each withdrawals}}
+          <li class="transfer-queue__item refund-queue__item">
+            <a class="sales-table__code" href="/orders/{{orderId}}">{{code}}</a>
+            <span class="transfer-queue__who">{{customer}}</span>
+            <strong class="transfer-queue__amount">{{exactMoney amount}}</strong>
+            <span class="badge">{{#if byTransfer}}Transferencia{{else}}Mercado Pago{{/if}}</span>
+            {{#if unconfirmed}}<span class="badge badge--warn">Revisar si se acreditó</span>{{/if}}
+            {{#if dispatched}}<span class="badge badge--warn">Ya despachada</span>{{/if}}
+            <small>Trámite {{withdrawalCode}} · <time datetime="{{isoDate requestedAt}}">{{dateTime requestedAt}}</time></small>
+            <a class="btn btn--sm btn--primary" href="/orders/{{orderId}}">Resolver<span class="sr-only"> {{code}}</span></a>
+          </li>
+        {{/each}}
+      </ul>
+    </section>
+  {{/if}}
+
   {{!-- Transferencias con comprobante: se confirman desde el detalle de cada compra. --}}
   <section class="ship-queue transfer-queue" aria-labelledby="transfer-queue-title">
     <div class="sales-list-head">
@@ -82,6 +107,9 @@
     <div class="stat"><span>Pendientes de pago</span><strong>{{summary.pending}}</strong></div>
     <div class="stat"><span>Canceladas</span><strong>{{summary.cancelled}}</strong></div>
   </section>
+  {{#if summary.withdrawn}}
+    <p class="field__hint sales-withdrawn">No se {{#if (eq summary.withdrawn 1)}}cuenta 1 compra pagada con arrepentimiento{{else}}cuentan {{summary.withdrawn}} compras pagadas con arrepentimiento{{/if}}: hay que devolver <strong>{{exactMoney summary.withdrawnTotal}}</strong>.</p>
+  {{/if}}
 
   <section class="most-viewed sales-top" aria-labelledby="sales-top-title">
     <div class="most-viewed__card">

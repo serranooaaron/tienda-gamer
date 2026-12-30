@@ -33,14 +33,14 @@ import { SALES_PERIODS, SALES_STATUSES, readSalesFilters, salesReport } from "..
 import { methodLabel } from "../utils/paymentMethods.js";
 import { INSTALLMENT_OPTIONS, getPaymentSettings, getShippingSettings } from "../services/settings.service.js";
 import { checkoutShipping, orderShipping, shippingBadge } from "../utils/shippingView.js";
-import { SHIPPING_METHODS, ZONES } from "../utils/shipping.js";
+import { SHIPPING_METHODS, ZONES, wasDispatched } from "../utils/shipping.js";
 import { priceChart, priceDrop } from "../utils/priceHistory.js";
 import { PERCENT_MAX, couponsPanel } from "../services/coupons.service.js";
 
 import { LOW_STOCK, lowStockReport } from "../services/lowStock.service.js";
 import { MAX_FAVORITES, favoriteIdsOf, listFavorites } from "../services/favorites.service.js";
 import { CATEGORY_BANNERS, PROMO, catalogHref } from "../data/homeBanners.js";
-import { WITHDRAWAL_REASON_MAX, WITHDRAWAL_WINDOW_DAYS, userWithdrawals, withdrawableOrders } from "../services/withdrawal.service.js";
+import { WITHDRAWAL_REASON_MAX, WITHDRAWAL_WINDOW_DAYS, awaitsRefund, pendingWithdrawals, userWithdrawals, withdrawableOrders } from "../services/withdrawal.service.js";
 
 const categoryLabel = (value) => CATEGORY_LABELS[value] || value;
 
@@ -530,7 +530,7 @@ const paymentState = (order) => {
   if (order.status === "cancelada") {
     const why = order.cancelReason === "vencida"
       ? (byTransfer ? "Venció el plazo sin comprobante de la transferencia" : `Venció sin pagarse (la reserva dura ${ORDER_TTL_MINUTES / 60} horas)`)
-      : order.cancelReason === "arrepentimiento" ? "La cancelaste con el botón de arrepentimiento" : "Mercado Pago canceló o reintegró el pago";
+      : order.withdrawal?.code && ["arrepentimiento", "pago refunded"].includes(order.cancelReason) ? "Se canceló por el arrepentimiento" : "Mercado Pago canceló o reintegró el pago";
     return { label: "Cancelada", badge: "badge--out", message: `${why}: los productos volvieron al stock.` };
   }
   if (byTransfer) {
@@ -619,6 +619,14 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
       reviewedByEmail: staff ? order.transfer.reviewedByEmail : null,
       reviewedAt: order.transfer.reviewedAt,
     } : null;
+    // Arrepentimiento: en qué está la devolución. Quién la registró lo ve solo la tienda.
+    const withdrawal = order.withdrawal?.code ? {
+      ...order.withdrawal,
+      refund: order.withdrawal.refund ? { ...order.withdrawal.refund, byEmail: staff ? order.withdrawal.refund.byEmail : null } : null,
+      pending: awaitsRefund(order),
+      unconfirmed: order.status === "cancelada",
+      dispatched: wasDispatched(order),
+    } : null;
     return res.render("orderDetail", {
       title: `Compra ${order.code}`,
       order,
@@ -632,6 +640,9 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
       items: order.items.map((item) => ({ ...item, subtotal: item.price * item.quantity })),
       justPlaced: req.query.nueva === "1",
       isOwner,
+      staff,
+      byTransfer,
+      withdrawal,
       unusedPayments: (order.unusedPayments ?? []).map((unused) => ({
         ...unused,
         pending: unused.status === "por-reintegrar",
@@ -696,7 +707,7 @@ viewsRouter.get("/admin/datos-bancarios/confirmar", requireAdmin, async (req, re
 viewsRouter.get("/admin/ventas", requireStaff, async (req, res) => {
   try {
     const filters = readSalesFilters(req.query);
-    const [{ summary, orders, total, page, totalPages }, transfers, refunds] = await Promise.all([salesReport(filters), transferQueue(), refundQueue()]);
+    const [{ summary, orders, total, page, totalPages }, transfers, refunds, withdrawals] = await Promise.all([salesReport(filters), transferQueue(), refundQueue(), pendingWithdrawals()]);
     // Los links de página conservan los filtros; los valores ya están validados.
     const pageLink = (number) => {
       const params = new URLSearchParams({ periodo: filters.period });
@@ -709,6 +720,8 @@ viewsRouter.get("/admin/ventas", requireStaff, async (req, res) => {
       title: "Ventas",
       // Pagos aprobados que ninguna compra usó: hay que devolverlos desde Mercado Pago.
       refunds,
+      // Compras con el arrepentimiento pedido y la devolución sin resolver.
+      withdrawals,
       // Transferencias con el comprobante esperando que alguien confirme el pago.
       transfers: transfers.map((order) => ({
         ...order,

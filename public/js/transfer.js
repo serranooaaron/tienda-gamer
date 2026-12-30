@@ -95,3 +95,32 @@ rejectForm?.addEventListener("submit", async (event) => {
     button.disabled = false;
   }
 });
+
+// Ventas o el administrador: cierra el arrepentimiento de una compra pagada por transferencia.
+const refundForm = document.querySelector("[data-refund]");
+const settleRefund = async (body, question, options) => {
+  if (!await confirmDialog(question, options)) return;
+  const buttons = refundForm.querySelectorAll("button");
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    const result = await api(`/api/orders/${refundForm.dataset.refund}/arrepentimiento/devolucion`, { method: "POST", body });
+    toast(result.message);
+    setTimeout(() => window.location.reload(), 800);
+  } catch (error) {
+    if (!fieldError(refundForm, error.field, error.message)) toast(error.message, { type: "error" });
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+};
+refundForm?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const operationNumber = refundForm.elements.operationNumber.value.trim();
+  if (!/^[A-Za-z0-9-]{4,30}$/.test(operationNumber.replace(/\s+/g, ""))) {
+    return fieldError(refundForm, "operationNumber", "Escribí el número de la transferencia: entre 4 y 30 letras, números o guiones");
+  }
+  fieldError(refundForm, null);
+  return settleRefund({ credited: true, operationNumber }, `¿Ya transferiste ${refundForm.dataset.total} al comprador? No se puede deshacer y le llega un email.`, { confirmLabel: "Sí, ya la hice" });
+});
+refundForm?.querySelector("[data-refund-missing]")?.addEventListener("click", () => {
+  fieldError(refundForm, null);
+  settleRefund({ credited: false }, "¿Revisaste la cuenta y la transferencia no entró? El trámite se cierra sin devolución y el comprador recibe un email.", { confirmLabel: "Sí, no entró" });
+});

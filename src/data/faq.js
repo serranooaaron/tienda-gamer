@@ -136,7 +136,7 @@ export const buildFaq = () => [
       {
         id: "arrepentimiento",
         q: "¿Me puedo arrepentir de una compra?",
-        a: ["Sí: tenés 10 días corridos desde que recibís el producto o desde la compra, lo que ocurra después. Entrá al Botón de arrepentimiento (arriba de todo y en el pie de la página), elegí la compra y vas a ver el número de trámite. Si no estaba pagada se cancela en el acto; si estaba pagada, se gestiona el reintegro."],
+        a: ["Sí: tenés 10 días corridos desde que recibís el producto o desde la compra, lo que ocurra después. Entrá al Botón de arrepentimiento (arriba de todo y en el pie de la página), elegí la compra y vas a ver el número de trámite. Si no estaba pagada se cancela en el acto; si estaba pagada, te devolvemos el pago por el mismo medio y te avisamos por email cuando esté hecho."],
         keywords: "arrepentimiento arrepentirme devolver cancelar revocar reintegro 10 dias",
       },
       {

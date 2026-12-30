@@ -41,6 +41,8 @@ export const methodById = (id) => SHIPPING_METHODS.find((method) => method.id ==
 
 // Estados del envío. "pendiente" mientras la compra no se paga; al pagarse pasa a "preparando".
 export const SHIPPING_STATUSES = ["pendiente", "preparando", "despachado", "listo-para-retirar", "entregado"];
+// Los productos ya salieron de la tienda: para devolverlos, primero tienen que volver.
+export const wasDispatched = (order) => ["despachado", "entregado"].includes(order.shipping?.status);
 
 export class ShippingInputError extends Error {
   constructor(message, field = null) {

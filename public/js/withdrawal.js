@@ -19,8 +19,10 @@ form?.addEventListener("submit", async (event) => {
       body: { reason: form.elements.reason.value },
     });
     const outcome = payload.cancelled
-      ? "Como no estaba pagada, la cancelamos y los productos volvieron al stock."
-      : "Vamos a gestionar el reintegro por Mercado Pago y a escribirte con los pasos para devolver el producto.";
+      ? (payload.wasSubmitted
+        ? "La cancelamos y los productos volvieron al stock. Si tu transferencia se acreditó, te la devolvemos a la cuenta de origen."
+        : "Como no estaba pagada, la cancelamos y los productos volvieron al stock.")
+      : `Vamos a gestionar el reintegro ${payload.byTransfer ? "con una transferencia a la cuenta de origen" : "por Mercado Pago"} y te avisamos cuando esté hecho.`;
     done.textContent = `Listo: registramos el arrepentimiento de la compra ${payload.orderCode}. Tu número de trámite es ${payload.code}. ${outcome} También te lo enviamos por email.`;
     form.hidden = true;
     done.hidden = false;
