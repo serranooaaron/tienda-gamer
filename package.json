@@ -25,7 +25,7 @@
     "express": "^5.2.1",
     "express-handlebars": "^9.0.4",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "9.13.2",
+    "mongoose": "9.13.6",
     "mongoose-paginate-v2": "^1.9.1",
     "multer": "2.5.0"
   },
@@ -42,7 +42,7 @@
       "glob": {
         ".": "14.0.6",
         "minimatch": {
-          ".": "11.0.9",
+          ".": "11.0.13",
           "brace-expansion": "5.0.12"
         }
       }
