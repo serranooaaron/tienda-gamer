@@ -73,6 +73,9 @@ const productSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
+  // Promedio y cantidad de reseñas visibles. Los escribe solo services/reviews.service.js.
+  ratingAvg: { type: Number, default: 0, min: 0, max: 5 },
+  ratingCount: { type: Number, default: 0, min: 0 },
   // Ya se avisó al administrador que quedan pocas unidades. Vuelve a false cuando se repone,
   // así la próxima vez que baje se avisa de nuevo (ver services/lowStock.service.js).
   lowStockAlerted: {

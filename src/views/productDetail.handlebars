@@ -21,6 +21,7 @@
         <span class="product-card__category">{{#if brand}}{{brand}} · {{/if}}{{categoryLabel category}}</span>
         <h1 class="detail__title">{{title}}</h1>
         <p class="detail__code">{{#if model}}Modelo {{model}} · {{/if}}Código {{code}}</p>
+        {{> rating avg=ratingAvg count=ratingCount link="#resenas"}}
         {{#if @root.drop}}
           <p class="price-drop price-drop--detail">
             <span class="price-drop__chip">Bajó de precio</span>
@@ -139,6 +140,9 @@
     </section>
   {{/if}}
 
+{{!-- Sin sangría: Handlebars la sumaría a cada renglón del comentario que se edita. --}}
+{{> reviews}}
+
   {{#if related.length}}
     <section class="section">
       <div class="section__head">
@@ -153,3 +157,4 @@
 
 <script src="/js/stepper.js" type="module"></script>
 <script src="/js/productStock.js" type="module"></script>
+<script src="/js/reviews.js" type="module"></script>

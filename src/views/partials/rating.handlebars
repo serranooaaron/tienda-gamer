@@ -1,0 +1,8 @@
+{{!-- Promedio de un producto con reseñas. link: dirección de la lista (en el detalle). --}}
+{{#if count}}
+  <p class="rating">
+    <span class="stars" style="--score: {{avg}}" aria-hidden="true"></span>
+    <span class="rating__text"><strong>{{score avg}}</strong><span class="sr-only"> de 5 estrellas</span>
+      {{#if link}}<a href="{{link}}">{{count}} {{#if (eq count 1)}}reseña{{else}}reseñas{{/if}}</a>{{else}}<span aria-hidden="true">({{count}})</span><span class="sr-only">, {{count}} {{#if (eq count 1)}}reseña{{else}}reseñas{{/if}}</span>{{/if}}</span>
+  </p>
+{{/if}}

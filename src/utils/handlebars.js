@@ -20,6 +20,13 @@ const dateFormatter = new Intl.DateTimeFormat("es-AR", {
   timeZone: "America/Argentina/Buenos_Aires"
 });
 
+const mediumDateFormatter = new Intl.DateTimeFormat("es-AR", {
+  dateStyle: "medium",
+  timeZone: "America/Argentina/Buenos_Aires"
+});
+
+const scoreFormatter = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 // Las etiquetas salen de la definición del catálogo: un solo lugar para nombres de categoría.
 export const CATEGORY_LABELS = Object.fromEntries(Object.entries(CATEGORIES).map(([key, value]) => [key, value.label]));
 
@@ -46,6 +53,9 @@ export default {
   // Baja de precio real de un producto (ver src/utils/priceHistory.js), o nada.
   priceDrop: (product) => priceDrop(product),
   dateTime: (value) => dateFormatter.format(new Date(value)),
+  mediumDate: (value) => mediumDateFormatter.format(new Date(value)),
+  // Promedio de las reseñas: siempre con un decimal ("4,0").
+  score: (value) => scoreFormatter.format(Number(value) || 0),
   isoDate: (value) => new Date(value).toISOString(),
   categoryLabel: (value) => CATEGORY_LABELS[value] || value,
   subcategoryLabel: (category, subcategory) => subcategoryLabel(category, subcategory),
