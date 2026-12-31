@@ -29,7 +29,7 @@ src/
   services/coupons.service.js  Cupones de descuento: validar, reservar y devolver usos, y el panel del administrador
   utils/shipping.js         Formas de entrega, zonas por provincia, costo y validación de la dirección
   utils/emailLayout.js      Formato de todos los emails: HTML para clientes de correo y texto plano con los mismos datos
-  utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, arrepentimiento y devolución del pago
+  utils/orderEmails.js      Emails de una compra: confirmada, despachada, lista para retirar, invitación a opinar, arrepentimiento y devolución del pago
   utils/money.js            Montos exactos con centavos para lo que se transfiere y se busca en la cuenta
   utils/nextPath.js         A dónde se vuelve después de ingresar: solo páginas propias
   utils/errorResponses.js   Respuestas de error de la API y las páginas, y su registro en el servidor
@@ -47,6 +47,47 @@ scripts/mongo-memoria.js    MongoDB en memoria para dev:memory, tests y e2e, y l
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Orden por puntaje e invitación a opinar (30/12/2026)
+
+### Qué se agregó
+
+El catálogo se puede ordenar por "Mejor puntuados". Y cuando una compra se marca entregada o retirada, quien la hizo recibe un email que lo lleva a dejar su reseña.
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `catalogSort(value)` | `src/utils/catalogFilters.js` | Los órdenes que aceptan `/products` y `GET /api/products`: `asc`, `desc` y `rating`. Cualquier otro valor se ignora |
+| Índice del puntaje | `src/models/product.model.js` | `{ status, ratingAvg, ratingCount, _id }`, en el mismo orden que usa la consulta |
+| `reviewableItems(order)` | `src/services/reviews.service.js` | Productos de una compra recibida que siguen a la venta, y si la persona ya opinó de cada uno |
+| `reviewInviteEmail`, `sendReviewInviteEmail` | `src/utils/orderEmails.js` | El email y su envío |
+| Aviso de la entrega | `src/services/shipping.service.js` | Al pasar a "entregado", manda la invitación |
+| Ingreso desde la reseña | `partials/reviews.handlebars` | Sin sesión, "Ingresá para opinar" vuelve a la misma reseña después de ingresar |
+
+### Cómo funciona
+
+1. "Mejor puntuados" ordena por promedio, después por cantidad de reseñas y por último por `_id`. Los productos sin reseñas quedan al final. Si la lista elegida no tiene ninguna reseña, la página lo dice.
+2. Al marcar una compra entregada, `sendReviewInviteEmail` busca los productos que la persona todavía puede opinar. Si no queda ninguno, no manda nada.
+3. Con un producto, el botón del email lleva directo a su reseña. Con varios, lleva a la compra, que tiene el acceso de cada uno.
+4. El email sale después de responder. Si falla, queda en el registro del servidor y la compra sigue entregada.
+
+### Por qué así
+
+- **El orden usa el promedio guardado en el producto:** no hace falta juntar las reseñas en cada visita al catálogo, y se resuelve con un índice.
+- **Todos los órdenes desempatan por `_id`:** con precios o puntajes iguales, MongoDB no garantiza el mismo orden entre dos consultas, y un producto podía repetirse en una página y faltar en otra.
+- **La invitación va atada al cambio de estado:** la compra pasa a "entregado" una sola vez, así que el email también. No hace falta guardar si ya se mandó.
+- **La compra y el email usan la misma función** para saber de qué se puede opinar: el email nunca ofrece algo que la página después rechaza.
+
+### Límites conocidos
+
+- Un producto con una sola reseña de 5 queda antes que uno con treinta y 4,8. Con más reseñas conviene un promedio que pese la cantidad.
+- La invitación sale en el momento de la entrega, no unos días después: la tienda no tiene tareas programadas para eso.
+- Las compras que ya estaban entregadas no reciben el email.
+
+### Tests
+
+`test/reviews.test.js`: el orden en la página y en la API, empates, páginas sin repetidos, valores inválidos y listas sin reseñas; el email con uno y con varios productos, un solo envío, los casos en que no sale y la entrega cuando el email falla. `test/emailLayout.test.js` revisa el formato. En `e2e/transfer.spec.js`, el comprador llega desde el email sin sesión, ingresa y deja su reseña.
 
 ---
 

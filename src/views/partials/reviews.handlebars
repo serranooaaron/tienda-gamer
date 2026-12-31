@@ -57,7 +57,7 @@
           {{#if (eq reviews.status.reason "oculta")}}La tienda ocultó tu reseña porque no cumple las normas.
           {{else if (eq reviews.status.reason "en-camino")}}Vas a poder opinar cuando recibas tu compra.
           {{else if (eq reviews.status.reason "tienda")}}Opinan los compradores. {{#if isAdmin}}Podés ocultar las reseñas con insultos, datos personales o publicidad.{{/if}}
-          {{else}}Solo opinan quienes compraron y recibieron este producto.{{/if}}
+          {{else}}Solo opinan quienes compraron y recibieron este producto.{{#if (eq reviews.status.reason "sin-sesion")}} ¿Ya lo recibiste? <a href="/login?next={{encode @root.currentPath}}%23resenas">Ingresá para opinar</a>.{{/if}}{{/if}}
         </p>
       {{/if}}
     </div>

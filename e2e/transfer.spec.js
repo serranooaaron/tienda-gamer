@@ -118,10 +118,20 @@ test("compra con transferencia: datos de la cuenta, comprobante y confirmación 
     await page.getByRole("button", { name: "Marcar retirada" }).click();
     await expect(page.locator(".order-badges")).toContainText("Entregado");
 
-    await loginAs(email, password);
+    // El email de la entrega lleva a la reseña. Sin sesión, ingresa y vuelve al mismo lugar.
+    const invite = await lastEmail(request, email, "¿Qué te pareció");
+    const reviewPath = invite.text.match(/\/products\/[0-9a-f]{24}#resenas/)[0];
+    await page.context().clearCookies();
+    await page.goto(reviewPath);
+    await page.getByRole("link", { name: "Ingresá para opinar" }).click();
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByLabel("Contraseña", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Ingresar" }).click();
+    await expect(page).toHaveURL(new RegExp(`${reviewPath}$`));
+    // La compra tiene el mismo acceso.
     await page.goto(orderUrl);
     await page.getByRole("link", { name: /Dejar una reseña/ }).click();
-    await expect(page).toHaveURL(/#resenas$/);
+    await expect(page).toHaveURL(new RegExp(`${reviewPath}$`));
     const reviews = page.locator("#resenas");
     // Sin puntaje, avisa junto a las estrellas.
     await reviews.getByRole("button", { name: "Publicar la reseña" }).click();

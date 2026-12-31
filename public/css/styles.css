@@ -740,6 +740,7 @@ h1, h2 { text-wrap: balance; }
 /* ===================== Catálogo: barra lateral, grilla y lista ===================== */
 .catalog__layout { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 24px; align-items: start; }
 .catalog__main { min-width: 0; }
+.catalog__main > .notice { margin-bottom: 16px; color: var(--text-soft); background: var(--surface); border-color: var(--border); }
 .catalog .catalog-form { margin-top: 0; }
 .catalog__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
 
@@ -1850,6 +1851,8 @@ h1, h2 { text-wrap: balance; }
 .reviews__bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .reviews__bar span { display: block; height: 100%; border-radius: inherit; background: var(--star); }
 .reviews__note, .reviews__empty { margin: 0; color: var(--text-soft); }
+.reviews__note a { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.reviews__note a:hover { color: var(--accent-2); }
 
 .review-form { display: grid; gap: 14px; }
 .review-form h3 { font-size: 1.1rem; }

@@ -35,7 +35,7 @@ const findProduct = async (id) => {
 
 // ¿Los productos de esta compra ya están en manos de quien la hizo? Las compras anteriores a los
 // envíos no tienen cómo marcarse entregadas: alcanza con que estén pagadas.
-export const wasReceived = (order) =>
+const wasReceived = (order) =>
   order.status === "pagada" && !order.withdrawal?.code && (!order.shipping || order.shipping.status === "entregado");
 
 // Por qué una persona puede o no opinar de un producto, y su reseña si ya la escribió.
@@ -58,10 +58,21 @@ const REASONS = {
   "sin-compra": [403, "Solo opinan quienes compraron y recibieron este producto"],
 };
 
-// De estos productos, cuáles ya tienen una reseña de la persona (para el detalle de su compra).
-export const reviewedBy = async (userId, productIds) =>
-  new Set((await Review.find({ user: userId, product: mongoose.trusted({ $in: productIds }) }).select("product").lean())
-    .map((review) => String(review.product)));
+// Líneas de una compra recibida cuyos productos siguen a la venta, y si quien compró ya opinó de
+// cada uno. La usan el detalle de la compra y el email que invita a opinar.
+export const reviewableItems = async (order) => {
+  if (!wasReceived(order)) return [];
+  const products = () => mongoose.trusted({ $in: order.items.map((item) => item.product) });
+  const [onSale, reviews] = await Promise.all([
+    Product.find({ _id: products(), status: true }).select("_id").lean(),
+    Review.find({ user: order.user, product: products() }).select("product").lean(),
+  ]);
+  const published = new Set(onSale.map(({ _id }) => String(_id)));
+  const reviewed = new Set(reviews.map((review) => String(review.product)));
+  return order.items
+    .filter((item) => published.has(String(item.product)))
+    .map((item) => ({ product: item.product, title: item.title, quantity: item.quantity, reviewed: reviewed.has(String(item.product)) }));
+};
 
 // ----- Promedio
 

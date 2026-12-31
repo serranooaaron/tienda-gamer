@@ -19,7 +19,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 **Para clientes**
 - Inicio con destacado que rota, cinta de destacados en movimiento, banner "Armá tu PC" y categorías con su filtro (por ejemplo, motherboards AM5)
 - Botón de arrepentimiento: el cliente revoca una compra y recibe un número de trámite; la tienda recibe un aviso, registra la devolución del pago y el stock vuelve; páginas de términos y garantía
-- Catálogo con búsqueda sin distinguir acentos y sugerencias mientras se escribe, filtro por categoría, solo con stock, orden por precio y paginación
+- Catálogo con búsqueda sin distinguir acentos y sugerencias mientras se escribe, filtro por categoría, solo con stock, orden por precio o por puntaje y paginación
 - Detalle de producto con selector de cantidad limitado al stock y productos relacionados
 - Historial de precios: "Bajó de precio" con el precio anterior solo si rigió una semana o más, y gráfico de los últimos 90 días
 - Cuotas sin interés configurables desde el panel (apagadas de fábrica)
@@ -30,7 +30,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Página "Mis compras" con el historial y el detalle de cada orden
 - Cupones de descuento: el administrador los crea (porcentaje o monto fijo, compra mínima, vigencia y usos) y el comprador los aplica en el checkout, una vez por cuenta
 - Favoritos: un corazón en cada producto, la página "Mis favoritos" y un email cuando un favorito baja de precio o vuelve a tener stock
-- Reseñas de compradores: puntaje de 1 a 5 y comentario de quienes compraron y recibieron el producto, con el promedio en el catálogo y en el detalle
+- Reseñas de compradores: puntaje de 1 a 5 y comentario de quienes compraron y recibieron el producto, con el promedio en el catálogo y en el detalle, y un email que invita a opinar cuando la compra se entrega
 
 **Roles**
 - **Comprador:** compra, ve sus compras y pide el arrepentimiento.
@@ -160,7 +160,7 @@ A tener en cuenta:
 |---|---|---|
 | `POST` | `/api/sessions/register` · `/login` · `/logout` | Público |
 | `GET` | `/api/sessions/current` | Con sesión |
-| `GET` | `/api/products` · `/api/products/:pid` · `/api/products/:pid/stock` (solo el stock, sin caché) | Público |
+| `GET` | `/api/products` · `/api/products/:pid` · `/api/products/:pid/stock` (solo el stock, sin caché). La lista acepta `?sort=asc`, `desc` (precio) o `rating` (puntaje) | Público |
 | `GET` | `/api/products/suggest?q=` (sugerencias del buscador) | Público |
 | `POST` `PUT` `DELETE` | `/api/products` | Administrador |
 | `POST` | `/api/products/images` (subir una foto ya achicada) · `/api/products/images/fetch` (traerla de un link) | Administrador |

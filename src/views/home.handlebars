@@ -93,6 +93,7 @@
               <option value="" {{#unless sort}}selected{{/unless}}>Relevancia</option>
               <option value="asc" {{#if (eq sort "asc")}}selected{{/if}}>Menor precio</option>
               <option value="desc" {{#if (eq sort "desc")}}selected{{/if}}>Mayor precio</option>
+              <option value="rating" {{#if (eq sort "rating")}}selected{{/if}}>Mejor puntuados</option>
             </select>
           </div>
           <div class="field field--inline">
@@ -117,6 +118,8 @@
           {{/each}}
         </ul>
       {{/if}}
+
+      {{#if noRatings}}<p class="notice">Todavía no hay reseñas de estos productos.</p>{{/if}}
 
       <h2 class="sr-only">Resultados</h2>
       <section class="product-grid catalog__grid" data-product-grid>

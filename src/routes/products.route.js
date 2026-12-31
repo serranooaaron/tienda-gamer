@@ -15,6 +15,7 @@ import { removeFavoritesOfProduct } from "../services/favorites.service.js";
 import { removeReviewsOfProduct } from "../services/reviews.service.js";
 import reviewsRouter from "./reviews.route.js";
 import { serverError } from "../utils/errorResponses.js";
+import { catalogSort } from "../utils/catalogFilters.js";
 
 const productsRouter = express.Router();
 
@@ -163,9 +164,7 @@ productsRouter.get("/", async (req, res) => {
   try {
     const limit = parsePositiveInt(req.query.limit, 10);
     const page = parsePositiveInt(req.query.page, 1);
-    const sortParam = req.query.sort
-      ? String(req.query.sort).toLowerCase()
-      : null;
+    const sort = catalogSort(String(req.query.sort ?? "").toLowerCase());
     const queryParam = req.query.query;
 
     const filter = buildProductsFilter(queryParam);
@@ -177,9 +176,7 @@ productsRouter.get("/", async (req, res) => {
     };
 
     // El ordenamiento es opcional; si no llega sort se conserva el orden natural.
-    if (sortParam === "asc" || sortParam === "desc") {
-      options.sort = { price: sortParam === "asc" ? 1 : -1 };
-    }
+    if (sort) options.sort = sort;
 
     const data = await Product.paginate(filter, options);
 
