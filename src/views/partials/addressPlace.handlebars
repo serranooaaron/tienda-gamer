@@ -1,0 +1,19 @@
+{{!-- Provincia, localidad y código postal. prefix distingue los id de cada formulario. --}}
+<div class="field">
+  <label for="{{prefix}}-province">Provincia</label>
+  <select id="{{prefix}}-province" name="province" autocomplete="address-level1" required aria-describedby="err-province">
+    <option value="">Elegí la provincia</option>
+    {{#each provinces}}<option value="{{id}}" data-zone="{{zone}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+  </select>
+  <p class="field__error" id="err-province" data-error-for="province" hidden></p>
+</div>
+<div class="field">
+  <label for="{{prefix}}-city">Localidad</label>
+  <input id="{{prefix}}-city" name="city" type="text" autocomplete="address-level2" minlength="2" maxlength="60" required value="{{values.city}}" aria-describedby="err-city" />
+  <p class="field__error" id="err-city" data-error-for="city" hidden></p>
+</div>
+<div class="field">
+  <label for="{{prefix}}-postal">Código postal</label>
+  <input id="{{prefix}}-postal" name="postalCode" type="text" autocomplete="postal-code" maxlength="8" required pattern="\d{4}|[A-Za-z]\d{4}[A-Za-z]{3}" value="{{values.postalCode}}" placeholder="1405" aria-describedby="err-postalCode" />
+  <p class="field__error" id="err-postalCode" data-error-for="postalCode" hidden></p>
+</div>

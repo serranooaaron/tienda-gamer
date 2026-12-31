@@ -47,62 +47,52 @@
         </fieldset>
         <p class="field__error" id="err-method" data-error-for="method" hidden></p>
 
+        {{#if shipping.addresses}}
+          {{!-- Cada opción lleva los datos de su dirección: al elegirla se copian en los campos de abajo. --}}
+          <fieldset class="ship-options" data-for-kinds="domicilio sucursal" data-saved-addresses hidden disabled>
+            <legend class="ship-options__legend">¿A qué dirección?</legend>
+            {{#each shipping.addresses}}
+              <label class="ship-option ship-option--address">
+                <input type="radio" name="savedAddress" value="{{id}}" {{#if principal}}checked{{/if}}
+                  data-name="{{name}}" data-phone="{{phone}}" data-street="{{street}}" data-number="{{number}}" data-floor="{{floor}}"
+                  data-city="{{city}}" data-province="{{province}}" data-postal-code="{{postalCode}}" data-notes="{{notes}}" />
+                <span class="ship-option__body"><strong>{{title}}</strong><small>{{line}}</small></span>
+              </label>
+            {{/each}}
+            <label class="ship-option ship-option--address">
+              <input type="radio" name="savedAddress" value="" />
+              <span class="ship-option__body"><strong>Otra dirección</strong><small>La escribís para esta compra</small></span>
+            </label>
+          </fieldset>
+        {{/if}}
+
         <div class="ship-form__grid">
-          <div class="field">
-            <label for="ship-name">Nombre de quien recibe</label>
-            <input id="ship-name" name="name" type="text" autocomplete="name" minlength="3" maxlength="80" required value="{{shipping.values.name}}" aria-describedby="err-name" />
-            <p class="field__error" id="err-name" data-error-for="name" hidden></p>
-          </div>
-          <div class="field">
-            <label for="ship-phone">Teléfono</label>
-            <input id="ship-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" required value="{{shipping.values.phone}}" placeholder="11 5555-0000" aria-describedby="err-phone" />
-            <p class="field__error" id="err-phone" data-error-for="phone" hidden></p>
-          </div>
+          {{> addressContact prefix="ship" values=shipping.values}}
         </div>
 
-        <fieldset class="ship-form__grid" data-for-kinds="domicilio sucursal" hidden disabled>
+        <fieldset class="ship-form__grid" data-for-kinds="domicilio sucursal" data-address-fields hidden disabled>
           <legend class="sr-only">Localidad</legend>
-          <div class="field">
-            <label for="ship-province">Provincia</label>
-            <select id="ship-province" name="province" required aria-describedby="err-province">
-              <option value="">Elegí la provincia</option>
-              {{#each shipping.provinces}}<option value="{{id}}" data-zone="{{zone}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
-            </select>
-            <p class="field__error" id="err-province" data-error-for="province" hidden></p>
-          </div>
-          <div class="field">
-            <label for="ship-city">Localidad</label>
-            <input id="ship-city" name="city" type="text" autocomplete="address-level2" minlength="2" maxlength="60" required value="{{shipping.values.city}}" aria-describedby="err-city" />
-            <p class="field__error" id="err-city" data-error-for="city" hidden></p>
-          </div>
-          <div class="field">
-            <label for="ship-postal">Código postal</label>
-            <input id="ship-postal" name="postalCode" type="text" autocomplete="postal-code" maxlength="8" required pattern="\d{4}|[A-Za-z]\d{4}[A-Za-z]{3}" value="{{shipping.values.postalCode}}" placeholder="1405" aria-describedby="err-postalCode" />
-            <p class="field__error" id="err-postalCode" data-error-for="postalCode" hidden></p>
-          </div>
+          {{> addressPlace prefix="ship" values=shipping.values provinces=shipping.provinces}}
+        </fieldset>
+
+        <fieldset class="ship-form__grid" data-for-kinds="domicilio" data-address-fields hidden disabled>
+          <legend class="sr-only">Dirección</legend>
+          {{> addressStreet prefix="ship" values=shipping.values}}
         </fieldset>
 
         <fieldset class="ship-form__grid" data-for-kinds="domicilio" hidden disabled>
-          <legend class="sr-only">Dirección</legend>
-          <div class="field">
-            <label for="ship-street">Calle</label>
-            <input id="ship-street" name="street" type="text" autocomplete="address-line1" minlength="2" maxlength="80" required value="{{shipping.values.street}}" aria-describedby="err-street" />
-            <p class="field__error" id="err-street" data-error-for="street" hidden></p>
-          </div>
-          <div class="field">
-            <label for="ship-number">Altura</label>
-            <input id="ship-number" name="number" type="text" inputmode="numeric" maxlength="10" required value="{{shipping.values.number}}" placeholder="1234" aria-describedby="err-number" />
-            <p class="field__error" id="err-number" data-error-for="number" hidden></p>
-          </div>
-          <div class="field">
-            <label for="ship-floor">Piso y depto. <small>(opcional)</small></label>
-            <input id="ship-floor" name="floor" type="text" autocomplete="address-line2" maxlength="20" value="{{shipping.values.floor}}" placeholder="3.º B" />
-          </div>
+          <legend class="sr-only">Indicaciones</legend>
           <div class="field field--wide">
             <label for="ship-notes">Indicaciones para la entrega <small>(opcional)</small></label>
-            <input id="ship-notes" name="notes" type="text" maxlength="200" placeholder="Timbre que no anda, entre qué calles…" />
+            <input id="ship-notes" name="notes" type="text" maxlength="200" value="{{#if shipping.addresses}}{{shipping.values.notes}}{{/if}}" placeholder="Timbre que no anda, entre qué calles…" />
           </div>
         </fieldset>
+        {{#if canSaveAddress}}
+          <fieldset class="ship-form__save" data-for-kinds="domicilio" data-address-fields hidden disabled>
+            <legend class="sr-only">Guardar la dirección</legend>
+            <label class="check"><input type="checkbox" name="saveAddress" /> Guardar esta dirección para la próxima compra</label>
+          </fieldset>
+        {{/if}}
 
         <p class="field__hint ship-form__note" data-for-kinds="sucursal" hidden>Va a la sucursal de Correo Argentino más cercana a tu código postal. La retirás con tu DNI; el número de seguimiento te llega por email cuando la despachamos.</p>
         <p class="field__hint ship-form__note" data-for-kinds="retiro" hidden>

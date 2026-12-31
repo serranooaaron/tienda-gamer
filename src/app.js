@@ -12,6 +12,7 @@ import productImagesRouter from "./routes/productImages.route.js";
 import usersRouter from "./routes/users.route.js";
 import couponsRouter from "./routes/coupons.route.js";
 import favoritesRouter from "./routes/favorites.route.js";
+import addressesRouter from "./routes/addresses.route.js";
 import { engine } from "express-handlebars";
 import viewsRouter from "./routes/views.route.js";
 import { attachUser } from "./middlewares/auth.middleware.js";
@@ -74,6 +75,8 @@ app.use("/api/users", usersRouter);
 app.use("/api/coupons", couponsRouter);
 // Favoritos de cada persona y sus avisos por email.
 app.use("/api/favorites", favoritesRouter);
+// Direcciones guardadas de la cuenta
+app.use("/api/addresses", addressesRouter);
 app.use("/", viewsRouter);
 
 // Siempre al final: lo que ninguna ruta respondió y lo que falló en cualquiera de ellas.

@@ -25,6 +25,28 @@ export const toast = (message, { type = "ok", action } = {}) => {
   setTimeout(() => el.remove(), type === "error" ? 7000 : 4000);
 };
 
+// Recarga la página en una sección (#id) y muestra el aviso después. Sin almacenamiento, la página
+// igual queda al día.
+const FLASH = "aviso-al-recargar";
+export const reloadWith = (message, id) => {
+  try { sessionStorage.setItem(FLASH, message); } catch {}
+  window.history.replaceState(null, "", `${window.location.pathname}#${id}`);
+  // Sin esto el navegador vuelve a la altura de antes, que ya no es la misma con el formulario cerrado.
+  window.history.scrollRestoration = "manual";
+  window.location.reload();
+};
+try {
+  const message = sessionStorage.getItem(FLASH);
+  sessionStorage.removeItem(FLASH);
+  if (message) {
+    toast(message);
+    const showSection = () => document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+    showSection();
+    // Otra vez con las imágenes cargadas, que pueden correr la página.
+    window.addEventListener("load", showSection, { once: true });
+  }
+} catch {}
+
 // Diálogo de confirmación propio (reemplaza a confirm() del navegador): se cierra con Escape,
 // con "Cancelar" o tocando fuera, y devuelve true solo si se confirma.
 export const confirmDialog = (message, { confirmLabel = "Confirmar", cancelLabel = "Cancelar", danger = false } = {}) =>

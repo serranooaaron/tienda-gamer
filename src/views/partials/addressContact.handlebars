@@ -1,0 +1,11 @@
+{{!-- Quién recibe. prefix distingue los id de cada formulario. --}}
+<div class="field">
+  <label for="{{prefix}}-name">Nombre de quien recibe</label>
+  <input id="{{prefix}}-name" name="name" type="text" autocomplete="name" minlength="3" maxlength="80" required value="{{values.name}}" aria-describedby="err-name" />
+  <p class="field__error" id="err-name" data-error-for="name" hidden></p>
+</div>
+<div class="field">
+  <label for="{{prefix}}-phone">Teléfono</label>
+  <input id="{{prefix}}-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" required value="{{values.phone}}" placeholder="11 5555-0000" aria-describedby="err-phone" />
+  <p class="field__error" id="err-phone" data-error-for="phone" hidden></p>
+</div>

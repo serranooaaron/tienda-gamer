@@ -1,24 +1,13 @@
 // Reseñas en el detalle del producto: publicar, editar y borrar la propia, y moderar (administrador).
 // El servidor vuelve a comprobar todo. Al terminar se recarga la página en las reseñas, para
 // mostrar el promedio y la lista al día.
-import { api, confirmDialog, toast } from "./app.js";
+import { api, confirmDialog, reloadWith, toast } from "./app.js";
 
-const FLASH = "resena-aviso";
 const section = document.querySelector("[data-reviews]");
 const form = section?.querySelector("[data-review-form]");
 const url = `/api/products/${section?.dataset.reviews}/reviews`;
 
-// El aviso sobrevive a la recarga. Sin almacenamiento, la página igual queda al día.
-const reload = (message) => {
-  try { sessionStorage.setItem(FLASH, message); } catch {}
-  window.history.replaceState(null, "", `${window.location.pathname}#resenas`);
-  window.location.reload();
-};
-try {
-  const message = sessionStorage.getItem(FLASH);
-  sessionStorage.removeItem(FLASH);
-  if (message) toast(message);
-} catch {}
+const reload = (message) => reloadWith(message, "resenas");
 
 const showError = (field, message) => {
   const box = form.querySelector(`[data-review-error="${field}"]`);

@@ -1,0 +1,15 @@
+{{!-- Calle, altura y piso. prefix distingue los id de cada formulario. --}}
+<div class="field">
+  <label for="{{prefix}}-street">Calle</label>
+  <input id="{{prefix}}-street" name="street" type="text" autocomplete="address-line1" minlength="2" maxlength="80" required value="{{values.street}}" aria-describedby="err-street" />
+  <p class="field__error" id="err-street" data-error-for="street" hidden></p>
+</div>
+<div class="field">
+  <label for="{{prefix}}-number">Altura</label>
+  <input id="{{prefix}}-number" name="number" type="text" inputmode="numeric" maxlength="10" required value="{{values.number}}" placeholder="1234" aria-describedby="err-number" />
+  <p class="field__error" id="err-number" data-error-for="number" hidden></p>
+</div>
+<div class="field">
+  <label for="{{prefix}}-floor">Piso y depto. <small>(opcional)</small></label>
+  <input id="{{prefix}}-floor" name="floor" type="text" autocomplete="address-line2" maxlength="20" value="{{values.floor}}" placeholder="3.º B" />
+</div>

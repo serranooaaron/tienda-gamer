@@ -89,6 +89,7 @@ test("una persona nueva se registra, confirma el email, compra, paga y ve su com
     await page.getByLabel("Código postal").fill("5000");
     await page.getByLabel("Calle").fill("Av. Colón");
     await page.getByLabel("Altura").fill("1234");
+    await page.getByLabel("Guardar esta dirección para la próxima compra").check();
     // El envío al interior suma su tarifa al total (o es gratis desde el monto configurado).
     await expect(page.locator("[data-shipping-cost]")).toHaveText(/13\.900|Gratis/);
     await page.getByRole("button", { name: "Pagar con Mercado Pago" }).click();
@@ -121,6 +122,31 @@ test("una persona nueva se registra, confirma el email, compra, paga y ve su com
     await page.goto("/orders");
     const card = page.locator(".order-card", { hasText: orderCode });
     await expect(card).toContainText("Pagada");
+  });
+
+  await test.step("la dirección quedó en Mi perfil y se le pone un nombre", async () => {
+    await page.goto("/perfil");
+    const address = page.locator(".address", { hasText: "Av. Colón 1234" });
+    await expect(address).toContainText("Principal");
+    await address.getByRole("button", { name: /^Editar/ }).click();
+    await page.getByLabel(/Nombre de la dirección/).fill("Casa");
+    await page.getByRole("button", { name: "Guardar dirección" }).click();
+    await expect(page.locator(".address strong")).toHaveText("Casa");
+    await expect(page.locator("#addresses-title")).toBeInViewport();
+  });
+
+  await test.step("la compra siguiente usa la dirección guardada, sin escribirla", async () => {
+    await page.goto(`/products/${product._id}`);
+    await page.getByRole("button", { name: "Agregar al carrito", exact: true }).click();
+    await expect(page.locator("#cart-badge")).toHaveText("1");
+    await page.goto("/checkout");
+    await page.getByLabel(/Correo Argentino a domicilio/).check();
+    await expect(page.getByRole("radio", { name: /^Casa/ })).toBeChecked();
+    await expect(page.getByLabel("Calle")).toBeHidden();
+    await expect(page.locator("[data-shipping-cost]")).toHaveText(/13\.900|Gratis/);
+    await page.getByRole("button", { name: "Pagar con Mercado Pago" }).click();
+    await page.getByRole("link", { name: "Pagar" }).click();
+    await expect(page.locator(".ship-track")).toContainText("Av. Colón 1234, Córdoba (5000), Córdoba");
   });
 
   await test.step("el administrador ve la venta en el panel", async () => {

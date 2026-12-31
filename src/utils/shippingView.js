@@ -15,7 +15,7 @@ const daysText = ([min, max]) => (min === max ? `${min} día hábil` : `${min} a
 
 // Opciones del checkout. El costo por zona va en el HTML para que el navegador muestre el total
 // al elegir la provincia, pero el que vale es el que calcula el servidor al crear la orden.
-export const checkoutShipping = ({ settings, subtotal, last }) => {
+export const checkoutShipping = ({ settings, subtotal, last, addresses = [] }) => {
   const methods = SHIPPING_METHODS.filter((method) => settings.methods[method.id]?.enabled).map((method) => {
     const costs = Object.fromEntries(ZONE_IDS.map((zone) => [zone, shippingCost(method, zone, subtotal, settings)]));
     const values = Object.values(costs).filter((cost) => cost !== null);
@@ -30,20 +30,14 @@ export const checkoutShipping = ({ settings, subtotal, last }) => {
     };
   });
   const previous = last && methods.some((method) => method.id === last.method) ? last : null;
+  // Lo que ya viene escrito: la dirección principal o, sin direcciones guardadas, los datos de la última compra.
+  const values = addresses[0] ?? { ...previous?.contact, ...previous?.address };
   const freeFrom = settings.freeFrom;
   return {
     methods: methods.map((method) => ({ ...method, checked: previous ? previous.method === method.id : false })),
-    provinces: PROVINCES.map((province) => ({ ...province, selected: previous?.address?.province === province.id })),
-    // Datos de la última compra para no volver a escribirlos.
-    values: {
-      name: previous?.contact?.name ?? "",
-      phone: previous?.contact?.phone ?? "",
-      street: previous?.address?.street ?? "",
-      number: previous?.address?.number ?? "",
-      floor: previous?.address?.floor ?? "",
-      city: previous?.address?.city ?? "",
-      postalCode: previous?.address?.postalCode ?? "",
-    },
+    provinces: PROVINCES.map((province) => ({ ...province, selected: values.province === province.id })),
+    values,
+    addresses,
     freeApplies: freeFrom > 0 && subtotal >= freeFrom,
     missingForFree: freeFrom > 0 && subtotal < freeFrom ? freeFrom - subtotal : 0,
     pickup: settings.pickup,

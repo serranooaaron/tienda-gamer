@@ -689,7 +689,7 @@ h1, h2 { text-wrap: balance; }
 .field--inline { flex-direction: row; align-items: center; gap: 8px; }
 .field--inline select { width: auto; padding: 9px 12px; }
 .check { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; font-size: 0.9rem; cursor: pointer; }
-.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.check input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
 
 /* Filtros de la ficha: plegables, en grilla que se adapta al ancho */
 .facets { border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
@@ -1068,6 +1068,21 @@ h1, h2 { text-wrap: balance; }
 .profile__card h2 { font-size: 1.3rem; margin-bottom: 12px; }
 .profile__lead { margin: -4px 0 14px; }
 .profile__card .auth__form .btn { align-self: flex-start; }
+.profile__card--wide { grid-column: 1 / -1; }
+/* Direcciones guardadas */
+.address-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.address-list__empty { margin: 0 0 16px; color: var(--muted); }
+.address { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg); overflow-wrap: anywhere; }
+.address p { margin: 0; }
+.address__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.address__head strong { min-width: 0; }
+.address__meta { color: var(--muted); font-size: 0.9rem; }
+.address__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.address .address__actions { margin-top: auto; padding-top: 6px; }
+.address__actions .btn { min-height: 40px; }
+.address-form { display: grid; gap: 14px; min-width: 0; }
+.address-form[hidden] { display: none; }
+.address-form h3 { font-size: 1.1rem; }
 
 /* ===================== Administracion ===================== */
 .admin-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
@@ -1509,6 +1524,12 @@ h1, h2 { text-wrap: balance; }
 .ship-form__grid label small { font-weight: 600; }
 .ship-form__note { margin: 0; }
 .ship-options { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ship-options[hidden], .ship-form__save[hidden] { display: none; }
+.ship-options__legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
+.ship-option--address { grid-template-columns: auto minmax(0, 1fr); }
+.ship-option--address small { overflow-wrap: anywhere; }
+.ship-form__save { margin: 0; padding: 0; border: 0; min-width: 0; }
+.ship-form__save .check { min-height: 24px; }
 .ship-option {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
