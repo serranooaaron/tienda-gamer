@@ -1,4 +1,5 @@
 import { api, toast } from "./app.js";
+import { ADDRESS_FIELDS, ADDRESS_MESSAGES, fieldErrors } from "./addressFields.js";
 
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
 
@@ -21,6 +22,35 @@ if (form) {
   let coupon = null;
   const selected = () => form.querySelector('input[name="method"]:checked');
   const zone = () => form.elements.province.selectedOptions[0]?.dataset.zone || "";
+
+  // ----- Direcciones guardadas: elegir una copia sus datos en los campos, que quedan ocultos y se
+  // mandan igual que si se hubieran escrito. El servidor los valida como siempre.
+  const savedAddress = () => form.querySelector('input[name="savedAddress"]:checked');
+  // Un error en un campo de la dirección elegida los vuelve a mostrar para corregirlo.
+  let correcting = false;
+  const usingSaved = () => Boolean(savedAddress()?.value) && !correcting;
+  // Lo escrito en "Otra dirección", para no perderlo al mirar una guardada y volver.
+  let draft = null;
+  const readFields = () => Object.fromEntries(ADDRESS_FIELDS.map((name) => [name, form.elements[name].value]));
+  const fillFields = (values) => {
+    for (const name of ADDRESS_FIELDS) {
+      if (values[name] !== undefined) form.elements[name].value = values[name];
+      clearError(name);
+    }
+  };
+  // Una dirección nueva empieza vacía, con el contacto que propuso la página y no el de la última elegida.
+  const blank = {
+    name: form.elements.name.defaultValue, phone: form.elements.phone.defaultValue,
+    street: "", number: "", floor: "", city: "", province: "", postalCode: "", notes: "",
+  };
+  let lastAddress = savedAddress()?.value ?? "";
+  const applyAddress = () => {
+    const chosen = savedAddress();
+    if (!lastAddress) draft = readFields();
+    correcting = false;
+    lastAddress = chosen.value;
+    fillFields(chosen.value ? chosen.dataset : (draft ?? blank));
+  };
 
   // El costo que se ve sale de las tarifas que mandó el servidor; el que se cobra lo calcula él.
   const currentCost = () => (selected() ? costFor(selected()) : null);
@@ -45,7 +75,8 @@ if (form) {
     // Lo que no corresponde a la forma elegida se oculta y se deshabilita: no se valida ni se envía.
     sections.forEach((section) => {
       const show = section.dataset.forKinds.split(" ").includes(kind);
-      section.hidden = !show;
+      const hiddenBySaved = "addressFields" in section.dataset && usingSaved();
+      section.hidden = !show || hiddenBySaved;
       if ("disabled" in section) section.disabled = !show;
     });
     const cost = currentCost();
@@ -121,34 +152,17 @@ if (form) {
     couponInput.focus();
   });
 
-  const errorFor = (name) => form.querySelector(`[data-error-for="${name}"]`);
-  const clearError = (name) => {
-    const field = form.elements[name];
-    const target = field instanceof RadioNodeList ? null : field;
-    target?.removeAttribute("aria-invalid");
-    const out = errorFor(name);
-    if (out) { out.hidden = true; out.textContent = ""; }
-  };
+  const errors = fieldErrors(form);
+  function clearError(name) { errors.clear(name); }
   const showError = (name, message) => {
-    const field = form.elements[name];
-    const out = errorFor(name);
-    if (out) { out.textContent = message; out.hidden = false; }
-    const target = field instanceof RadioNodeList ? field[0] : field;
-    if (!(field instanceof RadioNodeList)) target?.setAttribute("aria-invalid", "true");
-    target?.focus();
+    if (usingSaved() && form.elements[name]?.closest?.("[data-address-fields]")) {
+      correcting = true;
+      render();
+    }
+    errors.show(name, message);
   };
 
-  // Mensajes propios para los campos que valida el navegador.
-  const MESSAGES = {
-    method: "Elegí cómo querés recibir la compra",
-    name: "Escribí el nombre de quien recibe",
-    phone: "Escribí un teléfono con código de área",
-    province: "Elegí la provincia",
-    city: "Escribí la localidad",
-    postalCode: "El código postal tiene 4 números (o el formato B1234ABC)",
-    street: "Escribí la calle",
-    number: "Escribí la altura",
-  };
+  const MESSAGES = { ...ADDRESS_MESSAGES, method: "Elegí cómo querés recibir la compra" };
   const firstInvalid = () => {
     if (!selected()) return "method";
     const fields = [...form.elements].filter((field) => field.name && field.name !== "method" && !field.disabled && field.willValidate);
@@ -157,6 +171,7 @@ if (form) {
 
   form.addEventListener("change", (event) => {
     if (event.target.name) clearError(event.target.name);
+    if (event.target.name === "savedAddress") applyAddress();
     render();
   });
   form.addEventListener("input", (event) => { if (event.target.name) clearError(event.target.name); });
@@ -182,16 +197,19 @@ if (form) {
       return;
     }
     const shipping = { method: selected().value };
-    for (const field of form.elements) {
-      if (field.name && !["method", "paymentMethod"].includes(field.name) && !field.disabled && field.value.trim()) shipping[field.name] = field.value.trim();
+    for (const name of ADDRESS_FIELDS) {
+      const field = form.elements[name];
+      // Un campo de un grupo deshabilitado no corresponde a la forma de entrega elegida.
+      if (!field.matches(":disabled") && field.value.trim()) shipping[name] = field.value.trim();
     }
+    const saveAddress = Boolean(form.elements.saveAddress?.checked) && !usingSaved();
 
     // Deshabilitado durante el pedido: un doble clic no manda dos compras.
     confirmButton.disabled = true;
     confirmButton.textContent = paymentMethod() === "transferencia" ? "Reservando…" : "Preparando el pago…";
     let order;
     try {
-      ({ payload: order } = await api("/api/orders", { method: "POST", body: { shipping, paymentMethod: paymentMethod(), ...(coupon ? { coupon: coupon.code } : {}) } }));
+      ({ payload: order } = await api("/api/orders", { method: "POST", body: { shipping, paymentMethod: paymentMethod(), ...(saveAddress ? { saveAddress } : {}), ...(coupon ? { coupon: coupon.code } : {}) } }));
     } catch (error) {
       // El cupón pudo agotarse o vencer entre que se aplicó y se confirmó: se quita y se avisa.
       if (error.field === "coupon" && couponForm) {
@@ -199,7 +217,7 @@ if (form) {
         render();
         showCouponError(error.message);
         couponInput.focus();
-      } else if (error.field && errorFor(error.field)) showError(error.field, error.message);
+      } else if (error.field && errors.has(error.field)) showError(error.field, error.message);
       else toast(error.message, { type: "error" });
       resetButton();
       return;
@@ -217,6 +235,8 @@ if (form) {
     }
   });
 
+  // Al volver atrás, el navegador puede recordar otra dirección elegida: los campos la siguen.
+  if (savedAddress()?.value) fillFields(savedAddress().dataset);
   render();
 }
 

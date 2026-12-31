@@ -10,6 +10,7 @@ import User from "../models/user.model.js";
 import { appUrl, mailer } from "../utils/mailer.js";
 import { transferInstructionsEmail } from "../utils/transferEmails.js";
 import { ShippingInputError, readShippingInput, shippingCost } from "../utils/shipping.js";
+import { saveOrderAddress } from "./addresses.service.js";
 import { CouponError, attachRedemption, redeemCoupon, releaseRedemption } from "./coupons.service.js";
 
 export class CheckoutError extends Error {
@@ -48,6 +49,15 @@ const sendTransferInstructions = async (order) => {
   const user = await User.findById(order.user).select("first_name last_name email").lean();
   if (!user) return;
   await mailer.send({ to: user.email, name: `${user.first_name} ${user.last_name}`, ...transferInstructionsEmail({ order, user, base: appUrl() }) });
+};
+
+// "Guardar esta dirección": la compra ya está hecha, así que una falla acá no la deshace.
+const keepAddress = async (userId, input, code) => {
+  try {
+    await saveOrderAddress(userId, input);
+  } catch (error) {
+    console.error(`No se pudo guardar la dirección de ${code}: ${error.message}`);
+  }
 };
 
 // Cómo va a pagar: Mercado Pago (lo de siempre) o transferencia, si la tienda la ofrece.
@@ -143,6 +153,7 @@ export const createOrderFromCart = async ({ userId, cartId, body }) => {
     if (redemption) await attachRedemption(redemption.redemptionId, order._id);
     // Con transferencia, los datos de la cuenta llegan también por email. Si falla, están en la compra.
     if (payment.transfer) sendTransferInstructions(order.toObject()).catch((error) => console.error(`No se pudieron enviar los datos para transferir de ${order.code}: ${error.message}`));
+    if (body?.saveAddress === true && input.method.kind === "domicilio") await keepAddress(userId, input, order.code);
     return order;
   } catch (error) {
     await Promise.all([

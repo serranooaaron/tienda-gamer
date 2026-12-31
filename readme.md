@@ -26,6 +26,7 @@ Parte de la entrega final del curso de Backend (Coderhouse, comisión 86215; los
 - Registro e ingreso; el carrito queda guardado en la cuenta
 - Carrito con cambio de cantidades, quitar productos y vaciar, con totales al instante
 - Checkout con revisión de la compra, orden con número propio y descuento de stock
+- Direcciones guardadas: hasta 5 por cuenta, para elegir una al comprar sin volver a escribirla
 - Pago con Mercado Pago o por transferencia bancaria: la tienda muestra la cuenta, el comprador manda el comprobante y/o el número de operación, y ventas confirma el pago antes de despachar
 - Página "Mis compras" con el historial y el detalle de cada orden
 - Cupones de descuento: el administrador los crea (porcentaje o monto fijo, compra mínima, vigencia y usos) y el comprador los aplica en el checkout, una vez por cuenta
@@ -145,6 +146,7 @@ A tener en cuenta:
 | `/cart` | Carrito del usuario (requiere sesión) |
 | `/checkout` | Revisión y confirmación de la compra (requiere sesión) |
 | `/orders` | Mis compras (requiere sesión) |
+| `/perfil` | Mis datos, contraseña y direcciones guardadas (requiere sesión) |
 | `/favoritos` | Mis favoritos y sus avisos (requiere sesión) |
 | `/orders/:oid` | Detalle de una compra (dueño, ventas o administrador) |
 | `/orders/:oid/comprobantes/:rid` | Comprobante de una transferencia (dueño, ventas o administrador) |
@@ -167,7 +169,9 @@ A tener en cuenta:
 | `DELETE` | `/api/products/images/:iid` (borrar una foto sin uso) | Administrador |
 | `POST` | `/api/carts` (devuelve el carrito propio) | Con sesión |
 | `GET` `PUT` `DELETE` | `/api/carts/:cid` y `/api/carts/:cid/products/:pid` | Dueño del carrito |
-| `POST` `GET` | `/api/orders` (compra el carrito propio; lista las compras propias) | Con sesión |
+| `POST` `GET` | `/api/orders` (compra el carrito propio, con `saveAddress: true` guarda la dirección; lista las compras propias) | Con sesión |
+| `GET` `POST` | `/api/addresses` (direcciones guardadas propias) | Con sesión |
+| `PUT` `DELETE` | `/api/addresses/:aid` · `/api/addresses/:aid/principal` (cambiar, borrar o elegir la principal) | Dueño de la dirección |
 | `GET` | `/api/favorites` (los favoritos propios) | Con sesión |
 | `POST` `DELETE` `PATCH` | `/api/favorites/:pid` (guardar, quitar, `{ notify }` para los avisos) | Con sesión |
 | `GET` | `/api/products/:pid/reviews?page=1` (reseñas de un producto) | Público |

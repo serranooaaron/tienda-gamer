@@ -32,8 +32,9 @@ import { catalogFacets, catalogSort, filtersToMatch, readCatalogFilters } from "
 import { SALES_PERIODS, SALES_STATUSES, readSalesFilters, salesReport } from "../services/sales.service.js";
 import { methodLabel } from "../utils/paymentMethods.js";
 import { INSTALLMENT_OPTIONS, getPaymentSettings, getShippingSettings } from "../services/settings.service.js";
+import { MAX_ADDRESSES, listAddresses } from "../services/addresses.service.js";
 import { checkoutShipping, orderShipping, shippingBadge } from "../utils/shippingView.js";
-import { SHIPPING_METHODS, ZONES, wasDispatched } from "../utils/shipping.js";
+import { PROVINCES, SHIPPING_METHODS, ZONES, wasDispatched } from "../utils/shipping.js";
 import { priceChart, priceDrop } from "../utils/priceHistory.js";
 import { PERCENT_MAX, couponsPanel } from "../services/coupons.service.js";
 
@@ -496,10 +497,11 @@ viewsRouter.get("/checkout", requireAuth, async (req, res) => {
     if (items.length === 0) return res.redirect("/cart");
 
     const subtotal = items.reduce((acc, item) => acc + item.subtotal, 0);
-    // La última compra con envío propone los mismos datos de entrega.
-    const [settings, bank, last] = await Promise.all([
+    // La última compra con envío propone la forma de entrega y, sin direcciones guardadas, los datos.
+    const [settings, bank, addresses, last] = await Promise.all([
       getShippingSettings(),
       getBankSettings(),
+      listAddresses(req.user.id),
       Order.findOne({ user: req.user.id, shipping: mongoose.trusted({ $ne: null }) }, { shipping: 1 }).sort({ createdAt: -1 }).lean(),
     ]);
 
@@ -508,7 +510,8 @@ viewsRouter.get("/checkout", requireAuth, async (req, res) => {
       items,
       totalAmount: subtotal,
       totalItems: items.reduce((acc, item) => acc + item.quantity, 0),
-      shipping: checkoutShipping({ settings, subtotal, last: last?.shipping }),
+      shipping: checkoutShipping({ settings, subtotal, last: last?.shipping, addresses }),
+      canSaveAddress: addresses.length < MAX_ADDRESSES,
       canConfirm: items.length === products.length && items.every((item) => !item.problem),
       // Formas de pago: Mercado Pago siempre; transferencia si el administrador la activó.
       transferAvailable: bank.enabled,
@@ -873,14 +876,21 @@ viewsRouter.get("/ayuda", (_req, res) => {
   return res.render("help", { title: "Preguntas frecuentes", sections });
 });
 
-// Mi perfil: nombre y contraseña. Los datos salen de la base, no del token.
+// Mi perfil: nombre, contraseña y direcciones guardadas. Los datos salen de la base, no del token.
 viewsRouter.get("/perfil", requireAuth, async (req, res) => {
   try {
-    const profile = await User.findById(req.user.id).select("first_name last_name email").lean();
+    const [profile, addresses] = await Promise.all([
+      User.findById(req.user.id).select("first_name last_name email").lean(),
+      listAddresses(req.user.id),
+    ]);
     if (!profile) return res.redirect("/login?next=/perfil");
     return res.render("profile", {
       title: "Mi perfil",
       profile,
+      addresses,
+      maxAddresses: MAX_ADDRESSES,
+      canAddAddress: addresses.length < MAX_ADDRESSES,
+      provinces: PROVINCES,
       passwordRules: passwordChecks("").map(({ id, label }) => ({ id, label })),
     });
   } catch (error) {

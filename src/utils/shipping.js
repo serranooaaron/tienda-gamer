@@ -51,7 +51,9 @@ export class ShippingInputError extends Error {
   }
 }
 
-const FIELDS = ["method", "name", "phone", "street", "number", "floor", "city", "province", "postalCode", "notes"];
+const DELIVERY_FIELDS = ["name", "phone", "street", "number", "floor", "city", "province", "postalCode", "notes"];
+const FIELDS = ["method", ...DELIVERY_FIELDS];
+const ADDRESS_FIELDS = ["label", ...DELIVERY_FIELDS];
 // Código postal de 4 dígitos o CPA (letra de provincia + 4 dígitos + 3 letras).
 const POSTAL_CODE = /^(\d{4}|[A-Z]\d{4}[A-Z]{3})$/;
 const PHONE = /^\+?[\d\s()-]{8,20}$/;
@@ -72,17 +74,12 @@ const text = (input, field, { label, min = 1, max, required = true }) => {
   return clean;
 };
 
-// Lee la forma de entrega y los datos del comprador. Solo acepta los campos esperados, como
-// texto, y devuelve únicamente los que pide esa forma de entrega.
-export const readShippingInput = (body) => {
-  const input = body?.shipping;
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw new ShippingInputError("Elegí cómo querés recibir la compra", "method");
-  const extra = Object.keys(input).filter((key) => !FIELDS.includes(key));
+const checkFields = (input, fields) => {
+  const extra = Object.keys(input).filter((key) => !fields.includes(key));
   if (extra.length) throw new ShippingInputError(`Campos desconocidos: ${extra.join(", ")}`);
+};
 
-  const method = methodById(input.method);
-  if (!method) throw new ShippingInputError("Elegí cómo querés recibir la compra", "method");
-
+const readContact = (input) => {
   const contact = {
     name: text(input, "name", { label: "el nombre de quien recibe", min: 3, max: 80 }),
     phone: text(input, "phone", { label: "un teléfono", max: 20 }),
@@ -90,9 +87,13 @@ export const readShippingInput = (body) => {
   if (!PHONE.test(contact.phone) || contact.phone.replace(/\D/g, "").length < 8) {
     throw new ShippingInputError("Escribí un teléfono con código de área, solo números", "phone");
   }
-  const notes = text(input, "notes", { label: "las indicaciones", max: 200, required: false });
-  if (method.kind === "retiro") return { method, contact, address: null, notes, zone: null };
+  return contact;
+};
 
+const readNotes = (input) => text(input, "notes", { label: "las indicaciones", max: 200, required: false });
+
+// Localidad y código postal; con withStreet, también calle, altura y piso.
+const readAddress = (input, { withStreet }) => {
   const province = provinceById.get(input.province);
   if (!province) throw new ShippingInputError("Elegí la provincia", "province");
   const postalCode = text(input, "postalCode", { label: "el código postal", max: 8 }).toUpperCase().replace(/\s/g, "");
@@ -102,12 +103,39 @@ export const readShippingInput = (body) => {
     province: province.id,
     postalCode,
   };
-  if (method.kind === "domicilio") {
+  if (withStreet) {
     address.street = text(input, "street", { label: "la calle", min: 2, max: 80 });
     address.number = text(input, "number", { label: "la altura", max: 10 });
     address.floor = text(input, "floor", { label: "el piso o departamento", max: 20, required: false });
   }
-  return { method, contact, address, notes, zone: province.zone };
+  return { address, zone: province.zone };
+};
+
+// Lee la forma de entrega y los datos del comprador. Solo acepta los campos esperados, como
+// texto, y devuelve únicamente los que pide esa forma de entrega.
+export const readShippingInput = (body) => {
+  const input = body?.shipping;
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new ShippingInputError("Elegí cómo querés recibir la compra", "method");
+  checkFields(input, FIELDS);
+
+  const method = methodById(input.method);
+  if (!method) throw new ShippingInputError("Elegí cómo querés recibir la compra", "method");
+
+  const contact = readContact(input);
+  const notes = readNotes(input);
+  if (method.kind === "retiro") return { method, contact, address: null, notes, zone: null };
+  return { method, contact, notes, ...readAddress(input, { withStreet: method.kind === "domicilio" }) };
+};
+
+// Lee una dirección para guardar en la cuenta, con las mismas reglas que el checkout: lo que
+// se guarda siempre sirve después para comprar.
+export const readSavedAddress = (input) => {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new ShippingInputError("Completá la dirección");
+  checkFields(input, ADDRESS_FIELDS);
+  const label = text(input, "label", { label: "el nombre de la dirección", max: 30, required: false });
+  const contact = readContact(input);
+  const { address } = readAddress(input, { withStreet: true });
+  return { label, ...contact, ...address, notes: readNotes(input) };
 };
 
 // Costo de una forma de entrega para una zona, con los ajustes del panel. El envío gratis

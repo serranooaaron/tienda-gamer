@@ -24,6 +24,7 @@ src/
   services/sales.service.js   Panel de ventas: resumen, lo más vendido y listado de compras
   services/favorites.service.js  Favoritos: guardar, quitar, avisos por producto y el barrido que manda los emails
   services/reviews.service.js  Reseñas: quién puede opinar, promedio del producto, lista por páginas y moderación
+  services/addresses.service.js  Direcciones guardadas: agregar, cambiar, elegir la principal y borrar
   services/lowStock.service.js  Stock bajo: la lista del panel y el aviso por email al administrador
   services/search.service.js  Sugerencias del buscador: productos, categorías y marcas sin distinguir acentos
   services/coupons.service.js  Cupones de descuento: validar, reservar y devolver usos, y el panel del administrador
@@ -47,6 +48,51 @@ scripts/mongo-memoria.js    MongoDB en memoria para dev:memory, tests y e2e, y l
 ```
 
 Un patrón que se repite: **los módulos que necesitan el servidor y el navegador viven en `public/js/`** y el servidor los importa desde ahí (`passwordPolicy.js`, `catalogSchema.js`). Así la regla que valida el servidor y la que guía al usuario en el formulario son el mismo código y no pueden quedar distintas. El servidor siempre vuelve a validar: lo del navegador es solo ayuda.
+
+---
+
+## Direcciones guardadas (31/12/2026)
+
+### Qué se agregó
+
+Cada cuenta puede guardar hasta 5 direcciones. Al comprar se elige una, sin volver a escribirla, y desde "Mi perfil" se agregan, se cambian y se borran.
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `addresses` | `src/models/user.model.js` | Lista de direcciones dentro del usuario, con `select: false` |
+| Servicio | `src/services/addresses.service.js` | Agregar, cambiar, elegir la principal, borrar y guardar desde una compra |
+| API | `src/routes/addresses.route.js` | `/api/addresses`, siempre sobre la cuenta de la sesión |
+| `readSavedAddress(body)` | `src/utils/shipping.js` | Valida una dirección con las mismas reglas que el checkout |
+| Campos | `partials/addressContact`, `addressPlace` y `addressStreet` | Los mismos campos en el checkout y en el perfil |
+| `addressFields.js` | `public/js/` | Mensajes y errores por campo, compartidos por las dos páginas |
+| `reloadWith(message, id)` | `public/js/app.js` | Recarga en una sección y muestra el aviso. También lo usan las reseñas |
+
+### Cómo funciona
+
+1. La primera dirección de la lista es la principal. Elegir otra la pasa adelante, y al borrar la principal queda la siguiente.
+2. El checkout propone la principal. Sin direcciones guardadas, sigue proponiendo los datos de la última compra. La forma de entrega sale siempre de la última compra.
+3. Al elegir una dirección, el navegador copia sus datos en los campos y los oculta. La compra los manda igual que si se hubieran escrito.
+4. Con "Otra dirección" aparecen los campos y, si queda lugar, la casilla para guardarla. La casilla empieza sin marcar.
+5. Si el servidor rechaza un dato de la dirección elegida, los campos vuelven a mostrarse con el error al lado.
+
+### Por qué así
+
+- **Dentro del usuario y no en otra colección:** son pocas, se leen juntas y no existen sin la cuenta.
+- **La principal es una posición, no una marca:** así nunca hay dos principales ni ninguna.
+- **El tope y el repetido van en la condición de la escritura:** dos pedidos a la vez no pasan de cinco ni guardan la misma dirección dos veces.
+- **La compra recibe los datos y no el id de la dirección:** hay un solo camino de validación, y la orden guarda su propia copia. Cambiar o borrar una dirección no toca las compras hechas.
+- **Guardar va después de crear la orden:** si falla, queda en el registro del servidor y la compra sigue.
+- **Una dirección ajena responde 404,** igual que una que no existe.
+
+### Límites conocidos
+
+- Dos direcciones iguales escritas distinto ("Av. Colón" y "Avenida Colón") cuentan como dos.
+- A sucursal no se ofrece guardar, porque falta la calle.
+- No se comprueba que la dirección exista ni que el código postal sea de esa localidad.
+
+### Tests
+
+`test/addresses.test.js`: permisos, datos inválidos, tope y repetidos con pedidos simultáneos, principal, cuentas anteriores sin el campo, el checkout, guardar desde una compra y "Mi perfil". En `e2e/checkout.spec.js`, el comprador guarda la dirección en la primera compra, le pone un nombre y la usa en la segunda.
 
 ---
 

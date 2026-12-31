@@ -50,7 +50,66 @@
         <button class="btn btn--primary" type="submit">Cambiar contraseña</button>
       </form>
     </section>
+
+    <section class="auth__card profile__card profile__card--wide" id="direcciones" aria-labelledby="addresses-title" data-addresses>
+      <h2 id="addresses-title">Tus direcciones</h2>
+      <p class="field__hint profile__lead">Las elegís al comprar, sin volver a escribirlas. El checkout te propone la principal.</p>
+      {{#if addresses}}
+        <ul class="address-list">
+          {{#each addresses}}
+            <li class="address">
+              <div class="address__head"><strong>{{title}}</strong>{{#if principal}}<span class="badge badge--ok">Principal</span>{{/if}}</div>
+              <p>{{line}}</p>
+              <p class="address__meta">Recibe {{name}} · {{phone}}</p>
+              {{#if notes}}<p class="address__meta">{{notes}}</p>{{/if}}
+              <div class="address__actions">
+                <button class="btn btn--sm" type="button" data-address-edit="{{id}}" data-label="{{label}}" data-name="{{name}}" data-phone="{{phone}}"
+                  data-street="{{street}}" data-number="{{number}}" data-floor="{{floor}}" data-city="{{city}}" data-province="{{province}}"
+                  data-postal-code="{{postalCode}}" data-notes="{{notes}}">Editar<span class="sr-only"> {{title}}</span></button>
+                {{#unless principal}}<button class="btn btn--sm" type="button" data-address-principal="{{id}}">Usar como principal<span class="sr-only">: {{title}}</span></button>{{/unless}}
+                <button class="btn btn--ghost btn--sm" type="button" data-address-delete="{{id}}" data-title="{{title}}">Borrar<span class="sr-only"> {{title}}</span></button>
+              </div>
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="address-list__empty">Todavía no guardaste direcciones.</p>
+      {{/if}}
+
+      {{#if canAddAddress}}
+        <button class="btn" type="button" data-address-new>Agregar dirección</button>
+      {{else}}
+        <p class="field__hint">Llegaste a las {{maxAddresses}} direcciones que se pueden guardar. Borrá alguna para sumar otra.</p>
+      {{/if}}
+
+      <form class="address-form" data-address-form novalidate hidden>
+        <h3 data-address-form-title>Nueva dirección</h3>
+        <div class="ship-form__grid">
+          <div class="field field--wide">
+            <label for="addr-label">Nombre de la dirección <small>(opcional)</small></label>
+            <input id="addr-label" name="label" type="text" autocomplete="off" maxlength="30" placeholder="Casa, trabajo…" aria-describedby="err-label" />
+            <p class="field__error" id="err-label" data-error-for="label" hidden></p>
+          </div>
+          {{> addressContact prefix="addr" values=""}}
+        </div>
+        <div class="ship-form__grid">
+          {{> addressPlace prefix="addr" values="" provinces=provinces}}
+        </div>
+        <div class="ship-form__grid">
+          {{> addressStreet prefix="addr" values=""}}
+          <div class="field field--wide">
+            <label for="addr-notes">Indicaciones para la entrega <small>(opcional)</small></label>
+            <input id="addr-notes" name="notes" type="text" maxlength="200" placeholder="Timbre que no anda, entre qué calles…" />
+          </div>
+        </div>
+        <div class="address__actions">
+          <button class="btn btn--primary" type="submit">Guardar dirección</button>
+          <button class="btn btn--ghost" type="button" data-address-cancel>Cancelar</button>
+        </div>
+      </form>
+    </section>
   </div>
 </main>
 
 <script src="/js/profile.js" type="module"></script>
+<script src="/js/addresses.js" type="module"></script>

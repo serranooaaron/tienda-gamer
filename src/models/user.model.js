@@ -1,6 +1,20 @@
 import mongoose from "mongoose";
 import { ROLES } from "../utils/roles.js";
 
+// Una dirección guardada, con quién recibe. Los mismos datos que pide el checkout a domicilio.
+const addressSchema = new mongoose.Schema({
+  label: { type: String, default: "", maxLength: 30 },
+  name: { type: String, required: true, maxLength: 80 },
+  phone: { type: String, required: true, maxLength: 20 },
+  street: { type: String, required: true, maxLength: 80 },
+  number: { type: String, required: true, maxLength: 10 },
+  floor: { type: String, default: "", maxLength: 20 },
+  city: { type: String, required: true, maxLength: 60 },
+  province: { type: String, required: true },
+  postalCode: { type: String, required: true, maxLength: 8 },
+  notes: { type: String, default: "", maxLength: 200 }
+});
+
 const userSchema = new mongoose.Schema({
   first_name: { type: String, required: true, trim: true, maxLength: 50 },
   last_name: { type: String, required: true, trim: true, maxLength: 50 },
@@ -25,6 +39,9 @@ const userSchema = new mongoose.Schema({
   emailVerified: { type: Boolean },
   // Último email con novedades de sus favoritos: como mucho uno cada 12 horas.
   favoritesNotifiedAt: { type: Date, default: null },
+  // Direcciones guardadas, la primera es la principal (ver services/addresses.service.js).
+  // select: false, como la contraseña: no viajan en las consultas que no las piden.
+  addresses: { type: [addressSchema], select: false },
   cart:{ type: mongoose.Schema.Types.ObjectId, ref: "Cart" }
 }, { timestamps: true });
 

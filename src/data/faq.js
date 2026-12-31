@@ -8,6 +8,7 @@ import { SESSION_HOURS } from "../utils/auth.js";
 import { INTERESTS_DAYS } from "../utils/interests.js";
 import { VERIFY_HOURS } from "../utils/emailVerification.js";
 import { passwordChecks } from "../../public/js/passwordPolicy.js";
+import { MAX_ADDRESSES } from "../services/addresses.service.js";
 import { ALERT_GAP_HOURS, MAX_FAVORITES } from "../services/favorites.service.js";
 
 const hours = (minutes) => `${minutes / 60} ${minutes / 60 === 1 ? "hora" : "horas"}`;
@@ -186,6 +187,15 @@ export const buildFaq = () => [
           "El email no se puede cambiar: identifica tu cuenta y tus compras.",
         ],
         keywords: "perfil nombre apellido cambiar contrasena clave datos cuenta",
+      },
+      {
+        id: "direcciones",
+        q: "¿Puedo guardar mis direcciones?",
+        a: [
+          `Sí, hasta ${MAX_ADDRESSES}. Al comprar con envío a domicilio marca "Guardar esta dirección para la próxima compra", o cárgalas en "Mi perfil".`,
+          "La próxima vez el checkout te propone la principal y puedes elegir otra. Desde \"Mi perfil\" las cambias, eliges la principal o las borras.",
+        ],
+        keywords: "direccion domicilio guardar casa trabajo principal borrar perfil",
       },
       {
         id: "reglas-contrasena",
