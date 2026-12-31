@@ -28,7 +28,7 @@ import { PaymentError, paymentsConfigured } from "../services/mercadoPago.js";
 import { refundQueue } from "../services/unusedPayments.service.js";
 import { safeNext } from "../utils/nextPath.js";
 import { clearInterests, readInterests, recordInterest, topInterest } from "../utils/interests.js";
-import { catalogFacets, filtersToMatch, readCatalogFilters } from "../utils/catalogFilters.js";
+import { catalogFacets, catalogSort, filtersToMatch, readCatalogFilters } from "../utils/catalogFilters.js";
 import { SALES_PERIODS, SALES_STATUSES, readSalesFilters, salesReport } from "../services/sales.service.js";
 import { methodLabel } from "../utils/paymentMethods.js";
 import { INSTALLMENT_OPTIONS, getPaymentSettings, getShippingSettings } from "../services/settings.service.js";
@@ -42,7 +42,7 @@ import { MAX_FAVORITES, favoriteIdsOf, listFavorites } from "../services/favorit
 import { CATEGORY_BANNERS, PROMO, catalogHref } from "../data/homeBanners.js";
 import { WITHDRAWAL_REASON_MAX, WITHDRAWAL_WINDOW_DAYS, awaitsRefund, pendingWithdrawals, userWithdrawals, withdrawableOrders } from "../services/withdrawal.service.js";
 import { errorPage, logServerError } from "../utils/errorResponses.js";
-import { COMMENT_MAX, listReviews, ratingBreakdown, reviewStatus, reviewedBy, wasReceived } from "../services/reviews.service.js";
+import { COMMENT_MAX, listReviews, ratingBreakdown, reviewStatus, reviewableItems } from "../services/reviews.service.js";
 
 const categoryLabel = (value) => CATEGORY_LABELS[value] || value;
 
@@ -295,7 +295,8 @@ viewsRouter.get("/products", async (req, res) => {
   try {
     const q = req.query.q ? String(req.query.q).trim().slice(0, 60) : "";
     const category = CATEGORIES.includes(req.query.category) ? req.query.category : "";
-    const sort = ["asc", "desc"].includes(req.query.sort) ? req.query.sort : "";
+    const order = catalogSort(req.query.sort);
+    const sort = order ? req.query.sort : "";
     const available = req.query.available === "1";
     const limit = PAGE_SIZE_OPTIONS.includes(Number(req.query.limit)) ? Number(req.query.limit) : 12;
     const page = parsePositiveInt(req.query.page, 1);
@@ -317,7 +318,7 @@ viewsRouter.get("/products", async (req, res) => {
     const filter = { ...base, ...filtersToMatch(filters, category) };
 
     const options = { limit, page, lean: true };
-    if (sort) options.sort = { price: sort === "asc" ? 1 : -1 };
+    if (order) options.sort = order;
 
     const [data, tree, facets] = await Promise.all([
       Product.paginate(filter, options),
@@ -370,6 +371,8 @@ viewsRouter.get("/products", async (req, res) => {
       q,
       category,
       sort,
+      // Los puntuados van primero: si el primero no tiene reseñas, ninguno de la lista tiene.
+      noRatings: sort === "rating" && data.page === 1 && data.docs.length > 0 && !data.docs[0].ratingCount,
       available,
       limit,
       pageSizes: PAGE_SIZE_OPTIONS.map((value) => ({ value, selected: value === limit })),
@@ -660,13 +663,8 @@ viewsRouter.get("/orders/:oid", requireAuth, async (req, res) => {
       dispatched: wasDispatched(order),
     } : null;
     // Con la compra recibida, el comprador puede opinar de los productos que siguen a la venta.
-    const productIds = order.items.map((item) => item.product);
-    const canReview = isOwner && !staff && wasReceived(order);
-    const [published, reviewed] = canReview ? await Promise.all([
-      Product.find({ _id: mongoose.trusted({ $in: productIds }), status: true }).select("_id").lean(),
-      reviewedBy(req.user.id, productIds),
-    ]) : [[], new Set()];
-    const reviewLabels = new Map(published.map(({ _id }) => [String(_id), reviewed.has(String(_id)) ? "Ver tu reseña" : "Dejar una reseña"]));
+    const reviewable = isOwner && !staff ? await reviewableItems(order) : [];
+    const reviewLabels = new Map(reviewable.map((item) => [String(item.product), item.reviewed ? "Ver tu reseña" : "Dejar una reseña"]));
     return res.render("orderDetail", {
       title: `Compra ${order.code}`,
       order,

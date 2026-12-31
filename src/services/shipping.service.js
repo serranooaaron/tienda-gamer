@@ -4,7 +4,7 @@
 import mongoose from "mongoose";
 import Order from "../models/order.model.js";
 import { methodById } from "../utils/shipping.js";
-import { sendShippingEmail } from "../utils/orderEmails.js";
+import { sendReviewInviteEmail, sendShippingEmail } from "../utils/orderEmails.js";
 
 export class ShippingError extends Error {
   constructor(status, message) {
@@ -51,8 +51,8 @@ export const advanceShipping = async ({ orderId, status, trackingNumber }) => {
   if (!updated) throw new ShippingError(409, "El envío ya cambió de estado. Recargá la página");
 
   // El aviso sale una vez, con la transición. Si el email falla, el estado queda igual.
-  if (status !== "entregado") {
-    sendShippingEmail(updated).catch((error) => console.error(`No se pudo enviar el aviso de envío de ${updated.code}: ${error.message}`));
-  }
+  // Al entregarse no hay nada que avisar del envío: el email invita a opinar.
+  const notify = status === "entregado" ? sendReviewInviteEmail : sendShippingEmail;
+  notify(updated).catch((error) => console.error(`No se pudo enviar el email de "${status}" de ${updated.code}: ${error.message}`));
   return updated;
 };

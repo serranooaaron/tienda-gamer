@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import { renderEmail } from "../src/utils/emailLayout.js";
-import { orderPaidEmail, shippingEmail, withdrawalEmail } from "../src/utils/orderEmails.js";
+import { orderPaidEmail, reviewInviteEmail, shippingEmail, withdrawalEmail } from "../src/utils/orderEmails.js";
 import { verificationEmail } from "../src/utils/emailVerification.js";
 import { resetEmail } from "../src/utils/passwordReset.js";
 import { unusedPaymentBuyerEmail, unusedPaymentStaffEmail } from "../src/utils/unusedPaymentEmails.js";
@@ -31,6 +31,8 @@ const allEmails = () => ({
   compra: orderPaidEmail({ order, user, base }),
   despacho: shippingEmail({ order, user, base }),
   retiro: shippingEmail({ order: { ...order, shipping: { ...order.shipping, method: "retiro-local", status: "listo-para-retirar" } }, user, base, pickup: { address: "Av. Siempre Viva 742", hours: "" } }),
+  opinar: reviewInviteEmail({ order, items: [{ product: "6760a1b2c3d4e5f6a7b8c9d1", title: "Mouse G203" }], user, base }),
+  opinarDeVarios: reviewInviteEmail({ order, items: [{ product: "6760a1b2c3d4e5f6a7b8c9d1", title: "Mouse G203" }, { product: "6760a1b2c3d4e5f6a7b8c9d2", title: "Teclado K120" }], user, base }),
   arrepentimiento: withdrawalEmail({ order, user, base, code: "ARR-123456", cancelled: false }),
   pagoParaDevolver: unusedPaymentBuyerEmail({ order, unused, user, base }),
   pagoParaReintegrar: unusedPaymentStaffEmail({ order, unused, user, base }),

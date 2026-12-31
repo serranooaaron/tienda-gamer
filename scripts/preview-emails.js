@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import __dirname from "../dirname.js";
-import { orderPaidEmail, refundEmail, shippingEmail, withdrawalEmail, withdrawalStaffEmail } from "../src/utils/orderEmails.js";
+import { orderPaidEmail, refundEmail, reviewInviteEmail, shippingEmail, withdrawalEmail, withdrawalStaffEmail } from "../src/utils/orderEmails.js";
 import { verificationEmail } from "../src/utils/emailVerification.js";
 import { resetEmail } from "../src/utils/passwordReset.js";
 import { escapeHtml } from "../src/utils/mailer.js";
@@ -56,6 +56,8 @@ const emails = {
   "compra-confirmada": orderPaidEmail({ order, user, base }),
   "despachada": shippingEmail({ order: { ...order, shipping: { ...order.shipping, status: "despachado", trackingNumber: "360002812345678" } }, user, base }),
   "lista-para-retirar": shippingEmail({ order: pickupOrder, user, base, pickup }),
+  "opinar-uno": reviewInviteEmail({ order: { ...order, items: order.items.slice(0, 1) }, items: [{ ...order.items[0], product: "6760a1b2c3d4e5f6a7b8c9d1" }], user, base }),
+  "opinar-varios": reviewInviteEmail({ order: pickupOrder, items: order.items.map((item, i) => ({ ...item, product: `6760a1b2c3d4e5f6a7b8c9d${i + 1}` })), user, base }),
   "arrepentimiento-pagada": withdrawalEmail({ order, user, base, code: "ARR-58D21C", cancelled: false }),
   "arrepentimiento-pendiente": withdrawalEmail({ order, user, base, code: "ARR-58D21C", cancelled: true }),
   "arrepentimiento-tienda": withdrawalStaffEmail({ order: { ...paidByTransfer, withdrawal: withdrawn }, user: { first_name: "Martín" }, base }),

@@ -6,6 +6,17 @@ import { CATEGORIES, filterFields } from "../../public/js/catalogSchema.js";
 // Parámetros que ya usa /products. Ningún campo filtrable de la ficha puede llamarse igual.
 export const RESERVED_PARAMS = ["q", "category", "sort", "available", "limit", "page", "brand", "sub"];
 
+// Órdenes del catálogo. Todos desempatan por _id: con el mismo precio o puntaje, un producto no
+// aparece en dos páginas ni se pierde entre ellas.
+const SORTS = {
+  asc: { price: 1, _id: 1 },
+  desc: { price: -1, _id: 1 },
+  // Con el mismo promedio, primero el que tiene más reseñas. Los que no tienen quedan al final.
+  rating: { ratingAvg: -1, ratingCount: -1, _id: 1 },
+};
+// El orden que pide la URL, o null si no pide ninguno o no existe.
+export const catalogSort = (value) => (typeof value === "string" && Object.hasOwn(SORTS, value) ? SORTS[value] : null);
+
 const ALL_BRANDS = [...new Set(Object.values(CATEGORIES).flatMap((category) => category.brands))];
 const BOOLEAN_OPTIONS = [
   { value: "si", label: "Sí", stored: true },

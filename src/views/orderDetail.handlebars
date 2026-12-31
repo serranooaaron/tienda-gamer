@@ -229,7 +229,7 @@
               {{#if shippingActions.deliver}}
                 <form data-ship-action="entregado" data-order="{{order._id}}"><button class="btn" type="submit">Marcar {{#if (eq shipping.kind "retiro")}}retirada{{else}}entregada{{/if}}</button></form>
               {{/if}}
-              <p class="field__hint">El comprador recibe un email al despachar y al quedar lista para retirar.</p>
+              <p class="field__hint">El comprador recibe un email al despachar y al quedar lista para retirar. Cuando la marques entregada o retirada, recibe otro que lo invita a opinar.</p>
             </div>
           {{/if}}
         </section>

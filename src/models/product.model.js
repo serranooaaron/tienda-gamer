@@ -96,6 +96,8 @@ productSchema.index({ price: 1 });
 // El inicio busca el destacado y los más vistos en cada visita.
 productSchema.index({ featured: 1, status: 1 });
 productSchema.index({ status: 1, views: -1 });
+// Orden "Mejor puntuados" del catálogo (catalogSort en utils/catalogFilters.js).
+productSchema.index({ status: 1, ratingAvg: -1, ratingCount: -1, _id: 1 });
 
 //indice compuesto
 //productSchema.index({ category: 1, title: 1 });

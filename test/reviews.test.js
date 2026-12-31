@@ -5,6 +5,7 @@ import Order from "../src/models/order.model.js";
 import Product from "../src/models/product.model.js";
 import Review from "../src/models/review.model.js";
 import { COMMENT_MAX, REVIEWS_PER_PAGE, refreshRating } from "../src/services/reviews.service.js";
+import { mailer } from "../src/utils/mailer.js";
 import { createProduct, loginAs, request } from "./helpers.js";
 
 let counter = 0;
@@ -35,6 +36,7 @@ const buyer = async (product) => {
   await buy(account.user._id, product);
   return account;
 };
+const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 const visibleText = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("Reseñas de compradores", () => {
@@ -287,6 +289,127 @@ describe("Reseñas de compradores", () => {
     expect((await Review.find().lean()).map((review) => String(review.product))).to.deep.equal([String(other._id)]);
   });
 
+  describe("Orden por puntaje", () => {
+    const titles = (html) => [...html.matchAll(/class="product-card__title"[^>]*>\s*(?:<a[^>]*>)?\s*([^<]+?)\s*</g)].map((match) => match[1]);
+    const rated = (title, ratingAvg, ratingCount) => createProduct({ title, ratingAvg, ratingCount });
+
+    beforeEach(async () => {
+      await Product.deleteMany({});
+      await rated("Cuatro con ocho", 4.8, 3);
+      await rated("Sin opiniones", 0, 0);
+      await rated("Cinco con una", 5, 1);
+      await rated("Cinco con doce", 5, 12);
+      const old = await rated("Cargado antes", 0, 0);
+      await Product.collection.updateOne({ _id: old._id }, { $unset: { ratingAvg: "", ratingCount: "" } });
+    });
+    const EXPECTED = ["Cinco con doce", "Cinco con una", "Cuatro con ocho"];
+
+    it("el catálogo pone primero los mejor puntuados y, si empatan, los que tienen más reseñas", async () => {
+      const { text } = await request.get("/products?sort=rating").expect(200);
+      const list = titles(text);
+      expect(list.slice(0, 3)).to.deep.equal(EXPECTED);
+      expect(list.slice(3)).to.have.members(["Sin opiniones", "Cargado antes"]);
+      expect(text).to.include('<option value="rating" selected>Mejor puntuados</option>');
+      expect(text).to.not.include("Todavía no hay reseñas");
+    });
+
+    it("la API acepta el mismo orden", async () => {
+      const { body } = await request.get("/api/products").query({ sort: "rating" }).expect(200);
+      expect(body.payload.slice(0, 3).map((item) => item.title)).to.deep.equal(EXPECTED);
+    });
+
+    it("ningún producto se repite ni se pierde entre páginas, aunque todos empaten", async () => {
+      await Product.deleteMany({});
+      for (let i = 0; i < 20; i += 1) await createProduct();
+      for (const sort of ["rating", "asc", "desc"]) {
+        const pages = await Promise.all([1, 2, 3].map((page) => request.get("/api/products").query({ sort, page, limit: 8 }).expect(200)));
+        const ids = pages.flatMap((res) => res.body.payload.map((item) => item._id));
+        expect(new Set(ids).size, sort).to.equal(20);
+      }
+    });
+
+    it("si ningún producto de la lista tiene reseñas, la página lo dice", async () => {
+      await Product.updateMany({}, { ratingAvg: 0, ratingCount: 0 });
+      expect((await request.get("/products?sort=rating").expect(200)).text).to.include("Todavía no hay reseñas");
+      expect((await request.get("/products?sort=asc").expect(200)).text).to.not.include("Todavía no hay reseñas");
+      expect((await request.get("/products?sort=rating&q=nadaquecoincida").expect(200)).text).to.not.include("Todavía no hay reseñas");
+    });
+
+    it("un orden que no existe se ignora", async () => {
+      for (const query of ["sort=constructor", "sort=ratingAvg", "sort[$gt]=", "sort=asc&sort=rating"]) {
+        expect((await request.get(`/products?${query}`).expect(200)).text, query).to.include('<option value="" selected>Relevancia</option>');
+        expect((await request.get(`/api/products?${query}`).expect(200)).body.payload, query).to.have.length(5);
+      }
+    });
+  });
+
+  describe("Invitación a opinar", () => {
+    const originalSend = mailer.send;
+    let sent;
+    let staff;
+    beforeEach(async () => {
+      sent = [];
+      mailer.send = async (email) => { sent.push(email); };
+      process.env.APP_URL = "https://tienda.example";
+      staff = await loginAs("ventas");
+    });
+    afterEach(() => {
+      mailer.send = originalSend;
+      delete process.env.APP_URL;
+    });
+    const deliver = async (order, status = 200) => {
+      const res = await staff.agent.patch(`/api/orders/${order._id}/shipping`).send({ status: "entregado" });
+      expect(res.status, res.text).to.equal(status);
+      await settle();
+    };
+    const ready = (userId, products) => buy(userId, products, { shipping: "listo-para-retirar" });
+
+    it("al entregarse la compra, el comprador recibe un solo email que lleva a la reseña", async () => {
+      const { user, email } = await loginAs();
+      const order = await ready(user._id, product);
+      await deliver(order);
+      await deliver(order, 409);
+      expect(sent).to.have.length(1);
+      expect(sent[0].to).to.equal(email);
+      expect(sent[0].subject).to.include(product.title);
+      expect(sent[0].text).to.include(`https://tienda.example/products/${product._id}#resenas`).and.include(order.code);
+    });
+
+    it("con varios productos lleva a la compra y nombra solo los que puede opinar", async () => {
+      const { agent, user } = await loginAs();
+      const reviewed = await createProduct();
+      const off = await createProduct({ status: false });
+      const other = await createProduct();
+      await buy(user._id, reviewed);
+      await agent.put(reviewsUrl(reviewed)).send({ rating: 5 }).expect(200);
+      const order = await ready(user._id, [product, reviewed, off, other]);
+      await deliver(order);
+      expect(sent).to.have.length(1);
+      const { text } = sent[0];
+      expect(text).to.include(product.title).and.include(other.title).and.include(`https://tienda.example/orders/${order._id}`);
+      expect(text).to.not.include(reviewed.title);
+      expect(text).to.not.include(off.title);
+    });
+
+    it("no se manda si ya opinó de todo, si nada sigue a la venta o si la compra es de una cuenta de la tienda", async () => {
+      const { agent, user } = await loginAs();
+      await buy(user._id, product);
+      await agent.put(reviewsUrl(product)).send({ rating: 3 }).expect(200);
+      await deliver(await ready(user._id, product));
+      await deliver(await ready(user._id, await createProduct({ status: false })));
+      await deliver(await ready(staff.user._id, product));
+      expect(sent).to.have.length(0);
+    });
+
+    it("si el email falla, la compra queda entregada igual", async () => {
+      mailer.send = async () => { throw new Error("sin conexión"); };
+      const { user } = await loginAs();
+      const order = await ready(user._id, product);
+      await deliver(order);
+      expect((await Order.findById(order._id).lean()).shipping.status).to.equal("entregado");
+    });
+  });
+
   describe("En la tienda", () => {
     const detail = async (agent, item = product) => (await agent.get(`/products/${item._id}`).expect(200)).text;
 
@@ -325,7 +448,13 @@ describe("Reseñas de compradores", () => {
     });
 
     it("el formulario aparece solo para quien puede opinar y el resto ve por qué no", async () => {
-      expect(await detail(request)).to.include("compraron y recibieron").and.not.include("data-review-form");
+      const visitor = await detail(request);
+      expect(visitor).to.include("compraron y recibieron").and.not.include("data-review-form");
+      // Quien llega desde el email sin sesión ingresa y vuelve a la reseña.
+      const next = `/products/${product._id}#resenas`;
+      expect(visitor).to.include(`href="/login?next=${encodeURIComponent(next)}"`);
+      expect((await request.get(`/login?next=${encodeURIComponent(next)}`).expect(200)).text).to.include(`data-next="${next}"`);
+      expect(await detail((await loginAs()).agent)).to.include("compraron y recibieron").and.not.include("Ingresá para opinar");
       const waiting = await loginAs();
       await buy(waiting.user._id, product, { shipping: "despachado" });
       expect(await detail(waiting.agent)).to.include("cuando recibas tu compra").and.not.include("data-review-form");

@@ -1,5 +1,5 @@
-// Emails de una compra: confirmada, arrepentimiento (pedido, aviso a la tienda y devolución) y
-// avisos de envío.
+// Emails de una compra: confirmada, arrepentimiento (pedido, aviso a la tienda y devolución),
+// avisos de envío e invitación a opinar.
 // El de compra confirmada sale una sola vez, cuando la orden pasa a "pagada".
 // El detalle sale de la orden guardada (productos, precios y total de la compra), nunca de lo
 // que informe la URL ni del catálogo actual. El formato lo arma renderEmail.
@@ -9,7 +9,9 @@ import { appUrl, mailer } from "./mailer.js";
 import { renderEmail } from "./emailLayout.js";
 import { methodLabel } from "./paymentMethods.js";
 import { CARRIERS, formatAddress, wasDispatched } from "./shipping.js";
+import { isStaff } from "./roles.js";
 import { getShippingSettings } from "../services/settings.service.js";
+import { reviewableItems } from "../services/reviews.service.js";
 
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
 const dateTime = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" });
@@ -42,7 +44,7 @@ const context = (order, user, base) => ({
   greeting: `Hola, ${user.first_name}:`,
 });
 
-const findBuyer = (order) => User.findById(order.user).select("first_name last_name email").lean();
+const findBuyer = (order) => User.findById(order.user).select("first_name last_name email role").lean();
 
 // Asunto, HTML y texto plano listos para enviar.
 const build = (subject, mail) => ({ subject, ...renderEmail(mail) });
@@ -219,6 +221,30 @@ export const shippingEmail = ({ order, user, base, pickup }) => {
   });
 };
 
+// Compra entregada: invita a opinar de lo que recibió. Con un producto lleva directo a su reseña;
+// con varios, a la compra, que tiene el link de cada uno.
+export const reviewInviteEmail = ({ order, items, user, base }) => {
+  const { link, greeting } = context(order, user, base);
+  const [first] = items;
+  const single = items.length === 1;
+  const pickup = order.shipping?.method === "retiro-local";
+  return build(single ? `¿Qué te pareció ${first.title}? · Tienda Gamer` : `¿Qué te parecieron los productos de tu compra ${order.code}? · Tienda Gamer`, {
+    preheader: "Tu opinión ayuda a quien está por elegir.",
+    badge: { label: pickup ? "Compra retirada" : "Compra entregada", tone: "ok" },
+    title: single ? "¿Qué te pareció tu compra?" : "¿Qué te parecieron tus productos?",
+    greeting,
+    intro: [[
+      pickup ? "Ya retiraste tu compra " : "Ya recibiste tu compra ", { strong: order.code },
+      ...(single ? [". Contanos cómo te resultó ", { strong: first.title }, "."] : [". Contanos cómo te resultó cada producto:"]),
+    ]],
+    items: single ? [] : items.map((item) => ({ label: item.title, value: item.quantity === 1 ? "1 unidad" : `${item.quantity} unidades` })),
+    body: ["Elegí de 1 a 5 estrellas y, si querés, escribí un comentario. Se publica con tu nombre y la inicial de tu apellido."],
+    cta: link ? { label: single ? "Dejar mi reseña" : "Elegir un producto y opinar", url: single ? `${base}/products/${first.product}#resenas` : link } : null,
+    note: "Te lo pedimos una sola vez por compra. Si no querés opinar, no tenés que hacer nada.",
+    siteUrl: base,
+  });
+};
+
 // ----- Envíos: buscan a quien compró y mandan el email. false si la cuenta ya no existe.
 
 export const sendOrderPaidEmail = async (order) => {
@@ -241,6 +267,17 @@ export const sendRefundEmail = async (order) => {
   const user = await findBuyer(order);
   if (!user) return false;
   await deliver(user, refundEmail({ order, user, base: appUrl() }));
+  return true;
+};
+
+// false si no hay nada para opinar: ya dejó sus reseñas, los productos no siguen a la venta o la
+// cuenta es de la tienda.
+export const sendReviewInviteEmail = async (order) => {
+  const user = await findBuyer(order);
+  if (!user || isStaff(user.role)) return false;
+  const items = (await reviewableItems(order)).filter((item) => !item.reviewed);
+  if (!items.length) return false;
+  await deliver(user, reviewInviteEmail({ order, items, user, base: appUrl() }));
   return true;
 };
 
